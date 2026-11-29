@@ -21,7 +21,7 @@ type Pestana = { a: string; texto: string; end: boolean; enDemo: boolean }
 
 const PESTANAS: Pestana[] = [
   { a: '', texto: 'Flujo', end: true, enDemo: true },
-  { a: '/tanques', texto: 'Tanques', end: false, enDemo: true },
+  { a: '/tanques', texto: 'Planta', end: false, enDemo: true },
   { a: '/historial', texto: 'Historial', end: false, enDemo: false },
   { a: '/kpis', texto: 'KPIs', end: false, enDemo: true },
   { a: '/alertas', texto: 'Alertas', end: false, enDemo: false },

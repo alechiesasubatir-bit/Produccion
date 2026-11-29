@@ -30,11 +30,7 @@ describe('movimiento.css', () => {
   })
 })
 
-// app.css carga después de movimiento.css: la transición de .pared-celda que gana es la de app.css,
-// así que ahí tiene que estar el transform (si no, el levantarse al pasar el mouse salta de golpe).
-it('la ficha de la pared de tanques se levanta con transición', () => {
-  const app = readFileSync(resolve(__dirname, 'app.css'), 'utf8')
-  const bloques = [...app.matchAll(/(?:^|\n)\.pared-celda\s*\{([^}]*)\}/g)].map((m) => m[1])
-  const transicion = bloques.flatMap((b) => b.match(/transition:[^;]*/g) ?? []).pop() ?? ''
-  expect(transicion).toContain('transform')
+// Planta: la ficha de un tanque en uso respira con el color del producto, como las tarjetas del Flujo.
+it('la ficha de un tanque en uso respira', () => {
+  expect(readFileSync(ruta, 'utf8')).toMatch(/\.col-tanque:has\(\.chip\.en-curso\) \.col-tanque-datos \{[^}]*animation:[^;]*respirar/)
 })

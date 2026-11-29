@@ -1,4 +1,4 @@
-/* Layout de la app: encabezado, pared de tanques, login y avisos. */
+/* Layout de la app: encabezado, login, pantallas centradas y avisos. */
 
 .sr-only {
   position: absolute;
@@ -84,85 +84,6 @@
 .contenido {
   flex: 1;
   padding: 32px 28px 48px;
-}
-
-/* ---------- pared de tanques: etiquetas de muestra ---------- */
-
-.pared {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
-  gap: 14px;
-}
-
-.pared-celda {
-  --producto: var(--linea-2);
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 18px 12px 12px;
-  background: var(--tarjeta);
-  border: 1px solid var(--linea);
-  border-radius: var(--radio);
-  box-shadow: var(--sombra);
-  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), transform 0.25s var(--ease);
-  animation: aparecer 0.5s var(--ease) both;
-}
-
-/* marca de color del producto, como cinta en la tapa */
-.pared-celda::before {
-  content: '';
-  position: absolute;
-  top: -1px;
-  left: 14px;
-  right: 14px;
-  height: 3px;
-  border-radius: 0 0 3px 3px;
-  background: var(--producto);
-}
-
-.pared-celda:nth-child(2) { animation-delay: 30ms; }
-.pared-celda:nth-child(3) { animation-delay: 60ms; }
-.pared-celda:nth-child(4) { animation-delay: 90ms; }
-.pared-celda:nth-child(5) { animation-delay: 120ms; }
-.pared-celda:nth-child(6) { animation-delay: 150ms; }
-.pared-celda:nth-child(7) { animation-delay: 180ms; }
-.pared-celda:nth-child(8) { animation-delay: 210ms; }
-.pared-celda:nth-child(9) { animation-delay: 240ms; }
-.pared-celda:nth-child(10) { animation-delay: 270ms; }
-.pared-celda:nth-child(n + 11) { animation-delay: 300ms; }
-
-.pared-codigo {
-  margin-top: 8px;
-  padding-top: 8px;
-  width: 100%;
-  border-top: 1px dashed var(--linea-2);
-  font-family: var(--mono);
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  text-align: center;
-}
-
-.pared-capacidad {
-  margin-top: -4px;
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: var(--apagado);
-}
-
-.pared-producto {
-  font-size: 12.5px;
-  color: var(--tinta-2);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .vacio {
@@ -347,11 +268,6 @@
 
 .aviso-actualizacion .boton {
   flex: none;
-}
-
-/* tanque en control: índigo, igual que el chip */
-.pared-celda:has(.tanque[data-estado='en_control']) {
-  box-shadow: 0 0 0 2px var(--indigo-200);
 }
 
 .tanque[data-estado='en_control'] .vidrio {

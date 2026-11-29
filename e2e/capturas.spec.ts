@@ -7,7 +7,7 @@ const carpeta = process.env.CAPTURAS
 
 const VISTAS: { nombre: string; ruta: string; ancho?: number; alto?: number; abrir?: (p: Page) => Promise<void> }[] = [
   { nombre: 'flujo', ruta: 'demo' },
-  { nombre: 'tanques', ruta: 'demo/tanques' },
+  { nombre: 'planta', ruta: 'demo/tanques' },
   { nombre: 'kpis', ruta: 'demo/kpis' },
   { nombre: 'monitor', ruta: 'demo/monitor' },
   { nombre: 'tablet', ruta: 'demo/tablet' },

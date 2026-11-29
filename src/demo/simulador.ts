@@ -1164,13 +1164,15 @@ export function crearSimulador(opts: {
       const abiertos = envs.filter((e) => e.fabricacion_id === f.id && ABIERTA_TAREA.has(e.estado))
       const activo = abiertos.find((e) => e.estado === 'activo')
       const pausado = abiertos.find((e) => e.estado === 'pausado')
-      const env = activo ?? pausado ?? null
+      // como v_tanque_estado: el activo, si no el pausado, si no el primero en cola (por creación)
+      const enCola = abiertos.filter((e) => e.estado === 'cola').sort((x, y) => x.creado - y.creado)[0]
+      const env = activo ?? pausado ?? enCola ?? null
       const estado =
         f.estado !== 'para_envasar' ? f.estado : activo ? 'envasando' : pausado ? 'env_pausado' : abiertos.length ? 'cola_env' : 'para_envasar'
       return {
         ...vacio, estado, fabricacion_id: f.id, producto_id: f.producto_id, producto: p?.nombre ?? null, color: p?.color ?? null, producto_tipo: p?.tipo ?? null,
         litros: f.litros, litros_restantes: restante(f), envasado_id: env?.id ?? null,
-        operaria_id: env ? env.operaria_1 : f.operaria, inicio: iso(env?.inicio ?? f.inicio),
+        operaria_id: env?.operaria_1 ?? f.operaria, inicio: iso(env?.inicio ?? f.inicio),
       }
     })
   }

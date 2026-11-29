@@ -24,7 +24,7 @@ test('encargada: nueva orden → flujo → tanque con QR → configuración', as
   await expect(page.locator('.kpi', { hasText: 'en cola' }).locator('.kpi-valor')).toHaveText('1')
   await page.screenshot({ path: 'test-results/panel-1440.png', fullPage: true })
 
-  await page.getByRole('link', { name: 'Tanques' }).click()
+  await page.getByRole('link', { name: 'Planta' }).click()
   await page.getByRole('button', { name: 'Tanque T-01' }).click()
   const detalle = page.getByRole('complementary', { name: 'Tanque T-01' })
   await expect(detalle.locator('.qr svg')).toBeVisible()

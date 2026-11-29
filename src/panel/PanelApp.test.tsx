@@ -41,7 +41,7 @@ describe('PanelApp', () => {
   it('muestra la vista de la ruta y marca su pestaña', () => {
     montar('/panel/tanques')
     expect(screen.getByText('vista tanques')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Tanques' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Planta' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Flujo' })).not.toHaveAttribute('aria-current')
   })
 
@@ -89,11 +89,11 @@ describe('PanelApp', () => {
     expect(screen.getByRole('link', { name: 'Tablet' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('en la demo: solo Flujo, Tanques, KPIs, Monitor y Tablet, con los controles de la demo y sin usuario', () => {
+  it('en la demo: solo Flujo, Planta, KPIs, Monitor y Tablet, con los controles de la demo y sin usuario', () => {
     montar('/demo/tanques')
     expect(screen.getByText('vista tanques')).toBeInTheDocument()
-    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Flujo', 'Tanques', 'KPIs', 'Monitor', 'Tablet'])
-    expect(screen.getByRole('link', { name: 'Tanques' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Flujo', 'Planta', 'KPIs', 'Monitor', 'Tablet'])
+    expect(screen.getByRole('link', { name: 'Planta' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByText('controles de la demo')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Salir' })).not.toBeInTheDocument()
   })

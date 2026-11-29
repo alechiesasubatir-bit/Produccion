@@ -1,0 +1,176 @@
+/* Planta: sinóptico de los tanques en filas de 8 sobre una cañería (reemplaza la pared y el carrusel). */
+
+/* la pestaña ocupa todo el ancho; el panel del tanque se abre encima, a la derecha */
+.tanques,
+.tanques.con-detalle {
+  display: block;
+}
+
+.tanques > .detalle-tanque {
+  position: fixed;
+  top: 76px;
+  right: 24px;
+  bottom: 16px;
+  z-index: 6;
+  width: min(500px, calc(100vw - 48px));
+  max-height: none;
+}
+
+.sinoptico {
+  display: grid;
+  gap: 28px;
+}
+
+.sinoptico-fila {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-items: start;
+}
+
+/* ---------- una columna: tanque + tramo de cañería + datos ---------- */
+.col-tanque {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.col-tanque-abrir {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.col-tanque-abrir:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+  border-radius: var(--radio);
+}
+
+/* zona del dibujo: alta como el tanque más alto de la fila (--alto-fila) y con las bases abajo, sobre la cañería */
+.col-tanque-dibujo {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: var(--alto-fila, 176px);
+  padding: 0 4px 8px;
+  padding-bottom: 8px;
+}
+
+/* tramo de cañería: las columnas van pegadas, así los tramos forman una sola cañería por fila;
+   un caño corto sube a la base de cada tanque */
+.col-tanque-caneria {
+  position: relative;
+  display: block;
+  height: 6px;
+  background: var(--linea-2);
+}
+
+.col-tanque-caneria::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 6px;
+  height: 8px;
+  margin-left: -3px;
+  background: var(--linea-2);
+}
+
+.sinoptico-fila > .col-tanque:first-child .col-tanque-caneria {
+  border-radius: 3px 0 0 3px;
+}
+
+.sinoptico-fila > .col-tanque:last-child .col-tanque-caneria {
+  border-radius: 0 3px 3px 0;
+}
+
+/* datos: una caja por columna, siempre a la vista; textos de una línea con «…» (el completo en title) */
+.col-tanque-datos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  margin: 10px 5px 0;
+  padding: 9px 10px 10px;
+  border: 1px solid var(--linea);
+  border-top: 3px solid var(--producto, var(--linea-2));
+  border-radius: var(--radio-chico);
+  background: var(--tarjeta);
+  box-shadow: var(--sombra);
+  transition: translate 0.25s var(--ease), box-shadow 0.25s var(--ease), border-color 0.2s var(--ease);
+}
+
+.col-tanque-abrir:hover .col-tanque-datos {
+  translate: 0 -3px;
+  box-shadow: var(--sombra-levantada);
+}
+
+.col-tanque.elegido .col-tanque-datos {
+  border-color: var(--marca);
+  border-top-color: var(--marca);
+}
+
+.col-tanque-codigo {
+  font-size: 12px;
+  color: var(--apagado);
+}
+
+.col-tanque-codigo .mono {
+  color: var(--tinta);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.col-tanque-producto,
+.col-tanque-operarias,
+.col-tanque-litros {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.col-tanque-producto {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.col-tanque-litros,
+.col-tanque-quedan {
+  font-size: 12px;
+  color: var(--tinta-2);
+}
+
+.col-tanque-quedan {
+  margin-top: -3px;
+  white-space: nowrap;
+}
+
+.col-tanque-operarias {
+  font-size: 12px;
+  color: var(--tinta-2);
+}
+
+.col-tanque-usar {
+  align-self: center;
+  margin-top: 8px;
+}
+
+/* cronómetro compacto, como en las tarjetas del Flujo (el de la tablet es grande) */
+.col-tanque-datos .cronometro {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--tinta);
+  color: var(--papel);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}

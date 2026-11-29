@@ -33,7 +33,7 @@ test('demo pública: sin usuario, en vivo, se puede tocar y no sale a la red', a
   await page.keyboard.press('Escape')
   await expect(page.getByRole('region', { name: 'Fabricando' }).getByRole('article', { name: nombre })).toBeVisible()
 
-  await page.getByRole('link', { name: 'Tanques' }).click()
+  await page.getByRole('link', { name: 'Planta' }).click()
   await expect(page.getByRole('button', { name: 'Tanque T-16' })).toBeVisible()
 
   await page.getByRole('link', { name: 'Monitor' }).click()
@@ -154,7 +154,7 @@ test('demo: envasado desde el PDF → tanque sugerido → crear → tablet: inic
   await expect(envasado).toHaveCount(0)
 
   // la fabricación quedó cerrada: el tanque vuelve a estar libre
-  await page.getByRole('link', { name: 'Tanques' }).click()
+  await page.getByRole('link', { name: 'Planta' }).click()
   await expect(page.getByRole('button', { name: 'Tanque T-16' })).toContainText(/libre/i)
 })
 

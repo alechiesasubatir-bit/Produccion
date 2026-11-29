@@ -24,7 +24,7 @@ for (const [ancho, alto] of [[1229, 600], [1366, 768]]) {
     await page.setViewportSize({ width: ancho, height: alto })
     await page.goto('demo/tanques')
     await page.getByRole('button', { name: 'Pausa', exact: true }).click()
-    await page.locator('.pared-celda:has(.tanque[data-estado="envasando"]) button').first().click()
+    await page.locator('.col-tanque:has(.tanque[data-estado="envasando"]) .col-tanque-abrir').first().click()
     const panel = page.locator('.detalle-tanque')
     await expect(panel.getByText('Recorrido')).toBeVisible()
     await page.waitForTimeout(600)

@@ -61,6 +61,20 @@ describe('simulador de la demo', () => {
     expect(tanques(s).find((t) => t.tanque_id === 'dt1')?.estado).toBe('libre')
   })
 
+  it('con el envasado en cola, el tanque apunta a ese envasado (como la vista real)', () => {
+    const s = crearSimulador({ inicio: INICIO, semilla: 11, calentar: 0, autonomo: false })
+    s.insertar('fabricaciones', { tanque_id: 'dt3', producto_id: 'dp1', litros: 400, lote: 'L-3' })
+    const id = flujo(s).find((f) => f.lote === 'L-3')!.id
+    s.accion('fabricacion', id, 'iniciar')
+    s.avanzar(25)
+    s.registrarControl({ ...CONTROL_OK, fabricacionId: id })
+    s.insertar('envasados', { fabricacion_id: id, presentacion_id: 'dr4', cantidad: 80 })
+    const env = flujo(s).find((f) => f.entidad === 'envasado' && f.fabricacion_id === id)!
+    const t = tanques(s).find((x) => x.tanque_id === 'dt3')!
+    expect(t.estado).toBe('cola_env')
+    expect((t as { envasado_id?: string | null }).envasado_id).toBe(env.id)
+  })
+
   it('el tanque baja mientras se envasa', () => {
     const s = crearSimulador({ inicio: INICIO, semilla: 11, calentar: 0, autonomo: false })
     s.insertar('fabricaciones', { tanque_id: 'dt2', producto_id: 'dp2', litros: 1000, lote: 'L-2' })

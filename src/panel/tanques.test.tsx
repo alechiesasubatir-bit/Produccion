@@ -48,7 +48,14 @@ vi.mock('./TablaMp', () => ({
   ),
 }))
 vi.mock('../lib/useRealtime', () => ({
-  useRealtime: () => ({ datos: m.tanques, conectado: true, enVivo: true, error: null, recargar: vi.fn() }),
+  // solo la vista de tanques trae filas; v_flujo y v_operarias vienen vacías
+  useRealtime: (tabla: string) => ({
+    datos: tabla === 'v_tanque_estado' ? m.tanques : [],
+    conectado: true,
+    enVivo: true,
+    error: null,
+    recargar: vi.fn(),
+  }),
   useCambios: () => {},
 }))
 
@@ -64,11 +71,38 @@ describe('Tanques', () => {
     m2.controles = []
   })
 
-  it('cada tanque de la pared muestra su capacidad', () => {
-    m.tanques = [tanque({}), tanque({ tanque_id: 't2', codigo: 'T-17', capacidad_l: 200 })]
+  it('la pestaña se titula Planta', () => {
+    m.tanques = [tanque({})]
     render(<MemoryRouter><Tanques /></MemoryRouter>)
-    expect(within(screen.getByRole('button', { name: /Tanque T-01/ })).getByText('2.000 L')).toBeInTheDocument()
-    expect(within(screen.getByRole('button', { name: /Tanque T-17/ })).getByText('200 L')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Planta' })).toBeInTheDocument()
+  })
+
+  it('el sinóptico muestra 16 tanques en 2 filas, cada uno con su capacidad', () => {
+    m.tanques = Array.from({ length: 16 }, (_, i) =>
+      tanque({ tanque_id: `t${i + 1}`, codigo: `T-${String(i + 1).padStart(2, '0')}`, orden: i + 1, capacidad_l: i === 15 ? 200 : 2000 }),
+    )
+    const { container } = render(<MemoryRouter><Tanques /></MemoryRouter>)
+    expect(container.querySelectorAll('.sinoptico-fila')).toHaveLength(2)
+    expect(within(screen.getByRole('button', { name: /Tanque T-01/ })).getByText(/2\.000 L/)).toBeInTheDocument()
+    expect(within(screen.getByRole('button', { name: /Tanque T-16/ })).getByText(/200 L/)).toBeInTheDocument()
+  })
+
+  it('Usar en un tanque libre abre Nueva orden con ese tanque', async () => {
+    m.tanques = [tanque({})]
+    render(<MemoryRouter><Tanques /></MemoryRouter>)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Usar T-01' })))
+    expect(screen.getByText('nueva orden fabricacion')).toBeInTheDocument()
+  })
+
+  it('un ?tanque= que no existe no abre nada', async () => {
+    m.tanques = [tanque({})]
+    render(
+      <MemoryRouter initialEntries={['/panel/tanques?tanque=T-99']}>
+        <Tanques />
+      </MemoryRouter>,
+    )
+    await act(async () => {})
+    expect(screen.queryByRole('complementary')).toBeNull()
   })
 
   it('al elegir un tanque abre el panel lateral con su QR', async () => {
@@ -166,17 +200,5 @@ describe('Tanques', () => {
     expect(within(aside).getByText('Lote 17702 · Vence 21/10/2028')).toBeInTheDocument()
     // en curso: la tabla recibe el estado para dejar cargar lote y pesado desde el panel
     expect(within(aside).getByText('mp de fab1 (fabricando) plegable')).toBeInTheDocument()
-  })
-
-  it('el carrusel gira y su tanque de adelante abre el panel', async () => {
-    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
-    m.tanques = [tanque({}), tanque({ tanque_id: 't2', codigo: 'T-17', capacidad_l: 200 })]
-    render(<MemoryRouter><Tanques /></MemoryRouter>)
-    const carrusel = screen.getByRole('region', { name: 'Carrusel de tanques' })
-    expect(within(carrusel).getByRole('button', { name: 'Usar T-01' })).toBeInTheDocument()
-    await act(async () => fireEvent.click(within(carrusel).getByRole('button', { name: 'Tanque siguiente' })))
-    await act(async () => fireEvent.click(within(carrusel).getByRole('button', { name: 'Usar T-17' })))
-    expect(screen.getByRole('complementary', { name: 'Tanque T-17' })).toBeInTheDocument()
-    vi.unstubAllGlobals()
   })
 })

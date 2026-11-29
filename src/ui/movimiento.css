@@ -123,36 +123,6 @@
 
 /* ---------- vida: color y movimiento ---------- */
 
-/* tanques ocupados: fondo teñido por el producto; en uso: respiran con su color */
-.pared-celda:not(:has(.tanque[data-estado='libre'])) {
-  background:
-    linear-gradient(to bottom, color-mix(in srgb, var(--producto) 13%, var(--tarjeta)), var(--tarjeta) 62%);
-}
-
-.pared-celda:has(.tanque:is([data-estado='fabricando'], [data-estado='envasando'])) {
-  animation: aparecer 0.5s var(--ease) both, respirar 3.2s 0.8s ease-in-out infinite;
-}
-
-.pared-celda:has(.tanque:is([data-estado='pausada'], [data-estado='env_pausado']))::after {
-  content: 'pausa';
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: var(--senal);
-  color: var(--boton-tinta);
-  font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  animation: latido 1.6s ease-in-out infinite;
-}
-
-.pared-celda:hover {
-  transform: translateY(-3px);
-}
-
 /* botón principal: destello que cruza al pasar el mouse */
 .boton:not(.boton-sec) {
   position: relative;
@@ -287,6 +257,12 @@
   animation: respirar 3.2s ease-in-out infinite;
 }
 
+/* Planta: la ficha de un tanque en uso respira con el color del producto (al pasar el mouse igual se levanta) */
+.col-tanque:has(.chip.en-curso) .col-tanque-datos {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--producto) 8%, var(--tarjeta)), var(--tarjeta) 60%);
+  animation: respirar 3.2s ease-in-out infinite;
+}
+
 /* cronómetro corriendo: punto rojo de "grabando" */
 .tarjeta-flujo:has(.chip.en-curso) .cronometro::before {
   content: '';
@@ -349,7 +325,8 @@
   .pulso-vivo::after,
   .salto,
   .levanta,
-  .tarjeta-flujo {
+  .tarjeta-flujo,
+  .col-tanque-datos {
     animation: none !important;
     transition: none !important;
   }

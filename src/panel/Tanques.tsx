@@ -1,12 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ParedTanques, useTanques } from '../pages/ParedTanques'
-import { CarruselTanques } from './CarruselTanques'
+import { useRealtime } from '../lib/useRealtime'
+import { useTanques } from '../pages/ParedTanques'
 import { DetalleTanque } from './DetalleTanque'
 import { NuevaOrden } from './NuevaOrden'
+import { cargarFlujo, cargarOperarias } from './datosFlujo'
+import { Sinoptico } from './planta/Sinoptico'
 
+// Pestaña «Planta»: el sinóptico de los tanques; al elegir uno se abre su panel encima, a la derecha.
 export function Tanques() {
   const tanques = useTanques()
+  // la orden activa de cada tanque (operarias, cronómetro, etapas) sale del flujo en vivo
+  const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles'])
+  const operarias = useRealtime('v_operarias', cargarOperarias, ['operarias'])
+  const nombres = useMemo(() => new Map(operarias.datos.map((o) => [o.empleado_id, o.nombre])), [operarias.datos])
+  const cargadoEn = useMemo(() => Date.now(), [flujo.datos])
   const [params] = useSearchParams()
   const [elegido, setElegido] = useState<string | null>(null)
   // ?tanque=T-01 (desde el historial): elegirlo cuando lleguen los datos.
@@ -40,17 +48,26 @@ export function Tanques() {
 
   return (
     <div className={`tanques${fila ? ' con-detalle' : ''}`}>
-      <h1 className="titulo-panel">Tanques</h1>
-      <div className="tanques-pared">
-        <ParedTanques
+      <h1 className="titulo-panel">Planta</h1>
+      {!tanques.conectado && (
+        <div className="banda-offline" role="alert">
+          Sin conexión — los datos pueden estar desactualizados.
+        </div>
+      )}
+      {tanques.error && <p className="aviso-error">{tanques.error}</p>}
+      {tanques.datos.length === 0 && !tanques.error ? (
+        <p className="vacio">Todavía no hay tanques cargados.</p>
+      ) : (
+        <Sinoptico
           tanques={tanques.datos}
-          conectado={tanques.conectado}
-          error={tanques.error}
-          seleccionado={elegido}
-          onElegir={(t) => setElegido(t.tanque_id)}
+          flujo={flujo.datos}
+          nombres={nombres}
+          cargadoEn={cargadoEn}
+          elegido={elegido}
+          onElegir={setElegido}
+          onUsar={setNuevaEn}
         />
-      </div>
-      <CarruselTanques tanques={tanques.datos} seleccionado={elegido} onElegir={(t) => setElegido(t.tanque_id)} />
+      )}
       {fila && (
         <DetalleTanque
           key={fila.tanque_id}
