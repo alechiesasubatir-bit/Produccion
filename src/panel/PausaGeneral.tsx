@@ -63,8 +63,13 @@ export function BotonPausaGeneral({ pausa, onCambio }: { pausa: PausaAbierta | n
         className={`boton-pausa-general${pausa ? ' es-arranque' : ''}`}
         onClick={() => setAbierto(modoActual)}
       >
-        <span className="bpg-texto">{pausa ? 'Arranque' : 'Pausa General'}</span>
         {pausa && <span className="bpg-desde">en pausa desde {hora(pausa.inicio)}</span>}
+        {/* botón 3D: cúpula brillante (roja; verde en Arranque) sobre una base plateada */}
+        <span className="bpg-base">
+          <span className="bpg-cupula">
+            <span className="bpg-texto">{pausa ? 'Arranque' : 'Pausa General'}</span>
+          </span>
+        </span>
       </button>
       {abierto === 'arranque' && pausa && <DialogoArranque pausa={pausa} onCerrar={cerrar} onListo={listo} />}
       {abierto === 'pausa' && !pausa && <DialogoPausa onCerrar={cerrar} onListo={listo} />}

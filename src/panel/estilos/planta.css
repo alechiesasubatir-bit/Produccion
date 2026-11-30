@@ -184,3 +184,23 @@ body:has(.franja-pausa) .tanques > .detalle-tanque {
   font-size: 12px;
   letter-spacing: 0.04em;
 }
+
+/* pantallas bajas (notebooks): título y separación más compactos, así los tanques quedan más grandes */
+@media (max-height: 860px) {
+  .contenido:has(.sinoptico) {
+    padding-top: 16px;
+  }
+
+  .tanques > .titulo-panel {
+    margin-bottom: 8px;
+    font-size: 28px;
+  }
+
+  .tanques > .titulo-panel::after {
+    margin-top: 6px;
+  }
+
+  .sinoptico {
+    gap: 14px;
+  }
+}
