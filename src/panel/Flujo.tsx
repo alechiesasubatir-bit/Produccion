@@ -15,6 +15,7 @@ import { EditarEnvasado } from './EditarEnvasado'
 import { EsperandoFabricacion } from './EsperandoFabricacion'
 import { HoyEnPlanta } from './HoyEnPlanta'
 import { KpisFlujo } from './KpisFlujo'
+import { CajonTerminadas } from './linea/CajonTerminadas'
 import { LineaProceso } from './linea/LineaProceso'
 import { NuevaOrden } from './NuevaOrden'
 import { TarjetaFlujo } from './TarjetaFlujo'
@@ -52,17 +53,17 @@ export function Flujo() {
         ? proyeccionEnvasado(f.cantidad ?? 0, estandares.find((e) => e.entidad === 'envasado' && e.clave === f.presentacion))
         : null
 
-  // "Terminadas hoy" es la última estación de la línea: su columna se despliega al tocarla.
+  // "Terminadas hoy" no ocupa lugar en la línea: es una lengüeta a la derecha que despliega un cajón.
   const [terminadasAbierta, setTerminadasAbierta] = useState(false)
   useEffect(() => {
     if (!terminadasAbierta) return
-    // con el detalle de una orden abierto, Escape y los toques son de ese diálogo (está en un portal fuera de la columna)
+    // con el detalle de una orden abierto, Escape y los toques son de ese diálogo (está en un portal fuera del cajón)
     const hayDialogo = () => document.querySelector('[role="dialog"]') !== null
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && !hayDialogo() && setTerminadasAbierta(false)
-    // tocar fuera de la estación y su columna también la cierra
+    // tocar fuera del cajón también lo cierra
     const afuera = (e: PointerEvent) => {
       if (!(e.target instanceof Element)) return setTerminadasAbierta(false)
-      if (!e.target.closest('.estacion-terminadas, .col-terminadas, [role="dialog"], .modal-fondo')) setTerminadasAbierta(false)
+      if (!e.target.closest('.terminadas, [role="dialog"], .modal-fondo')) setTerminadasAbierta(false)
     }
     window.addEventListener('keydown', esc)
     document.addEventListener('pointerdown', afuera)
@@ -72,6 +73,7 @@ export function Flujo() {
     }
   }, [terminadasAbierta])
   const terminadas = grupos.terminadas
+  const estacionTerminadas = estaciones.find((e) => e.id === 'terminadas')
 
   const [aviso, setAviso] = useState<string | null>(null)
   const [nuevaAbierta, setNuevaAbierta] = useState(false)
@@ -131,8 +133,15 @@ export function Flujo() {
           estaciones={estaciones}
           cargado={flujo.cargado}
           tarjeta={tarjeta}
-          terminadas={{ abierta: terminadasAbierta, onAlternar: () => setTerminadasAbierta((v) => !v) }}
         />
+        {estacionTerminadas && (
+          <CajonTerminadas
+            estacion={estacionTerminadas}
+            tarjeta={tarjeta}
+            abierta={terminadasAbierta}
+            onAlternar={() => setTerminadasAbierta((v) => !v)}
+          />
+        )}
       </LayoutGroup>
       <HoyEnPlanta resumen={dia} terminadas={terminadas} tanques={estadosTanque} proyeccion={proyeccion} />
       {editando && (

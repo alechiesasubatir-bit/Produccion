@@ -1,15 +1,15 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
+import type { ReactNode } from 'react'
 import type { FilaFlujo } from '../../domain/flujo'
 import type { Estacion } from '../../domain/linea'
-import { EstacionLinea, type Desplegable } from './EstacionLinea'
+import { EstacionLinea } from './EstacionLinea'
 
-// La línea de proceso: las 5 estaciones arriba y, debajo de cada una, la columna con sus tarjetas.
-// La usan el Flujo (Terminadas hoy se despliega) y el Monitor (con límite de tarjetas por columna).
+// La línea de proceso: las estaciones arriba y, debajo de cada una, la columna con sus tarjetas.
+// La usan el Flujo y el Monitor (con límite de tarjetas por columna). «Terminadas hoy» no va acá:
+// el Flujo la muestra en un cajón lateral (CajonTerminadas) y el Monitor no la muestra.
 export function LineaProceso({
   estaciones,
   tarjeta,
   limite,
-  terminadas,
   cargado = true,
   conEstaciones = true,
 }: {
@@ -17,94 +17,40 @@ export function LineaProceso({
   tarjeta: (f: FilaFlujo) => ReactNode
   /** Tarjetas por columna como máximo; el resto se cuenta con «+N más». */
   limite?: number
-  /** Sin esto (Monitor), Terminadas hoy muestra solo la cantidad y los totales. */
-  terminadas?: Desplegable
   /** Falso mientras llegan los primeros datos: los números no saltan al cargar. */
   cargado?: boolean
   /** Falso (Monitor): sin la fila de estaciones numeradas arriba; solo las columnas. */
   conEstaciones?: boolean
 }) {
-  // Al abrir Terminadas el foco pasa a su columna (con el tabulador se sigue por sus tarjetas);
-  // al cerrarla, si el foco estaba ahí o se perdió, vuelve al botón.
-  const boton = useRef<HTMLButtonElement>(null)
-  const columna = useRef<HTMLElement>(null)
-  const abierta = terminadas?.abierta ?? false
-  const estabaAbierta = useRef(abierta)
-  useEffect(() => {
-    if (abierta && !estabaAbierta.current) columna.current?.focus({ preventScroll: true })
-    if (!abierta && estabaAbierta.current) {
-      const activo = document.activeElement
-      if (!activo || activo === document.body || columna.current?.contains(activo)) boton.current?.focus()
-    }
-    estabaAbierta.current = abierta
-  }, [abierta])
-
+  const visibles = estaciones.filter((e) => e.id !== 'terminadas')
   return (
     <div className="linea">
       {conEstaciones && (
         <ol className="linea-estaciones">
-          {estaciones.map((e) => (
-            <EstacionLinea key={e.id} estacion={e} terminadas={terminadas} cargado={cargado} botonRef={e.id === 'terminadas' ? boton : undefined} />
+          {visibles.map((e) => (
+            <EstacionLinea key={e.id} estacion={e} cargado={cargado} />
           ))}
         </ol>
       )}
       <div className="linea-columnas">
-        {estaciones.map((e) => (
-          <Columna
-            key={e.id}
-            estacion={e}
-            tarjeta={tarjeta}
-            limite={limite}
-            terminadas={terminadas}
-            columnaRef={e.id === 'terminadas' ? columna : undefined}
-          />
+        {visibles.map((e) => (
+          <Columna key={e.id} estacion={e} tarjeta={tarjeta} limite={limite} />
         ))}
       </div>
     </div>
   )
 }
 
-function Columna({
-  estacion: e,
-  tarjeta,
-  limite,
-  terminadas,
-  columnaRef,
-}: {
-  estacion: Estacion
-  tarjeta: (f: FilaFlujo) => ReactNode
-  limite?: number
-  terminadas?: Desplegable
-  columnaRef?: RefObject<HTMLElement | null>
-}) {
-  // el título de la estación, como encabezado para el lector de pantalla (a la vista ya está en la línea)
-  const titulo = <h2 className="sr-only">{e.titulo}</h2>
-  const clase = `linea-col col-${e.id} etapa-${e.etapa}`
-  if (e.id === 'terminadas') {
-    const abierta = terminadas?.abierta ?? false
-    return (
-      <section
-        ref={columnaRef}
-        id="terminadas-hoy"
-        tabIndex={-1}
-        className={`${clase}${abierta ? ' abierta' : ''}`}
-        aria-label={e.titulo}
-        inert={!abierta}
-      >
-        {titulo}
-        {abierta && e.ordenes.map(tarjeta)}
-        {abierta && e.ordenes.length === 0 && <p className="vacio">Todavía no terminó nada hoy.</p>}
-      </section>
-    )
-  }
+function Columna({ estacion: e, tarjeta, limite }: { estacion: Estacion; tarjeta: (f: FilaFlujo) => ReactNode; limite?: number }) {
   const recortar = (ordenes: FilaFlujo[]) => (limite === undefined ? ordenes : ordenes.slice(0, limite))
   const mas = (ordenes: FilaFlujo[]) => {
     const resto = ordenes.length - recortar(ordenes).length
     return resto > 0 && <p className="linea-mas">+{resto} más</p>
   }
   return (
-    <section className={clase} aria-label={e.titulo}>
-      {titulo}
+    <section className={`linea-col col-${e.id} etapa-${e.etapa}`} aria-label={e.titulo}>
+      {/* el título de la estación, como encabezado para el lector de pantalla (a la vista ya está en la línea) */}
+      <h2 className="sr-only">{e.titulo}</h2>
       {e.subgrupos
         ? // en Tanques los dos subgrupos van lado a lado, cada uno con su límite
           e.subgrupos.map((s) => (

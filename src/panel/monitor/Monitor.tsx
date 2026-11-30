@@ -34,8 +34,8 @@ export function Monitor({ salir }: { salir: string }) {
   const grupos = useMemo(() => agruparFlujo(flujo.datos), [flujo.datos])
   const kpis = useMemo(() => kpisFlujo(flujo.datos), [flujo.datos])
   const dia = useMemo(() => resumenDia(flujo.datos), [flujo.datos])
-  // la TV no lleva la fila de estaciones ni Terminadas hoy: solo las cuatro columnas de trabajo
-  const estaciones = useMemo(() => estacionesDe(grupos, dia).filter((e) => e.id !== 'terminadas'), [grupos, dia])
+  // la TV no lleva la fila de estaciones ni Terminadas hoy (LineaProceso no la dibuja): solo las cuatro columnas
+  const estaciones = useMemo(() => estacionesDe(grupos, dia), [grupos, dia])
   const cargadoEn = useMemo(() => Date.now(), [flujo.datos])
   const hora = useHora()
   const pausa = usePausaGeneral()

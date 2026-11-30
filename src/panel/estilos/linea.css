@@ -2,13 +2,13 @@
 
 .linea {
   /* Tanques ocupa el doble: sus dos subgrupos van lado a lado */
-  --linea-grilla: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(170px, 0.75fr);
+  --linea-grilla: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
   --linea-circulo: 40px;
 }
 
-/* Terminadas hoy abierta: su columna se ensancha para que los nombres se lean enteros */
-.linea:has(.col-terminadas.abierta) {
-  --linea-grilla: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(220px, 1.2fr);
+/* en el Flujo deja lugar a la derecha para la lengüeta de Terminadas hoy */
+.linea:has(~ .terminadas) {
+  margin-right: 30px;
 }
 
 .linea .etapa-cola { --etapa-fondo: var(--etapa-cola-fondo); --etapa-tinta: var(--etapa-cola-tinta); }
@@ -32,8 +32,8 @@
   content: '';
   position: absolute;
   top: calc(var(--linea-circulo) / 2 - 2px);
-  left: 10%;
-  right: 8%;
+  left: 12.5%;
+  right: 12.5%;
   height: 4px;
   border-radius: 2px;
   background: var(--linea-2);
@@ -82,45 +82,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Terminadas hoy: la última estación, como una tarjeta que despliega su columna */
-.estacion-terminadas {
-  padding: 0 0 6px;
-  border: 1px dashed color-mix(in srgb, var(--etapa-tinta) 45%, transparent);
-  border-radius: var(--radio);
-  /* opaca: la línea gris que une las estaciones no se ve a través */
-  background: color-mix(in srgb, var(--etapa-fondo) 55%, var(--papel));
-}
-
-.estacion-boton {
-  appearance: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.estacion-boton:focus-visible {
-  outline: 2px solid var(--foco);
-  outline-offset: 4px;
-  border-radius: var(--radio);
-}
-
-.estacion-ver {
-  margin-top: 2px;
-  font-size: 11px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  color: var(--etapa-tinta);
-}
-
 .linea-columnas {
   display: grid;
   grid-template-columns: var(--linea-grilla);
@@ -139,12 +100,6 @@
   border-radius: 2px 2px var(--radio) var(--radio);
   background: linear-gradient(to bottom, color-mix(in srgb, var(--etapa-tinta) 7%, var(--tarjeta)), var(--papel-2) 220px);
   animation: aparecer 0.5s var(--ease) both;
-}
-
-.linea-col.col-terminadas:not(.abierta) {
-  min-height: 0;
-  border-style: dashed;
-  background: transparent;
 }
 
 .linea-col.col-tanques {
@@ -193,4 +148,140 @@
   font-family: var(--mono);
   font-size: 12px;
   color: var(--apagado);
+}
+
+/* ---------- Terminadas hoy (Flujo): lengüeta en el borde derecho que despliega un cajón ---------- */
+
+.terminadas {
+  --etapa-fondo: var(--etapa-terminada-fondo);
+  --etapa-tinta: var(--etapa-terminada-tinta);
+  --ancho-cajon: min(360px, calc(100vw - 60px));
+  position: fixed;
+  top: 76px;
+  right: 0;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  transform: translateX(var(--ancho-cajon));
+  transition: transform 0.35s var(--ease);
+  pointer-events: none;
+}
+
+.terminadas.abierta {
+  transform: none;
+}
+
+.terminadas-lengueta {
+  appearance: none;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 100px;
+  padding: 10px 6px 14px;
+  border: 1px solid var(--linea-2);
+  border-right: 0;
+  border-left: 3px solid var(--etapa-tinta);
+  border-radius: var(--radio) 0 0 var(--radio);
+  background: color-mix(in srgb, var(--etapa-fondo) 40%, var(--tarjeta));
+  box-shadow: -6px 8px 20px -14px rgb(15 23 42 / 0.45);
+  color: var(--tinta);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease);
+}
+
+.terminadas-lengueta:hover {
+  background: color-mix(in srgb, var(--etapa-fondo) 75%, var(--tarjeta));
+}
+
+.terminadas-lengueta:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.terminadas-n {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 13px;
+  background: var(--etapa-fondo);
+  color: var(--etapa-tinta);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.terminadas-texto {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.terminadas-panel {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  width: var(--ancho-cajon);
+  height: 100%;
+  border: 1px solid var(--linea);
+  border-top: 3px solid var(--etapa-tinta);
+  border-right: 0;
+  border-radius: 2px 0 0 var(--radio);
+  background: var(--tarjeta);
+  box-shadow: -12px 0 30px -18px rgb(15 23 42 / 0.5);
+}
+
+.terminadas-panel:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: -2px;
+}
+
+.terminadas-cabecera {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--linea);
+}
+
+.terminadas-cabecera h2 {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--tinta);
+}
+
+.terminadas-dato {
+  font-size: 12px;
+  color: var(--apagado);
+  font-variant-numeric: tabular-nums;
+}
+
+.terminadas-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px;
+  overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .terminadas {
+    transition: none;
+  }
 }

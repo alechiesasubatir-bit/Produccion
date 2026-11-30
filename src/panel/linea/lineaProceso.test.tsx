@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { agruparFlujo, type FilaFlujo } from '../../domain/flujo'
 import { resumenDia } from '../../domain/flujoDia'
@@ -36,18 +36,19 @@ const tarjeta = (f: FilaFlujo) => <article key={f.id} aria-label={f.id} />
 const armar = (filas: FilaFlujo[], extra: Partial<Parameters<typeof LineaProceso>[0]> = {}) =>
   render(<LineaProceso estaciones={estacionesDe(agruparFlujo(filas), resumenDia(filas))} tarjeta={tarjeta} {...extra} />)
 
-test('cinco estaciones y columnas en orden', () => {
+test('cuatro estaciones y columnas en orden: Terminadas hoy no va en la línea', () => {
   armar([])
   expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
     expect.stringContaining('1 · Cola'),
     expect.stringContaining('2 · Tanques'),
     expect.stringContaining('3 · Envasado'),
     expect.stringContaining('4 · Fraccionado'),
-    expect.stringContaining('5 · Terminadas hoy'),
   ])
-  for (const nombre of ['Cola', 'Tanques', 'Envasado', 'Fraccionado', 'Terminadas hoy']) {
+  for (const nombre of ['Cola', 'Tanques', 'Envasado', 'Fraccionado']) {
     expect(screen.getByRole('region', { name: nombre })).toBeInTheDocument()
   }
+  expect(screen.queryByRole('region', { name: 'Terminadas hoy', hidden: true })).toBeNull()
+  expect(screen.queryByText(/Terminadas hoy/)).toBeNull()
 })
 
 test('tanques muestra sus subgrupos', () => {
@@ -75,35 +76,6 @@ test('en Tanques el límite es por subgrupo, cada uno con su «+N más»', () =>
   expect(within(listas).queryByText(/más$/)).toBeNull()
 })
 
-test('Terminadas dice si se abre o se cierra, con texto', () => {
-  armar([], { terminadas: { abierta: false, onAlternar: () => {} } })
-  expect(screen.getByRole('button', { name: /Terminadas hoy/ })).toHaveTextContent('ver lista')
-})
-
-test('sin terminadas, la estación 5 no es botón', () => {
-  armar([])
-  expect(screen.queryByRole('button', { name: /Terminadas hoy/ })).toBeNull()
-  expect(screen.getByText('0 L · 0 u')).toBeInTheDocument()
-})
-
-test('con terminadas, el botón alterna y muestra las terminadas', () => {
-  const onAlternar = vi.fn()
-  const hecha = fila({ estado: 'finalizada', fin: '2026-11-30T15:00:00Z' })
-  const { unmount } = armar([hecha], { terminadas: { abierta: false, onAlternar } })
-  const boton = screen.getByRole('button', { name: /Terminadas hoy/ })
-  expect(boton).toHaveAttribute('aria-expanded', 'false')
-  expect(boton).toHaveAttribute('aria-controls', 'terminadas-hoy')
-  expect(within(screen.getByRole('region', { name: 'Terminadas hoy', hidden: true })).queryAllByRole('article', { hidden: true })).toHaveLength(0)
-  fireEvent.click(boton)
-  expect(onAlternar).toHaveBeenCalledTimes(1)
-  unmount()
-  const v = armar([hecha], { terminadas: { abierta: true, onAlternar } })
-  expect(within(screen.getByRole('region', { name: 'Terminadas hoy' })).getAllByRole('article')).toHaveLength(1)
-  v.unmount()
-  armar([], { terminadas: { abierta: true, onAlternar } })
-  expect(screen.getByText('Todavía no terminó nada hoy.')).toBeInTheDocument()
-})
-
 test('estación en marcha lleva el anillo', () => {
   armar([fila({ estado: 'fabricando', corriendo: true })])
   const [cola, tanques] = screen.getAllByRole('listitem')
@@ -129,39 +101,19 @@ test('el «+N más» queda fuera de la lista de tarjetas (en la TV la lista se r
   expect(within(screen.getByRole('region', { name: 'Cola' })).getAllByRole('article')[0].closest('.linea-tarjetas')).not.toBeNull()
 })
 
-test('CSS: Monitor recorta solo la lista, Terminadas abierta se ensancha y la franja de pausa tiene su fila', async () => {
+test('CSS: Monitor recorta solo la lista, la línea deja lugar a la lengüeta y la franja de pausa tiene su fila', async () => {
   const { readFileSync } = await import('node:fs')
   const { resolve } = await import('node:path')
   const monitor = readFileSync(resolve(__dirname, '../estilos/monitor.css'), 'utf8')
   const linea = readFileSync(resolve(__dirname, '../estilos/linea.css'), 'utf8')
   expect(monitor).toMatch(/\.monitor \.linea-tarjetas \{[^}]*min-height: 0;[^}]*overflow: hidden/)
   expect(monitor).toMatch(/\.monitor:has\(> \.franja-pausa\) \{[^}]*grid-template-rows: auto auto minmax\(0, 1fr\)/)
-  expect(linea).toMatch(/\.linea:has\(\.col-terminadas\.abierta\) \{[^}]*--linea-grilla/)
+  expect(linea).toMatch(/\.linea:has\(~ \.terminadas\) \{[^}]*margin-right: 30px/)
 })
 
 test('cada columna tiene su título como encabezado para el lector de pantalla', () => {
-  armar([], { terminadas: { abierta: true, onAlternar: () => {} } })
-  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Cola', 'Tanques', 'Envasado', 'Fraccionado', 'Terminadas hoy'])
-})
-
-test('el botón de Terminadas se anuncia con la cantidad y los totales', () => {
-  armar([], { terminadas: { abierta: false, onAlternar: () => {} } })
-  expect(screen.getByRole('button', { name: 'Terminadas hoy: 0 órdenes, 0 L · 0 u' })).toBeInTheDocument()
-})
-
-test('al abrir Terminadas el foco va a su columna y al cerrarla vuelve al botón', () => {
-  const props = (abierta: boolean) => ({
-    estaciones: estacionesDe(agruparFlujo([]), resumenDia([])),
-    tarjeta,
-    terminadas: { abierta, onAlternar: () => {} },
-  })
-  const { rerender } = render(<LineaProceso {...props(false)} />)
-  const boton = screen.getByRole('button', { name: /^Terminadas hoy/ })
-  boton.focus()
-  rerender(<LineaProceso {...props(true)} />)
-  expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Terminadas hoy' }))
-  rerender(<LineaProceso {...props(false)} />)
-  expect(document.activeElement).toBe(boton)
+  armar([])
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Cola', 'Tanques', 'Envasado', 'Fraccionado'])
 })
 
 test('los números no saltan al cargar, sí cuando cambia la cantidad ya cargada', () => {
@@ -178,12 +130,12 @@ test('los números no saltan al cargar, sí cuando cambia la cantidad ya cargada
   expect(animate).toHaveBeenCalled()
 })
 
-test('CSS: Terminadas opaca, Monitor en cuatro columnas sin fila de estaciones y Tanques con el mismo gap', async () => {
+test('CSS: lengüeta de Terminadas con su color, Monitor en cuatro columnas sin fila de estaciones y Tanques con el mismo gap', async () => {
   const { readFileSync } = await import('node:fs')
   const { resolve } = await import('node:path')
   const monitor = readFileSync(resolve(__dirname, '../estilos/monitor.css'), 'utf8')
   const linea = readFileSync(resolve(__dirname, '../estilos/linea.css'), 'utf8')
-  expect(linea).toMatch(/\.estacion-terminadas \{[^}]*background: color-mix\([^;]*var\(--papel\)\)/)
+  expect(linea).toMatch(/\.terminadas \{[^}]*--etapa-tinta: var\(--etapa-terminada-tinta\)[^}]*position: fixed/)
   expect(monitor).toMatch(/\.monitor \.linea \{[^}]*--linea-grilla: minmax\(0, 1fr\) minmax\(0, 2fr\) minmax\(0, 1fr\) minmax\(0, 1fr\);[^}]*grid-template-rows: minmax\(0, 1fr\)/)
   expect(monitor).toMatch(/\.monitor \.linea-col\.col-tanques \{[^}]*gap: 0\.8vh/)
 })

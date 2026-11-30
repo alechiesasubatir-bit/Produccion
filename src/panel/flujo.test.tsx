@@ -132,7 +132,7 @@ describe('Flujo', () => {
     expect(screen.queryByRole('dialog', { name: 'Control para liberación' })).not.toBeInTheDocument()
   })
 
-  it('muestra la línea con 5 estaciones y Terminadas hoy cerrada', () => {
+  it('muestra la línea con 4 estaciones y la lengüeta de Terminadas hoy cerrada', () => {
     m.filas = []
     render(<Flujo />)
     for (const nombre of ['Cola', 'Tanques', 'Envasado', 'Fraccionado']) expect(columna(nombre)).toBeInTheDocument()
@@ -162,7 +162,7 @@ describe('Flujo', () => {
   const terminada = (id: string) => fila({ id, estado: 'finalizada', corriendo: false, fin: '2026-10-22T12:00:00Z' })
   const botonTerminadas = () => screen.getByRole('button', { name: /Terminadas hoy/ })
 
-  it('Terminadas hoy se despliega desde la estación 5 y se cierra con Escape o tocando afuera', () => {
+  it('Terminadas hoy se despliega desde la lengüeta y se cierra con Escape o tocando afuera', () => {
     m.filas = [terminada('listo')]
     render(<Flujo />)
     expect(within(screen.getByRole('region', { name: 'Terminadas hoy', hidden: true })).queryAllByRole('article', { hidden: true })).toHaveLength(0)
@@ -176,7 +176,7 @@ describe('Flujo', () => {
     expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('tocar una tarjeta terminada no cierra la columna', () => {
+  it('tocar una tarjeta terminada no cierra el cajón', () => {
     m.filas = [terminada('listo')]
     render(<Flujo />)
     fireEvent.click(botonTerminadas())
@@ -184,7 +184,7 @@ describe('Flujo', () => {
     expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('el detalle de una terminada no cierra la columna: ni tocándolo ni con Escape', async () => {
+  it('el detalle de una terminada no cierra el cajón: ni tocándolo ni con Escape', async () => {
     m.filas = [terminada('listo')]
     render(<Flujo />)
     fireEvent.click(botonTerminadas())
