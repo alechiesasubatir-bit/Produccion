@@ -2,7 +2,7 @@ import { columnaFlujo, esperandoFabricacion, type FilaFlujo } from './flujo'
 import type { EstadoTanque } from './tanque'
 import { tituloTarea } from './tareas'
 
-// Lo que se lee del día en el Flujo, además del kanban: cuánto se terminó, a qué hora, quién está
+// Lo que se lee del día en el Flujo, además de la línea de proceso: cuánto se terminó, a qué hora, quién está
 // trabajando ahora y cómo están los tanques. Todo sale de v_flujo (las terminadas son las de hoy).
 
 export type TrabajandoAhora = { empleadoId: string; nombre: string; desde: string; tarea: string; entidad: FilaFlujo['entidad'] }

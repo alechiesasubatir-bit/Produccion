@@ -1,0 +1,66 @@
+import type { Columna, FilaFlujo } from './flujo'
+import type { ResumenDia } from './flujoDia'
+
+// La línea de proceso del Flujo y del Monitor: cola → tanques → envasado → fraccionado → terminadas hoy.
+
+export type IdEstacion = 'cola' | 'tanques' | 'envasado' | 'fraccionado' | 'terminadas'
+export type EtapaEstacion = 'cola' | 'fabricando' | 'envasando' | 'fraccionado' | 'terminada'
+export type Subgrupo = { titulo: 'Fabricando' | 'Listas para envasar'; ordenes: FilaFlujo[] }
+export type Estacion = {
+  id: IdEstacion
+  numero: number
+  titulo: string
+  etapa: EtapaEstacion
+  ordenes: FilaFlujo[]
+  /** Solo Tanques: los subgrupos no vacíos (fabricando, listas para envasar). */
+  subgrupos: Subgrupo[] | null
+  cantidad: number
+  dato: string
+  enMarcha: boolean
+}
+
+export const ESTACIONES: { id: IdEstacion; numero: number; titulo: string; etapa: EtapaEstacion }[] = [
+  { id: 'cola', numero: 1, titulo: 'Cola', etapa: 'cola' },
+  { id: 'tanques', numero: 2, titulo: 'Tanques', etapa: 'fabricando' },
+  { id: 'envasado', numero: 3, titulo: 'Envasado', etapa: 'envasando' },
+  { id: 'fraccionado', numero: 4, titulo: 'Fraccionado', etapa: 'fraccionado' },
+  { id: 'terminadas', numero: 5, titulo: 'Terminadas hoy', etapa: 'terminada' },
+]
+
+const num = (n: number) => n.toLocaleString('es-UY')
+const enMarchaDe = (ordenes: FilaFlujo[]) => ordenes.filter((o) => o.corriendo).length
+
+export function estacionesDe(grupos: Record<Columna, FilaFlujo[]>, dia: ResumenDia): Estacion[] {
+  const fabricando = grupos.fabricando
+  const listas = grupos.para_envasar
+  return ESTACIONES.map((e) => {
+    let ordenes: FilaFlujo[]
+    let subgrupos: Subgrupo[] | null = null
+    let dato: string
+    switch (e.id) {
+      case 'cola':
+        ordenes = grupos.cola
+        dato = ordenes.length ? `${num(ordenes.reduce((s, o) => s + (o.litros ?? 0), 0))} L esperando` : 'sin órdenes'
+        break
+      case 'tanques':
+        ordenes = [...fabricando, ...listas]
+        subgrupos = [
+          { titulo: 'Fabricando' as const, ordenes: fabricando },
+          { titulo: 'Listas para envasar' as const, ordenes: listas },
+        ].filter((s) => s.ordenes.length > 0)
+        dato = `${fabricando.length} fabricando · ${listas.length} listas`
+        break
+      case 'envasado':
+      case 'fraccionado':
+        ordenes = grupos[e.id === 'envasado' ? 'envasando' : 'fraccionado']
+        dato = `${enMarchaDe(ordenes)} en marcha`
+        break
+      case 'terminadas':
+        ordenes = grupos.terminadas
+        dato = `${num(dia.litros)} L · ${num(dia.unidades)} u`
+        break
+    }
+    const enMarcha = e.id !== 'cola' && e.id !== 'terminadas' && enMarchaDe(ordenes) > 0
+    return { ...e, ordenes, subgrupos, cantidad: ordenes.length, dato, enMarcha }
+  })
+}

@@ -144,25 +144,73 @@
   text-decoration: none;
 }
 
-.monitor-kanban {
+.monitor .linea {
+  --linea-circulo: max(48px, 3.4vw);
+  --linea-grilla: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.7fr);
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.9vw;
+  grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
 }
 
-.monitor .kanban-col {
+.monitor .linea-estaciones,
+.monitor .linea-columnas {
+  gap: 0.9vw;
+}
+
+.monitor .linea-estaciones {
+  margin-bottom: 1.2vh;
+}
+
+.monitor .estacion-n {
+  font-size: 1.35em;
+}
+
+.monitor .estacion-titulo {
+  font-size: 1.05em;
+}
+
+.monitor .estacion-dato {
+  font-size: max(12px, 0.85em);
+}
+
+.monitor .linea-columnas {
   min-height: 0;
+  height: 100%;
+}
+
+.monitor .linea-col {
+  min-height: 0;
+  height: 100%;
+  gap: 0.8vh;
+  padding: 0.9vh 0.6vw;
   overflow: hidden;
 }
 
-.monitor .kanban-col h2 {
-  font-size: 0.85em;
-  padding: 1vh 0.8vw 0.9vh;
+.monitor .linea-sub {
+  gap: 0.8vh;
+  min-height: 0;
+  height: 100%;
 }
 
-.monitor .kanban-lista {
+/* en la TV se recorta solo la lista de tarjetas: el «+N más» queda siempre a la vista */
+.monitor .linea-tarjetas {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
   gap: 0.8vh;
+}
+
+.monitor .col-tanques {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.monitor .linea-mas {
+  flex: none;
+}
+
+/* con la franja de pausa general, la línea sigue en la fila que se estira */
+.monitor:has(> .franja-pausa) {
+  grid-template-rows: auto auto minmax(0, 1fr);
 }
 
 .monitor .tf-cuerpo {
@@ -183,13 +231,11 @@
   font-size: 1em;
 }
 
-.monitor-mas {
+.monitor .linea-mas {
   margin: 0.4vh 0 0;
   padding: 0.6vh;
   border: 1px dashed var(--linea-2);
   border-radius: var(--radio-chico);
   color: var(--tinta-2);
-  font-family: var(--mono);
   font-size: 0.85em;
-  text-align: center;
 }

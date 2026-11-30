@@ -7,8 +7,9 @@ test('encargada: nueva orden → flujo → tanque con QR → configuración', as
   await simularSupabase(page, 'panel')
   await page.goto('panel')
 
-  const columnas = page.getByRole('heading', { level: 2 })
-  await expect(columnas).toHaveCount(6)
+  // la línea de proceso: 5 estaciones, la última despliega Terminadas hoy
+  await expect(page.locator('.linea-estaciones > li')).toHaveCount(5)
+  await expect(page.getByRole('button', { name: /Terminadas hoy/ })).toHaveAttribute('aria-expanded', 'false')
 
   await page.getByRole('button', { name: '+ Nueva orden' }).click()
   const dialogo = page.getByRole('dialog', { name: 'Nueva orden' })

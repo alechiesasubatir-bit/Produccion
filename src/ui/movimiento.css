@@ -263,6 +263,11 @@
   animation: respirar 3.2s ease-in-out infinite;
 }
 
+/* Línea de proceso: la estación con algo en marcha respira con el color de su etapa */
+.estacion.en-marcha .estacion-n {
+  animation: respirar 3.2s ease-in-out infinite;
+}
+
 /* cronómetro corriendo: punto rojo de "grabando" */
 .tarjeta-flujo:has(.chip.en-curso) .cronometro::before {
   content: '';
@@ -326,7 +331,8 @@
   .salto,
   .levanta,
   .tarjeta-flujo,
-  .col-tanque-datos {
+  .col-tanque-datos,
+  .estacion-n {
     animation: none !important;
     transition: none !important;
   }

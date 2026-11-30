@@ -1,4 +1,4 @@
-/* Flujo: kanban, tarjetas, terminadas hoy y hoy en planta */
+/* Flujo: tarjetas y hoy en planta (la línea de proceso está en linea.css) */
 
 /* ---------- Flujo ---------- */
 
@@ -26,78 +26,6 @@
   background: var(--error-fondo);
   color: var(--error-tinta);
   font-weight: 500;
-}
-
-.kanban {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  margin-right: 30px; /* lugar para la lengüeta de Terminadas hoy */
-  gap: 14px;
-  align-items: start;
-}
-
-.kanban-col {
-  --columna: var(--apagado);
-  min-height: 62vh;
-  padding: 0 8px 10px;
-  border: 1px solid var(--linea);
-  border-top: 2px solid var(--tinta);
-  border-radius: 2px 2px var(--radio) var(--radio);
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--columna) 9%, var(--tarjeta)), var(--papel-2) 220px);
-  animation: aparecer 0.5s var(--ease) both;
-}
-
-.kanban-col:nth-child(1) { --columna: var(--apagado); }
-
-.kanban-col:nth-child(2) { --columna: var(--etapa-fabricando-tinta); animation-delay: 50ms; }
-
-.kanban-col:nth-child(3) { --columna: var(--espectro-teal); animation-delay: 100ms; }
-
-.kanban-col:nth-child(4) { --columna: var(--etapa-envasando-tinta); animation-delay: 150ms; }
-
-.kanban-col:nth-child(5) { --columna: var(--etapa-fraccionado-tinta); animation-delay: 200ms; }
-
-.kanban-col:nth-child(6) { --columna: var(--etapa-terminada-tinta); animation-delay: 250ms; }
-
-.kanban-col h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 -8px 10px;
-  padding: 11px 12px 10px;
-  border-bottom: 1px solid var(--linea);
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--tinta);
-}
-
-.kanban-col h2::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: var(--columna);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--columna) 22%, transparent);
-}
-
-.kanban-contador {
-  margin-left: auto;
-  min-width: 22px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--papel-2);
-  color: var(--tinta-2);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.kanban-lista {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 /* tarjetas del flujo (motion anima su transform: acá solo color, borde y sombra).
@@ -317,90 +245,7 @@
   outline-offset: 2px;
 }
 
-/* ---------- Flujo: "Terminadas hoy" como lengüeta que se despliega desde la derecha ---------- */
-
-.terminadas {
-  position: fixed;
-  top: 84px;
-  right: 0;
-  bottom: 16px;
-  z-index: 30;
-  display: flex;
-  align-items: flex-start;
-  transform: translateX(340px);
-  transition: transform 0.35s var(--ease);
-  pointer-events: none;
-}
-
-.terminadas.abierta {
-  transform: none;
-}
-
-.terminadas-lengueta {
-  appearance: none;
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  margin-top: 100px;
-  padding: 14px 8px 12px;
-  border: 1px solid var(--linea-2);
-  border-right: 0;
-  border-left: 3px solid var(--etapa-terminada-tinta);
-  border-radius: var(--radio) 0 0 var(--radio);
-  background: var(--tarjeta);
-  box-shadow: -6px 8px 20px -14px rgb(15 23 42 / 0.45);
-  color: var(--tinta);
-  font: inherit;
-  cursor: pointer;
-  transition: background-color 0.15s var(--ease);
-}
-
-.terminadas-lengueta:hover {
-  background: color-mix(in srgb, var(--etapa-terminada-tinta) 8%, var(--tarjeta));
-}
-
-.terminadas-lengueta:focus-visible {
-  outline: 2px solid var(--foco);
-  outline-offset: 2px;
-}
-
-.terminadas-texto {
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.terminadas-lengueta .kanban-contador {
-  margin-left: 0;
-}
-
-.terminadas-panel.kanban-col {
-  --columna: var(--etapa-terminada-tinta);
-  pointer-events: auto;
-  width: 340px;
-  height: 100%;
-  min-height: 0;
-  overflow-y: auto;
-  border-right: 0;
-  border-radius: 2px 0 0 var(--radio);
-  background: var(--tarjeta);
-  box-shadow: -12px 0 30px -18px rgb(15 23 42 / 0.5);
-  animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .terminadas {
-    transition: none;
-  }
-}
-
-/* ---------- Flujo: hoy en planta (debajo del kanban) ---------- */
+/* ---------- Flujo: hoy en planta (debajo de la línea) ---------- */
 
 .hoy-planta {
   display: grid;

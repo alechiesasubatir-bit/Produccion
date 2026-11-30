@@ -132,15 +132,11 @@ describe('Flujo', () => {
     expect(screen.queryByRole('dialog', { name: 'Control para liberación' })).not.toBeInTheDocument()
   })
 
-  it('muestra las 5 columnas en orden y Terminadas hoy como lengüeta', () => {
+  it('muestra la línea con 5 estaciones y Terminadas hoy cerrada', () => {
     m.filas = []
     render(<Flujo />)
-    expect(
-      screen
-        .getAllByRole('heading', { level: 2 })
-        .slice(0, 5)
-        .map((h) => h.textContent?.replace(/\d+$/, '').trim()),
-    ).toEqual(['Cola', 'Fabricando', 'Para envasar', 'Envasando', 'Fraccionado'])
+    for (const nombre of ['Cola', 'Tanques', 'Envasado', 'Fraccionado']) expect(columna(nombre)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Terminadas hoy', hidden: true })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Terminadas hoy/ })).toHaveAttribute('aria-expanded', 'false')
   })
 
@@ -163,13 +159,62 @@ describe('Flujo', () => {
     expect(document.activeElement).toBe(boton)
   })
 
-  it('la lengüeta de Terminadas hoy se despliega con las terminadas', () => {
-    m.filas = [fila({ id: 'listo', estado: 'finalizada', corriendo: false, fin: '2026-10-22T12:00:00Z' })]
+  const terminada = (id: string) => fila({ id, estado: 'finalizada', corriendo: false, fin: '2026-10-22T12:00:00Z' })
+  const botonTerminadas = () => screen.getByRole('button', { name: /Terminadas hoy/ })
+
+  it('Terminadas hoy se despliega desde la estación 5 y se cierra con Escape o tocando afuera', () => {
+    m.filas = [terminada('listo')]
     render(<Flujo />)
-    expect(within(columna('Terminadas hoy')).queryAllByRole('article')).toHaveLength(0)
-    fireEvent.click(screen.getByRole('button', { name: /Terminadas hoy/ }))
-    expect(screen.getByRole('button', { name: /Terminadas hoy/ })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(screen.getByRole('region', { name: 'Terminadas hoy', hidden: true })).queryAllByRole('article', { hidden: true })).toHaveLength(0)
+    fireEvent.click(botonTerminadas())
+    expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'true')
     expect(within(columna('Terminadas hoy')).getAllByRole('article')).toHaveLength(1)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(botonTerminadas())
+    fireEvent.pointerDown(document.body)
+    expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('tocar una tarjeta terminada no cierra la columna', () => {
+    m.filas = [terminada('listo')]
+    render(<Flujo />)
+    fireEvent.click(botonTerminadas())
+    fireEvent.pointerDown(within(columna('Terminadas hoy')).getByRole('button', { name: /^Ver detalle de / }))
+    expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('el detalle de una terminada no cierra la columna: ni tocándolo ni con Escape', async () => {
+    m.filas = [terminada('listo')]
+    render(<Flujo />)
+    fireEvent.click(botonTerminadas())
+    const dialogo = await abrir(columna('Terminadas hoy'))
+    fireEvent.pointerDown(dialogo)
+    expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('con Terminadas abierta, una orden nueva no la cierra', () => {
+    m.filas = [terminada('uno')]
+    const { rerender } = render(<Flujo />)
+    fireEvent.click(botonTerminadas())
+    m.filas = [terminada('uno'), terminada('dos')]
+    rerender(<Flujo />)
+    expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'true')
+    expect(within(columna('Terminadas hoy')).getAllByRole('article')).toHaveLength(2)
+  })
+
+  it('pasar a para envasar la mueve de subgrupo sin duplicarla', () => {
+    const f = fila({ id: 'tanque', estado: 'fabricando', corriendo: true })
+    m.filas = [f]
+    const { rerender } = render(<Flujo />)
+    expect(within(columna('Fabricando')).getAllByRole('article')).toHaveLength(1)
+    m.filas = [{ ...f, estado: 'para_envasar', corriendo: false }]
+    rerender(<Flujo />)
+    expect(screen.getAllByRole('article')).toHaveLength(1)
+    expect(within(columna('Listas para envasar')).getAllByRole('article')).toHaveLength(1)
   })
 
   it('una tarea que cambia de estado aparece una sola vez, en su nueva columna', () => {
@@ -232,12 +277,12 @@ describe('Flujo', () => {
     m.accionPanel.mockResolvedValue({ ok: true, fabricacionCerrada: true })
     m.filas = [fila({ id: 'p1', estado: 'para_envasar' })]
     render(<Flujo />)
-    const col = await abrir(columna('Para envasar'))
+    const col = await abrir(columna('Listas para envasar'))
     expect(within(col).queryByRole('button', { name: 'Finalizar' })).not.toBeInTheDocument()
     await act(async () => fireEvent.click(within(col).getByRole('button', { name: 'Cargar envasado' })))
     expect(screen.getByText('nueva orden envasado p1')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: /^Detalle de / })).not.toBeInTheDocument()
-    const det = await abrir(columna('Para envasar'))
+    const det = await abrir(columna('Listas para envasar'))
     fireEvent.click(within(det).getByRole('button', { name: 'Cerrar con merma' }))
     expect(m.accionPanel).not.toHaveBeenCalled()
     await act(async () => fireEvent.click(within(det).getByRole('button', { name: '¿Cerrar sin envasar?' })))
@@ -247,7 +292,7 @@ describe('Flujo', () => {
     m.filas = [fila({ id: 'w1', entidad: 'envasado', estado: 'cola', fabricacion_id: null, tanque_codigo: null, cantidad: 4, presentacion: '5L', descripcion: 'Lavandina 5L' })]
     render(<Flujo />)
     expect(screen.getByRole('region', { name: 'Esperando fabricación' })).toBeInTheDocument()
-    for (const t of ['Cola', 'Fabricando', 'Para envasar', 'Envasando']) expect(within(columna(t)).queryByRole('article')).toBeNull()
+    for (const t of ['Cola', 'Tanques', 'Envasado']) expect(within(columna(t)).queryByRole('article')).toBeNull()
     expect(screen.getByRole('button', { name: 'Asignar tanque' })).toBeInTheDocument()
   })
 
@@ -255,7 +300,7 @@ describe('Flujo', () => {
     m.filas = [fila({ id: 'e1', entidad: 'envasado', estado: 'activo', fabricacion_id: 'f9', cantidad: 4, presentacion: '5L' })]
     render(<Flujo />)
     expect(screen.queryByRole('region', { name: 'Esperando fabricación' })).toBeNull()
-    expect(within(await abrir(columna('Envasando'))).getByRole('button', { name: 'Editar' })).toBeInTheDocument()
+    expect(within(await abrir(columna('Envasado'))).getByRole('button', { name: 'Editar' })).toBeInTheDocument()
   })
 
   it('la tarjeta es compacta: sin botones de acción; el detalle lista los envasados cargados de la fabricación', async () => {
@@ -265,7 +310,7 @@ describe('Flujo', () => {
       fila({ id: 'env2', entidad: 'envasado', estado: 'finalizado', fabricacion_id: 'fab', cantidad: 100, presentacion: '1L', producto: 'Lavandina', fin: '2026-10-21T14:00:00Z' }),
     ]
     render(<Flujo />)
-    const tarjeta = within(columna('Para envasar')).getByRole('article')
+    const tarjeta = within(columna('Listas para envasar')).getByRole('article')
     expect(within(tarjeta).getAllByRole('button')).toHaveLength(1)
     expect(within(tarjeta).getByRole('progressbar', { name: /Envasado: 75 %/ })).toBeInTheDocument()
     expect(within(tarjeta).queryByText(/L-77/)).toBeNull()

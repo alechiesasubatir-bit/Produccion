@@ -1,16 +1,19 @@
 import { LayoutGroup, MotionConfig } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { agruparFlujo, COLUMNAS, kpisFlujo } from '../../domain/flujo'
+import { agruparFlujo, kpisFlujo } from '../../domain/flujo'
+import { resumenDia } from '../../domain/flujoDia'
+import { estacionesDe } from '../../domain/linea'
 import { ahoraPlanta, horaMontevideo } from '../../lib/hora'
 import { useRealtime } from '../../lib/useRealtime'
 import { cargarFlujo, cargarOperarias } from '../datosFlujo'
 import { usePausaGeneral } from '../datosPausaGeneral'
 import { FranjaPausa } from '../PausaGeneral'
 import { KpisFlujo } from '../KpisFlujo'
+import { LineaProceso } from '../linea/LineaProceso'
 import { TarjetaFlujo } from '../TarjetaFlujo'
 
-const VISIBLES = 8 // tarjetas por columna (sin la tira de tanques entran 8 en una TV 16:9); el resto se cuenta
+const VISIBLES = 6 // tarjetas por columna debajo de la línea en una TV 16:9; el resto se cuenta
 
 function useHora() {
   const [ahora, setAhora] = useState(ahoraPlanta)
@@ -23,13 +26,15 @@ function useHora() {
 
 const sinAccion = () => {}
 
-// Vista para la TV de la planta: el flujo en grande, sin botones; las columnas usan todo el alto.
+// Vista para la TV de la planta: la línea de proceso en grande, sin botones; las columnas usan todo el alto.
 export function Monitor({ salir }: { salir: string }) {
   const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles'])
   const operarias = useRealtime('v_operarias', cargarOperarias, ['operarias'])
   const nombres = useMemo(() => new Map(operarias.datos.map((o) => [o.empleado_id, o.nombre])), [operarias.datos])
   const grupos = useMemo(() => agruparFlujo(flujo.datos), [flujo.datos])
   const kpis = useMemo(() => kpisFlujo(flujo.datos), [flujo.datos])
+  const dia = useMemo(() => resumenDia(flujo.datos), [flujo.datos])
+  const estaciones = useMemo(() => estacionesDe(grupos, dia), [grupos, dia])
   const cargadoEn = useMemo(() => Date.now(), [flujo.datos])
   const hora = useHora()
   const pausa = usePausaGeneral()
@@ -68,33 +73,22 @@ export function Monitor({ salir }: { salir: string }) {
         {pausa && <FranjaPausa pausa={pausa} />}
 
         <LayoutGroup>
-          <div className="monitor-kanban">
-            {/* la TV muestra solo lo que está en marcha: sin "Terminadas hoy" */}
-            {COLUMNAS.filter((c) => c.id !== 'terminadas').map((c) => {
-              const lista = grupos[c.id]
-              return (
-                <section key={c.id} className={`kanban-col col-${c.id}`} aria-label={c.titulo}>
-                  <h2>
-                    {c.titulo} <span className="kanban-contador">{lista.length}</span>
-                  </h2>
-                  <div className="kanban-lista">
-                    {lista.slice(0, VISIBLES).map((f) => (
-                      <TarjetaFlujo
-                        key={`${f.entidad}-${f.id}`}
-                        fila={f}
-                        nombres={nombres}
-                        habilitado={false}
-                        cargadoEn={cargadoEn}
-                        soloLectura
-                        onAccion={sinAccion}
-                      />
-                    ))}
-                    {lista.length > VISIBLES && <p className="monitor-mas">+{lista.length - VISIBLES} más</p>}
-                  </div>
-                </section>
-              )
-            })}
-          </div>
+          {/* la TV no despliega Terminadas hoy: muestra solo la cantidad y los totales del día */}
+          <LineaProceso
+            estaciones={estaciones}
+            limite={VISIBLES}
+            tarjeta={(f) => (
+              <TarjetaFlujo
+                key={`${f.entidad}-${f.id}`}
+                fila={f}
+                nombres={nombres}
+                habilitado={false}
+                cargadoEn={cargadoEn}
+                soloLectura
+                onAccion={sinAccion}
+              />
+            )}
+          />
         </LayoutGroup>
       </div>
     </MotionConfig>

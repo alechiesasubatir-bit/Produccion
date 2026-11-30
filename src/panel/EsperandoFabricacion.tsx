@@ -4,7 +4,7 @@ import { confirmacionPanel, etiquetaPanel } from '../domain/tareas'
 import { accionPanel } from '../lib/acciones'
 import { EditarEnvasado } from './EditarEnvasado'
 
-// Envasados del documento sin fabricación: no están en el kanban; se agrupan por granel.
+// Envasados del documento sin fabricación: no están en la línea de proceso; se agrupan por granel.
 export function EsperandoFabricacion({
   filas,
   habilitado,

@@ -63,24 +63,41 @@ describe('Monitor (TV)', () => {
     expect(screen.getByText('Planta en pausa general desde 12:30')).toBeInTheDocument()
   })
 
-  it('muestra el flujo en 5 columnas (sin Terminadas hoy), sin botones de acción', () => {
-    m.flujo = [fila({}), fila({ estado: 'cola', corriendo: false, min_efectivos: null, inicio: null })]
+  it('muestra la línea sin botones de acción y Terminadas solo con la cantidad', () => {
+    m.flujo = [
+      fila({}),
+      fila({ estado: 'cola', corriendo: false, min_efectivos: null, inicio: null }),
+      fila({ estado: 'finalizada', corriendo: false, litros: 900, fin: '2026-11-30T15:00:00Z' }),
+    ]
     m.tanques = []
     montar()
-    expect(screen.getAllByRole('region')).toHaveLength(5)
-    expect(screen.queryByRole('region', { name: 'Terminadas hoy' })).not.toBeInTheDocument()
+    for (const nombre of ['Cola', 'Tanques', 'Envasado', 'Fraccionado']) expect(screen.getByRole('region', { name: nombre })).toBeInTheDocument()
     const fabricando = screen.getByRole('region', { name: 'Fabricando' })
     expect(within(fabricando).getByRole('article', { name: 'Lavandina · 900 L' })).toBeInTheDocument()
     expect(within(fabricando).getByText('Laura Paz')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Terminadas hoy/ })).not.toBeInTheDocument()
+    expect(screen.getByText('900 L · 0 u')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Pausar|Iniciar|Finalizar|Cancelar/ })).not.toBeInTheDocument()
+  })
+
+  it('en Tanques el límite es por subgrupo: los dos se ven lado a lado', () => {
+    m.flujo = [
+      ...Array.from({ length: 8 }, () => fila({})),
+      ...Array.from({ length: 7 }, () => fila({ estado: 'para_envasar', corriendo: false })),
+    ]
+    montar()
+    expect(within(screen.getByRole('region', { name: 'Fabricando' })).getAllByRole('article')).toHaveLength(6)
+    expect(within(screen.getByRole('region', { name: 'Listas para envasar' })).getAllByRole('article')).toHaveLength(6)
+    expect(screen.getByText('+2 más')).toBeInTheDocument()
+    expect(screen.getByText('+1 más')).toBeInTheDocument()
   })
 
   it('con muchas tarjetas en una columna muestra las primeras y cuántas más hay', () => {
     m.flujo = Array.from({ length: 11 }, () => fila({ estado: 'cola', corriendo: false, inicio: null, min_efectivos: null }))
     montar()
     const cola = screen.getByRole('region', { name: 'Cola' })
-    expect(within(cola).getAllByRole('article')).toHaveLength(8)
-    expect(within(cola).getByText('+3 más')).toBeInTheDocument()
+    expect(within(cola).getAllByRole('article')).toHaveLength(6)
+    expect(within(cola).getByText('+5 más')).toBeInTheDocument()
   })
 
   it('escucha los cambios de participaciones para ver el equipo al día', () => {

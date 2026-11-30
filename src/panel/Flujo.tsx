@@ -1,8 +1,9 @@
 import { LayoutGroup, MotionConfig } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import type { Accion } from '../domain/acciones'
-import { agruparFlujo, COLUMNAS, kpisFlujo, type FilaFlujo } from '../domain/flujo'
+import { agruparFlujo, kpisFlujo, type FilaFlujo } from '../domain/flujo'
 import { resumenDia } from '../domain/flujoDia'
+import { estacionesDe } from '../domain/linea'
 import type { Estandar } from '../domain/kpis'
 import { proyeccionEnvasado, proyeccionFabricacion } from '../domain/proyecciones'
 import { accionPanel } from '../lib/acciones'
@@ -14,6 +15,7 @@ import { EditarEnvasado } from './EditarEnvasado'
 import { EsperandoFabricacion } from './EsperandoFabricacion'
 import { HoyEnPlanta } from './HoyEnPlanta'
 import { KpisFlujo } from './KpisFlujo'
+import { LineaProceso } from './linea/LineaProceso'
 import { NuevaOrden } from './NuevaOrden'
 import { TarjetaFlujo } from './TarjetaFlujo'
 
@@ -24,6 +26,7 @@ export function Flujo() {
   const grupos = useMemo(() => agruparFlujo(flujo.datos), [flujo.datos])
   const kpis = useMemo(() => kpisFlujo(flujo.datos), [flujo.datos])
   const dia = useMemo(() => resumenDia(flujo.datos), [flujo.datos])
+  const estaciones = useMemo(() => estacionesDe(grupos, dia), [grupos, dia])
   const tanques = useTanques()
   const estadosTanque = useMemo(() => tanques.datos.map((t) => t.estado), [tanques.datos])
   const tanquesEnUso = estadosTanque.filter((e) => e !== 'libre').length
@@ -49,14 +52,17 @@ export function Flujo() {
         ? proyeccionEnvasado(f.cantidad ?? 0, estandares.find((e) => e.entidad === 'envasado' && e.clave === f.presentacion))
         : null
 
-  // "Terminadas hoy" no ocupa columna: es una lengüeta a la derecha que se despliega.
+  // "Terminadas hoy" es la última estación de la línea: su columna se despliega al tocarla.
   const [terminadasAbierta, setTerminadasAbierta] = useState(false)
   useEffect(() => {
     if (!terminadasAbierta) return
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setTerminadasAbierta(false)
-    // tocar fuera de la lengüeta también la cierra
+    // con el detalle de una orden abierto, Escape y los toques son de ese diálogo (está en un portal fuera de la columna)
+    const hayDialogo = () => document.querySelector('[role="dialog"]') !== null
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !hayDialogo() && setTerminadasAbierta(false)
+    // tocar fuera de la estación y su columna también la cierra
     const afuera = (e: PointerEvent) => {
-      if (!(e.target instanceof Element) || !e.target.closest('.terminadas')) setTerminadasAbierta(false)
+      if (!(e.target instanceof Element)) return setTerminadasAbierta(false)
+      if (!e.target.closest('.estacion-terminadas, .col-terminadas, [role="dialog"], .modal-fondo')) setTerminadasAbierta(false)
     }
     window.addEventListener('keydown', esc)
     document.addEventListener('pointerdown', afuera)
@@ -121,42 +127,11 @@ export function Flujo() {
       )}
       <EsperandoFabricacion filas={flujo.datos} habilitado={flujo.conectado} onCambio={flujo.recargar} />
       <LayoutGroup>
-        <div className="kanban">
-          {COLUMNAS.filter((c) => c.id !== 'terminadas').map((c) => (
-            <section key={c.id} className={`kanban-col col-${c.id}`} aria-label={c.titulo}>
-              <h2>
-                {c.titulo} <span className="kanban-contador">{grupos[c.id].length}</span>
-              </h2>
-              <div className="kanban-lista">{grupos[c.id].map(tarjeta)}</div>
-            </section>
-          ))}
-        </div>
-        <div className={`terminadas${terminadasAbierta ? ' abierta' : ''}`}>
-          <button
-            type="button"
-            className="terminadas-lengueta"
-            aria-expanded={terminadasAbierta}
-            aria-controls="terminadas-hoy"
-            onClick={() => setTerminadasAbierta((v) => !v)}
-          >
-            <span className="terminadas-texto">Terminadas hoy</span>
-            <span className="kanban-contador">{terminadas.length}</span>
-          </button>
-          <section
-            id="terminadas-hoy"
-            className="kanban-col col-terminadas terminadas-panel"
-            aria-label="Terminadas hoy"
-            inert={!terminadasAbierta}
-          >
-            <h2>
-              Terminadas hoy <span className="kanban-contador">{terminadas.length}</span>
-            </h2>
-            <div className="kanban-lista">
-              {terminadasAbierta && terminadas.map(tarjeta)}
-              {terminadasAbierta && terminadas.length === 0 && <p className="vacio">Todavía no terminó nada hoy.</p>}
-            </div>
-          </section>
-        </div>
+        <LineaProceso
+          estaciones={estaciones}
+          tarjeta={tarjeta}
+          terminadas={{ abierta: terminadasAbierta, onAlternar: () => setTerminadasAbierta((v) => !v) }}
+        />
       </LayoutGroup>
       <HoyEnPlanta resumen={dia} terminadas={terminadas} tanques={estadosTanque} proyeccion={proyeccion} />
       {editando && (

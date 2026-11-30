@@ -10,6 +10,8 @@ const VISTAS: { nombre: string; ruta: string; ancho?: number; alto?: number; abr
   { nombre: 'planta', ruta: 'demo/tanques' },
   { nombre: 'kpis', ruta: 'demo/kpis' },
   { nombre: 'monitor', ruta: 'demo/monitor' },
+  { nombre: 'monitor-tv', ruta: 'demo/monitor', ancho: 1920, alto: 1080 },
+  { nombre: 'flujo-terminadas', ruta: 'demo', abrir: (p) => p.getByRole('button', { name: /Terminadas hoy/ }).click() },
   { nombre: 'tablet', ruta: 'demo/tablet' },
   { nombre: 'tablet-vertical', ruta: 'demo/tablet', ancho: 820, alto: 1180 },
   {

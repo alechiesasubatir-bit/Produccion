@@ -12,7 +12,7 @@ test('demo pública: sin usuario, en vivo, se puede tocar y no sale a la red', a
 
   await page.goto('demo')
   await expect(page.getByText('DEMO · datos de prueba')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2 })).toHaveCount(6)
+  await expect(page.locator('.linea-estaciones > li')).toHaveCount(5)
   expect(await page.getByRole('article').count()).toBeGreaterThan(8)
 
   // el tiempo simulado corre

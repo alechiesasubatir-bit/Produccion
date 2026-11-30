@@ -179,7 +179,7 @@ function Ahora({ r, tanques }: { r: ResumenDia; tanques: EstadoTanque[] }) {
   )
 }
 
-/** Debajo del kanban: lo que pasó hoy y quién está trabajando. */
+/** Debajo de la línea de proceso: lo que pasó hoy y quién está trabajando. */
 export function HoyEnPlanta({
   resumen,
   terminadas,

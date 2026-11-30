@@ -13,7 +13,7 @@ export const COLUMNAS: { id: Columna; titulo: string }[] = [
   { id: 'terminadas', titulo: 'Terminadas hoy' },
 ]
 
-// Envasado del documento todavía sin fabricación asignada: no está en el kanban ni en los KPI.
+// Envasado del documento todavía sin fabricación asignada: no está en la línea de proceso ni en los KPI.
 export function esperandoFabricacion(f: FilaFlujo): boolean {
   return f.entidad === 'envasado' && f.fabricacion_id === null
 }
