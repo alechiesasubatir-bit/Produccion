@@ -63,7 +63,7 @@ describe('Monitor (TV)', () => {
     expect(screen.getByText('Planta en pausa general desde 12:30')).toBeInTheDocument()
   })
 
-  it('muestra la línea sin botones de acción y Terminadas solo con la cantidad', () => {
+  it('muestra las columnas sin botones de acción, sin la fila de estaciones ni Terminadas', () => {
     m.flujo = [
       fila({}),
       fila({ estado: 'cola', corriendo: false, min_efectivos: null, inicio: null }),
@@ -75,8 +75,9 @@ describe('Monitor (TV)', () => {
     const fabricando = screen.getByRole('region', { name: 'Fabricando' })
     expect(within(fabricando).getByRole('article', { name: 'Lavandina · 900 L' })).toBeInTheDocument()
     expect(within(fabricando).getByText('Laura Paz')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Terminadas hoy/ })).not.toBeInTheDocument()
-    expect(screen.getByText('900 L · 0 u')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Terminadas hoy', hidden: true })).not.toBeInTheDocument()
+    expect(screen.queryByText(/L esperando/)).not.toBeInTheDocument()
+    expect(screen.queryByText('1 · Cola')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Pausar|Iniciar|Finalizar|Cancelar/ })).not.toBeInTheDocument()
   })
 

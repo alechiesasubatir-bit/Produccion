@@ -34,7 +34,8 @@ export function Monitor({ salir }: { salir: string }) {
   const grupos = useMemo(() => agruparFlujo(flujo.datos), [flujo.datos])
   const kpis = useMemo(() => kpisFlujo(flujo.datos), [flujo.datos])
   const dia = useMemo(() => resumenDia(flujo.datos), [flujo.datos])
-  const estaciones = useMemo(() => estacionesDe(grupos, dia), [grupos, dia])
+  // la TV no lleva la fila de estaciones ni Terminadas hoy: solo las cuatro columnas de trabajo
+  const estaciones = useMemo(() => estacionesDe(grupos, dia).filter((e) => e.id !== 'terminadas'), [grupos, dia])
   const cargadoEn = useMemo(() => Date.now(), [flujo.datos])
   const hora = useHora()
   const pausa = usePausaGeneral()
@@ -73,9 +74,9 @@ export function Monitor({ salir }: { salir: string }) {
         {pausa && <FranjaPausa pausa={pausa} />}
 
         <LayoutGroup>
-          {/* la TV no despliega Terminadas hoy: muestra solo la cantidad y los totales del día */}
           <LineaProceso
             estaciones={estaciones}
+            conEstaciones={false}
             cargado={flujo.cargado}
             limite={VISIBLES}
             tarjeta={(f) => (

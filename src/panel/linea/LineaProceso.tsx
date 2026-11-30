@@ -11,6 +11,7 @@ export function LineaProceso({
   limite,
   terminadas,
   cargado = true,
+  conEstaciones = true,
 }: {
   estaciones: Estacion[]
   tarjeta: (f: FilaFlujo) => ReactNode
@@ -20,6 +21,8 @@ export function LineaProceso({
   terminadas?: Desplegable
   /** Falso mientras llegan los primeros datos: los números no saltan al cargar. */
   cargado?: boolean
+  /** Falso (Monitor): sin la fila de estaciones numeradas arriba; solo las columnas. */
+  conEstaciones?: boolean
 }) {
   // Al abrir Terminadas el foco pasa a su columna (con el tabulador se sigue por sus tarjetas);
   // al cerrarla, si el foco estaba ahí o se perdió, vuelve al botón.
@@ -38,11 +41,13 @@ export function LineaProceso({
 
   return (
     <div className="linea">
-      <ol className="linea-estaciones">
-        {estaciones.map((e) => (
-          <EstacionLinea key={e.id} estacion={e} terminadas={terminadas} cargado={cargado} botonRef={e.id === 'terminadas' ? boton : undefined} />
-        ))}
-      </ol>
+      {conEstaciones && (
+        <ol className="linea-estaciones">
+          {estaciones.map((e) => (
+            <EstacionLinea key={e.id} estacion={e} terminadas={terminadas} cargado={cargado} botonRef={e.id === 'terminadas' ? boton : undefined} />
+          ))}
+        </ol>
+      )}
       <div className="linea-columnas">
         {estaciones.map((e) => (
           <Columna

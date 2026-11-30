@@ -178,12 +178,12 @@ test('los números no saltan al cargar, sí cuando cambia la cantidad ya cargada
   expect(animate).toHaveBeenCalled()
 })
 
-test('CSS: Terminadas opaca, Monitor sin columna vacía de Terminadas y Tanques con el mismo gap', async () => {
+test('CSS: Terminadas opaca, Monitor en cuatro columnas sin fila de estaciones y Tanques con el mismo gap', async () => {
   const { readFileSync } = await import('node:fs')
   const { resolve } = await import('node:path')
   const monitor = readFileSync(resolve(__dirname, '../estilos/monitor.css'), 'utf8')
   const linea = readFileSync(resolve(__dirname, '../estilos/linea.css'), 'utf8')
   expect(linea).toMatch(/\.estacion-terminadas \{[^}]*background: color-mix\([^;]*var\(--papel\)\)/)
-  expect(monitor).toMatch(/\.monitor \.linea-col\.col-terminadas \{[^}]*visibility: hidden/)
+  expect(monitor).toMatch(/\.monitor \.linea \{[^}]*--linea-grilla: minmax\(0, 1fr\) minmax\(0, 2fr\) minmax\(0, 1fr\) minmax\(0, 1fr\);[^}]*grid-template-rows: minmax\(0, 1fr\)/)
   expect(monitor).toMatch(/\.monitor \.linea-col\.col-tanques \{[^}]*gap: 0\.8vh/)
 })

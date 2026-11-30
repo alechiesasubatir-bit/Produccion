@@ -145,35 +145,15 @@
 }
 
 .monitor .linea {
-  --linea-circulo: max(48px, 3.4vw);
-  --linea-grilla: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.7fr);
+  /* sin fila de estaciones ni Terminadas hoy: Cola, Tanques, Envasado y Fraccionado */
+  --linea-grilla: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
 
-.monitor .linea-estaciones,
 .monitor .linea-columnas {
   gap: 0.9vw;
-}
-
-.monitor .linea-estaciones {
-  margin-bottom: 1.2vh;
-}
-
-.monitor .estacion-n {
-  font-size: 1.35em;
-}
-
-.monitor .estacion-titulo {
-  font-size: 1.05em;
-}
-
-.monitor .estacion-dato {
-  font-size: max(12px, 0.85em);
-}
-
-.monitor .linea-columnas {
   min-height: 0;
   height: 100%;
 }
@@ -203,11 +183,6 @@
 .monitor .linea-col.col-tanques {
   grid-template-rows: minmax(0, 1fr);
   gap: 0.8vh 0.6vw;
-}
-
-/* la TV no despliega Terminadas hoy: su columna vacía no se dibuja (la estación sigue a la vista) */
-.monitor .linea-col.col-terminadas {
-  visibility: hidden;
 }
 
 .monitor .linea-mas {
