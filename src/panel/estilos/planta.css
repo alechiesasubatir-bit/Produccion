@@ -16,6 +16,16 @@
   max-height: none;
 }
 
+/* el margen de abajo de la página, más chico en Planta: las dos filas entran en 1440×900 sin scroll */
+.contenido:has(.sinoptico) {
+  padding-bottom: 16px;
+}
+
+/* con la planta en pausa, la franja (pegada arriba) queda a la vista: el detalle empieza debajo */
+body:has(.franja-pausa) .tanques > .detalle-tanque {
+  top: 124px;
+}
+
 .sinoptico {
   display: grid;
   gap: 28px;

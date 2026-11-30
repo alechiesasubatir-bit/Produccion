@@ -192,3 +192,25 @@ test('demo: Pausa General → la planta queda en pausa → Arranque la levanta',
   await expect(franja).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Pausa General' })).toBeVisible()
 })
+
+test('demo: Planta entra entera en una pantalla de 1440×900, sin scroll', async ({ page }) => {
+  await page.goto('demo/tanques')
+  await expect(page.getByRole('region', { name: 'Planta' })).toBeVisible()
+  const alto = await page.evaluate(() => document.documentElement.scrollHeight)
+  expect(alto).toBeLessThanOrEqual(900)
+})
+
+test('demo: con la planta en pausa, el detalle de un tanque no tapa la franja', async ({ page }) => {
+  await page.goto('demo')
+  await page.getByRole('button', { name: 'Pausa', exact: true }).click()
+  await page.getByRole('button', { name: 'Pausa General' }).click()
+  const pausa = page.getByRole('dialog', { name: 'Pausa General' })
+  await expect(pausa.locator('.pg-orden').first()).toBeVisible()
+  for (const campo of await pausa.getByLabel(/^Cantidad de /).all()) await campo.fill('10')
+  await pausa.getByRole('button', { name: 'Confirmar pausa' }).click()
+  await page.getByRole('link', { name: 'Planta' }).click()
+  await page.getByRole('button', { name: /^Tanque T-/ }).first().click()
+  const franja = await page.locator('.franja-pausa').boundingBox()
+  const detalle = await page.locator('.tanques > .detalle-tanque').boundingBox()
+  expect(detalle!.y).toBeGreaterThanOrEqual(franja!.y + franja!.height)
+})

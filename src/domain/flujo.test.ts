@@ -49,7 +49,7 @@ describe('columnaFlujo', () => {
     expect(columnaFlujo(fila({ entidad: 'envasado', estado: 'pausado' }))).toBe('envasando')
   })
 
-  it('columnas en el orden del kanban', () => {
+  it('columnas en el orden del proceso', () => {
     expect(COLUMNAS.map((c) => c.titulo)).toEqual([
       'Cola',
       'Fabricando',

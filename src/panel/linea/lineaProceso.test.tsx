@@ -1,11 +1,17 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { agruparFlujo, type FilaFlujo } from '../../domain/flujo'
 import { resumenDia } from '../../domain/flujoDia'
 import { estacionesDe } from '../../domain/linea'
 import { LineaProceso } from './LineaProceso'
 
 afterEach(cleanup)
+
+const animate = vi.fn()
+beforeEach(() => {
+  animate.mockClear()
+  HTMLElement.prototype.animate = animate as unknown as HTMLElement['animate']
+})
 
 let n = 0
 const fila = (over: Partial<FilaFlujo> = {}) => {
@@ -109,7 +115,9 @@ test('el anillo respira y con movimiento reducido queda quieto', async () => {
   const { readFileSync } = await import('node:fs')
   const { resolve } = await import('node:path')
   const css = readFileSync(resolve(__dirname, '../../ui/movimiento.css'), 'utf8')
-  expect(css).toMatch(/\.estacion\.en-marcha \.estacion-n \{[^}]*animation: respirar/)
+  expect(css).toMatch(/\.estacion\.en-marcha \.estacion-n \{[^}]*animation: respirar-anillo/)
+  // mantiene el anillo de 2px y respira solo el halo
+  expect(css).toMatch(/@keyframes respirar-anillo \{[^@]*0 0 0 2px var\(--etapa-tinta\)/)
   const reducido = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'))
   expect(reducido).toMatch(/\.estacion-n/)
 })
@@ -129,4 +137,53 @@ test('CSS: Monitor recorta solo la lista, Terminadas abierta se ensancha y la fr
   expect(monitor).toMatch(/\.monitor \.linea-tarjetas \{[^}]*min-height: 0;[^}]*overflow: hidden/)
   expect(monitor).toMatch(/\.monitor:has\(> \.franja-pausa\) \{[^}]*grid-template-rows: auto auto minmax\(0, 1fr\)/)
   expect(linea).toMatch(/\.linea:has\(\.col-terminadas\.abierta\) \{[^}]*--linea-grilla/)
+})
+
+test('cada columna tiene su título como encabezado para el lector de pantalla', () => {
+  armar([], { terminadas: { abierta: true, onAlternar: () => {} } })
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Cola', 'Tanques', 'Envasado', 'Fraccionado', 'Terminadas hoy'])
+})
+
+test('el botón de Terminadas se anuncia con la cantidad y los totales', () => {
+  armar([], { terminadas: { abierta: false, onAlternar: () => {} } })
+  expect(screen.getByRole('button', { name: 'Terminadas hoy: 0 órdenes, 0 L · 0 u' })).toBeInTheDocument()
+})
+
+test('al abrir Terminadas el foco va a su columna y al cerrarla vuelve al botón', () => {
+  const props = (abierta: boolean) => ({
+    estaciones: estacionesDe(agruparFlujo([]), resumenDia([])),
+    tarjeta,
+    terminadas: { abierta, onAlternar: () => {} },
+  })
+  const { rerender } = render(<LineaProceso {...props(false)} />)
+  const boton = screen.getByRole('button', { name: /^Terminadas hoy/ })
+  boton.focus()
+  rerender(<LineaProceso {...props(true)} />)
+  expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Terminadas hoy' }))
+  rerender(<LineaProceso {...props(false)} />)
+  expect(document.activeElement).toBe(boton)
+})
+
+test('los números no saltan al cargar, sí cuando cambia la cantidad ya cargada', () => {
+  const props = (filas: FilaFlujo[], cargado: boolean) => ({
+    estaciones: estacionesDe(agruparFlujo(filas), resumenDia(filas)),
+    tarjeta,
+    cargado,
+  })
+  const { rerender } = render(<LineaProceso {...props([], false)} />)
+  const tres = [fila(), fila(), fila()]
+  rerender(<LineaProceso {...props(tres, true)} />)
+  expect(animate).not.toHaveBeenCalled()
+  rerender(<LineaProceso {...props([...tres, fila()], true)} />)
+  expect(animate).toHaveBeenCalled()
+})
+
+test('CSS: Terminadas opaca, Monitor sin columna vacía de Terminadas y Tanques con el mismo gap', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { resolve } = await import('node:path')
+  const monitor = readFileSync(resolve(__dirname, '../estilos/monitor.css'), 'utf8')
+  const linea = readFileSync(resolve(__dirname, '../estilos/linea.css'), 'utf8')
+  expect(linea).toMatch(/\.estacion-terminadas \{[^}]*background: color-mix\([^;]*var\(--papel\)\)/)
+  expect(monitor).toMatch(/\.monitor \.linea-col\.col-terminadas \{[^}]*visibility: hidden/)
+  expect(monitor).toMatch(/\.monitor \.linea-col\.col-tanques \{[^}]*gap: 0\.8vh/)
 })

@@ -200,8 +200,14 @@
   gap: 0.8vh;
 }
 
-.monitor .col-tanques {
+.monitor .linea-col.col-tanques {
   grid-template-rows: minmax(0, 1fr);
+  gap: 0.8vh 0.6vw;
+}
+
+/* la TV no despliega Terminadas hoy: su columna vacía no se dibuja (la estación sigue a la vista) */
+.monitor .linea-col.col-terminadas {
+  visibility: hidden;
 }
 
 .monitor .linea-mas {

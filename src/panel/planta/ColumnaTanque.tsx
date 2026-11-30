@@ -7,6 +7,7 @@ import { Cronometro } from '../../planta/TarjetaTarea'
 import { Chip } from '../../ui/Chip'
 import { Etapas } from '../../ui/Etapas'
 import { Tanque } from '../../ui/Tanque'
+import { varianteEstado } from '../../ui/estados'
 import { useSalto } from '../../ui/useSalto'
 
 const litrosTexto = (n: number) => `${n.toLocaleString('es-UY')} L`
@@ -33,7 +34,8 @@ export function ColumnaTanque({
   onUsar: () => void
 }) {
   const clave = `tanque-${t.tanque_id}`
-  const caja = useSalto<HTMLDivElement>(t.estado, clave)
+  // salta la ficha de datos (no el dibujo con su tramo de cañería, que tiene que quedar alineado)
+  const datos = useSalto<HTMLSpanElement>(t.estado, clave)
   const libre = t.estado === 'libre'
   const etapas = orden ? etapasDe(orden.entidad, orden.estado) : null
   const litros = t.litros === null ? null : litrosTexto(t.litros)
@@ -44,14 +46,13 @@ export function ColumnaTanque({
 
   return (
     <div
-      ref={caja}
       className={`col-tanque${elegido ? ' elegido' : ''}`}
       style={{ '--producto': t.color ?? undefined } as CSSProperties}
     >
       <button
         type="button"
         className="col-tanque-abrir"
-        aria-label={`Tanque ${t.codigo}: ${t.producto ?? 'libre'}`}
+        aria-label={`Tanque ${t.codigo}: ${libre ? 'libre' : `${t.producto ?? 'sin producto'}, ${varianteEstado(t.estado).texto.toLowerCase()}`}`}
         aria-pressed={elegido}
         onClick={onElegir}
       >
@@ -65,7 +66,7 @@ export function ColumnaTanque({
           />
         </span>
         <span className="col-tanque-caneria" aria-hidden="true" />
-        <span className="col-tanque-datos">
+        <span ref={datos} className="col-tanque-datos">
           <span className="col-tanque-codigo">
             <span className="mono">{t.codigo}</span> · {litrosTexto(Number(t.capacidad_l))}
           </span>

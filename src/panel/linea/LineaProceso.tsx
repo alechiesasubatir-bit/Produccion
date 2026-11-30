@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import type { FilaFlujo } from '../../domain/flujo'
 import type { Estacion } from '../../domain/linea'
 import { EstacionLinea, type Desplegable } from './EstacionLinea'
@@ -10,6 +10,7 @@ export function LineaProceso({
   tarjeta,
   limite,
   terminadas,
+  cargado = true,
 }: {
   estaciones: Estacion[]
   tarjeta: (f: FilaFlujo) => ReactNode
@@ -17,17 +18,41 @@ export function LineaProceso({
   limite?: number
   /** Sin esto (Monitor), Terminadas hoy muestra solo la cantidad y los totales. */
   terminadas?: Desplegable
+  /** Falso mientras llegan los primeros datos: los números no saltan al cargar. */
+  cargado?: boolean
 }) {
+  // Al abrir Terminadas el foco pasa a su columna (con el tabulador se sigue por sus tarjetas);
+  // al cerrarla, si el foco estaba ahí o se perdió, vuelve al botón.
+  const boton = useRef<HTMLButtonElement>(null)
+  const columna = useRef<HTMLElement>(null)
+  const abierta = terminadas?.abierta ?? false
+  const estabaAbierta = useRef(abierta)
+  useEffect(() => {
+    if (abierta && !estabaAbierta.current) columna.current?.focus({ preventScroll: true })
+    if (!abierta && estabaAbierta.current) {
+      const activo = document.activeElement
+      if (!activo || activo === document.body || columna.current?.contains(activo)) boton.current?.focus()
+    }
+    estabaAbierta.current = abierta
+  }, [abierta])
+
   return (
     <div className="linea">
       <ol className="linea-estaciones">
         {estaciones.map((e) => (
-          <EstacionLinea key={e.id} estacion={e} terminadas={terminadas} />
+          <EstacionLinea key={e.id} estacion={e} terminadas={terminadas} cargado={cargado} botonRef={e.id === 'terminadas' ? boton : undefined} />
         ))}
       </ol>
       <div className="linea-columnas">
         {estaciones.map((e) => (
-          <Columna key={e.id} estacion={e} tarjeta={tarjeta} limite={limite} terminadas={terminadas} />
+          <Columna
+            key={e.id}
+            estacion={e}
+            tarjeta={tarjeta}
+            limite={limite}
+            terminadas={terminadas}
+            columnaRef={e.id === 'terminadas' ? columna : undefined}
+          />
         ))}
       </div>
     </div>
@@ -39,17 +64,29 @@ function Columna({
   tarjeta,
   limite,
   terminadas,
+  columnaRef,
 }: {
   estacion: Estacion
   tarjeta: (f: FilaFlujo) => ReactNode
   limite?: number
   terminadas?: Desplegable
+  columnaRef?: RefObject<HTMLElement | null>
 }) {
+  // el título de la estación, como encabezado para el lector de pantalla (a la vista ya está en la línea)
+  const titulo = <h2 className="sr-only">{e.titulo}</h2>
   const clase = `linea-col col-${e.id} etapa-${e.etapa}`
   if (e.id === 'terminadas') {
     const abierta = terminadas?.abierta ?? false
     return (
-      <section id="terminadas-hoy" className={`${clase}${abierta ? ' abierta' : ''}`} aria-label={e.titulo} inert={!abierta}>
+      <section
+        ref={columnaRef}
+        id="terminadas-hoy"
+        tabIndex={-1}
+        className={`${clase}${abierta ? ' abierta' : ''}`}
+        aria-label={e.titulo}
+        inert={!abierta}
+      >
+        {titulo}
         {abierta && e.ordenes.map(tarjeta)}
         {abierta && e.ordenes.length === 0 && <p className="vacio">Todavía no terminó nada hoy.</p>}
       </section>
@@ -62,6 +99,7 @@ function Columna({
   }
   return (
     <section className={clase} aria-label={e.titulo}>
+      {titulo}
       {e.subgrupos
         ? // en Tanques los dos subgrupos van lado a lado, cada uno con su límite
           e.subgrupos.map((s) => (

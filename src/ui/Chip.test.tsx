@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
 import { Chip } from './Chip'
 
@@ -51,4 +51,13 @@ test('con clave salta aunque se vuelva a montar en otra columna', () => {
   a.unmount()
   const { container } = render(<Chip estado="fabricando" clave="fabricacion-chip-1" />)
   expect(container.querySelector('.chip')!.classList.contains('salto')).toBe(true)
+})
+
+test('al terminar el salto se saca la clase (no queda puesta)', () => {
+  const { container, rerender } = render(<Chip estado="cola" />)
+  rerender(<Chip estado="fabricando" />)
+  const chip = container.querySelector('.chip')!
+  expect(chip.classList.contains('salto')).toBe(true)
+  fireEvent.animationEnd(chip)
+  expect(container.querySelector('.chip')!.classList.contains('salto')).toBe(false)
 })

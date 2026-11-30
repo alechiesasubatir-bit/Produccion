@@ -265,7 +265,17 @@
 
 /* Línea de proceso: la estación con algo en marcha respira con el color de su etapa */
 .estacion.en-marcha .estacion-n {
-  animation: respirar 3.2s ease-in-out infinite;
+  animation: respirar-anillo 3.2s ease-in-out infinite;
+}
+
+/* como respirar, pero conserva el anillo de 2px de la estación: solo late el halo de afuera */
+@keyframes respirar-anillo {
+  0%, 100% {
+    box-shadow: 0 0 0 2px var(--etapa-tinta), 0 0 0 2px color-mix(in srgb, var(--etapa-tinta) 0%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 2px var(--etapa-tinta), 0 0 0 8px color-mix(in srgb, var(--etapa-tinta) 22%, transparent);
+  }
 }
 
 /* cronómetro corriendo: punto rojo de "grabando" */

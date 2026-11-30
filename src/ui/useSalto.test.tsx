@@ -38,3 +38,25 @@ test('con movimiento reducido no salta', () => {
   rerender(<Tarjeta estado="fabricando" />)
   expect(animate).not.toHaveBeenCalled()
 })
+
+function Contador({ n, clave }: { n: number | undefined; clave?: string }) {
+  const ref = useSalto<HTMLElement>(n, clave)
+  return <b ref={ref}>{n}</b>
+}
+
+test('sin dato todavía (undefined) no cuenta: llegar al primer valor no salta', () => {
+  const { rerender } = render(<Contador n={undefined} />)
+  rerender(<Contador n={3} />)
+  expect(animate).not.toHaveBeenCalled()
+  rerender(<Contador n={4} />)
+  expect(animate).toHaveBeenCalledTimes(1)
+})
+
+test('con clave, volver a montar sin dato y recibir otro valor no salta', () => {
+  const a = render(<Contador n={undefined} clave="cuenta-1" />)
+  a.rerender(<Contador n={3} clave="cuenta-1" />)
+  a.unmount()
+  const b = render(<Contador n={undefined} clave="cuenta-1" />)
+  b.rerender(<Contador n={5} clave="cuenta-1" />)
+  expect(animate).not.toHaveBeenCalled()
+})

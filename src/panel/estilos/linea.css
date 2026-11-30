@@ -87,7 +87,8 @@
   padding: 0 0 6px;
   border: 1px dashed color-mix(in srgb, var(--etapa-tinta) 45%, transparent);
   border-radius: var(--radio);
-  background: color-mix(in srgb, var(--etapa-fondo) 55%, transparent);
+  /* opaca: la línea gris que une las estaciones no se ve a través */
+  background: color-mix(in srgb, var(--etapa-fondo) 55%, var(--papel));
 }
 
 .estacion-boton {

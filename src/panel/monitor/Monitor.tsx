@@ -76,6 +76,7 @@ export function Monitor({ salir }: { salir: string }) {
           {/* la TV no despliega Terminadas hoy: muestra solo la cantidad y los totales del día */}
           <LineaProceso
             estaciones={estaciones}
+            cargado={flujo.cargado}
             limite={VISIBLES}
             tarjeta={(f) => (
               <TarjetaFlujo

@@ -129,6 +129,7 @@ export function Flujo() {
       <LayoutGroup>
         <LineaProceso
           estaciones={estaciones}
+          cargado={flujo.cargado}
           tarjeta={tarjeta}
           terminadas={{ abierta: terminadasAbierta, onAlternar: () => setTerminadasAbierta((v) => !v) }}
         />
