@@ -351,9 +351,16 @@ describe('vencimiento y etiqueta', () => {
     expect(screen.queryByRole('button', { name: 'Cambiar vencimiento' })).toBeNull()
   })
 
-  it('envasado propio sin fecha: no ofrece cargarla', () => {
-    render(<MisTareas {...base} tareas={[propia({ entidad: 'envasado', estado: 'activo' })]} />)
-    expect(screen.queryByRole('button', { name: 'Cargar vencimiento' })).toBeNull()
+  it('envasado propio sin fecha (granel sin fecha, iniciado desde el panel): deja cargarla en el envasado', async () => {
+    m.setVencimientoOrden.mockReset().mockResolvedValue({ ok: true })
+    const t = propia({ entidad: 'envasado', estado: 'activo' })
+    render(<MisTareas {...base} tareas={[t]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar vencimiento' }))
+    fireEvent.change(screen.getByLabelText('Fecha de vencimiento'), { target: { value: '2027-05-12' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
+    await waitFor(() =>
+      expect(m.setVencimientoOrden).toHaveBeenCalledWith({ entidad: 'envasado', id: t.id, fecha: '2027-05-12', empleadoId: 'E1' }),
+    )
   })
 
   it('no hay vencimiento en tarjetas ajenas o disponibles', () => {

@@ -181,7 +181,8 @@ export function TarjetaTarea({
       {tarea.entidad !== 'fabricacion' && (
         <span className="tarea-etiqueta">{tarea.etiqueta ? `Etiqueta: ${tarea.etiqueta}` : 'Sin etiquetar'}</span>
       )}
-      {propia && tarea.entidad !== 'envasado' && (
+      {/* envasado sin fecha efectiva (granel sin fecha, iniciado desde el panel): se carga en el envasado */}
+      {propia && (tarea.entidad !== 'envasado' || tarea.vencimiento === null) && (
         <Vencimiento entidad={tarea.entidad} id={tarea.id} vencimiento={tarea.vencimiento} empleadoId={empleadoId} habilitado={habilitado} />
       )}
       {/* envasado: la fecha es la del granel (o la cargada al iniciarlo): solo se muestra */}
