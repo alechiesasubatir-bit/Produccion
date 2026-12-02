@@ -45,6 +45,11 @@ export function textoEventoOperaria(e: EventoRecorrido): string | null {
     return `${e.usuario || 'La encargada'} rechazó el control${motivo ? `: ${motivo}` : ''}`
   }
   const venc = obj(d.vencimiento)
+  // puesto por accion() al iniciar, según la vida útil del producto (023)
+  if (e.accion === 'editar' && d.auto === true && typeof venc.despues === 'string') {
+    const meses = typeof d.meses === 'number' ? ` (${d.meses} ${d.meses === 1 ? 'mes' : 'meses'})` : ''
+    return `Vencimiento automático: ${fechaAr(venc.despues)}${meses}`
+  }
   if (e.accion === 'editar' && typeof venc.despues === 'string') {
     const quien = e.quien !== 'Encargada' ? e.quien : e.usuario || 'La encargada'
     return `${quien} cambió el vencimiento a ${fechaAr(venc.despues)}`

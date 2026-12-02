@@ -25,6 +25,11 @@ describe('textoEventoOperaria', () => {
     expect(textoEventoOperaria(ev({ accion: 'editar', quien: 'Encargada', datos }))).toBe('La encargada cambió el vencimiento a 12/05/2027')
     expect(textoEventoOperaria(ev({ accion: 'editar', quien: 'Encargada', usuario: 'Juana', datos }))).toBe('Juana cambió el vencimiento a 12/05/2027')
   })
+  it('vencimiento automático por vida útil al iniciar', () => {
+    const datos = (meses: number) => ({ vencimiento: { antes: null, despues: '2027-12-02' }, auto: true, meses })
+    expect(textoEventoOperaria(ev({ accion: 'editar', datos: datos(12) }))).toBe('Vencimiento automático: 02/12/2027 (12 meses)')
+    expect(textoEventoOperaria(ev({ accion: 'editar', datos: datos(1) }))).toBe('Vencimiento automático: 02/12/2027 (1 mes)')
+  })
   it('aprobar y rechazar el control', () => {
     expect(textoEventoOperaria(ev({ accion: 'aprobar', usuario: 'María' }))).toBe('María aprobó el control')
     expect(textoEventoOperaria(ev({ accion: 'aprobar' }))).toBe('La encargada aprobó el control')
