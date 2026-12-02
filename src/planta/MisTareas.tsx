@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import type { Accion } from '../domain/acciones'
 import type { Cantidad, OperariaEnOrden } from '../domain/participaciones'
-import { clasificarTareas, parsearCantidad, pideCantidad, tituloTarea, unidadPorDefecto, type Tarea } from '../domain/tareas'
+import { clasificarTareas, parsearCantidad, pideCantidad, pideVencimiento, tituloTarea, unidadPorDefecto, type Tarea } from '../domain/tareas'
 import { parsearPh, type FormControl } from '../domain/control'
-import { registrarControl, setVencimiento } from '../lib/acciones'
+import { registrarControl, setVencimientoOrden } from '../lib/acciones'
 import { FormularioControl } from '../ui/FormularioControl'
 import { mensajeError } from '../lib/errores'
 import type { OperariaFila } from './QuienTrabaja'
@@ -31,7 +31,8 @@ type Paso =
   | { tipo: 'control'; t: Tarea; firmante: string }
   | { tipo: 'vencimiento'; t: Tarea }
 
-// Fabricación sin vencimiento: la operaria lo carga antes de iniciarla (accion() no la deja iniciar sin él).
+// Orden sin vencimiento y producto sin plazo: la operaria lo carga antes de iniciarla (accion() no la
+// deja iniciar sin él desde la tablet).
 function PedirVencimiento({
   t,
   empleadoId,
@@ -49,7 +50,7 @@ function PedirVencimiento({
   const guardar = async () => {
     if (!fecha || guardando) return
     setGuardando(true)
-    const r = await setVencimiento({ fabricacionId: t.id, fecha, empleadoId })
+    const r = await setVencimientoOrden({ entidad: t.entidad, id: t.id, fecha, empleadoId })
     setGuardando(false)
     if (!r.ok) return setError(r.texto)
     onListo()
@@ -139,7 +140,7 @@ export function MisTareas({
   }
 
   const accionar = (t: Tarea, a: Accion) => {
-    if (a === 'iniciar' && t.entidad === 'fabricacion' && !t.vencimiento) return setPaso({ tipo: 'vencimiento', t })
+    if (a === 'iniciar' && pideVencimiento(t)) return setPaso({ tipo: 'vencimiento', t })
     if (a === 'sumarse') return setPaso({ tipo: 'confirmar', t, accion: a, texto: `¿Sumarte a ${tituloTarea(t)}?` })
     if ((a === 'salir' || a === 'finalizar') && pideCantidad(t.entidad)) return setPaso({ tipo: 'cantidad', t, accion: a })
     if (a === 'salir') {

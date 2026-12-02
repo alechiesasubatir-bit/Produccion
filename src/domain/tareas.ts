@@ -31,6 +31,12 @@ export function pideCantidad(entidad: Entidad): boolean {
   return entidad === 'envasado' || entidad === 'fraccionado'
 }
 
+// Al tomar una orden: la tablet pide la fecha solo si no tiene y el producto no tiene plazo
+// (con plazo, accion() la pone sola al iniciar).
+export function pideVencimiento(t: Pick<Tarea, 'vencimiento' | 'vida_util_meses'>): boolean {
+  return t.vencimiento === null && t.vida_util_meses === null
+}
+
 export function parsearCantidad(texto: string, permitirCero = false): number | null {
   const limpio = texto.trim().replace(',', '.')
   if (!/^(\d+\.?\d*|\.\d+)$/.test(limpio)) return null

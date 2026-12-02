@@ -6,6 +6,7 @@ import {
   esUltima,
   parsearCantidad,
   pideCantidad,
+  pideVencimiento,
   unidadPorDefecto,
   etiquetaPanel,
   etiquetaAccion,
@@ -219,5 +220,15 @@ describe('fabricación rechazada en control', () => {
   it('primer intento sin operarias (anterior a la 014) sigue cayendo a operaria_1', () => {
     const t = tarea({ estado: 'fabricando', operaria_1: 'E1', operarias: [], control_intento: 1, corriendo: true })
     expect(clasificarTareas([t], 'E1').mias).toEqual([t])
+  })
+})
+
+describe('pideVencimiento', () => {
+  const t = (vencimiento: string | null, vida_util_meses: number | null) => ({ vencimiento, vida_util_meses })
+  it('solo sin fecha y sin plazo', () => {
+    expect(pideVencimiento(t(null, null))).toBe(true)
+    expect(pideVencimiento(t(null, 12))).toBe(false)
+    expect(pideVencimiento(t('2027-12-02', null))).toBe(false)
+    expect(pideVencimiento(t('2027-12-02', 12))).toBe(false)
   })
 })

@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type CSSProperties, type ReactNode } from '
 import { accionesPosibles, type Accion } from '../domain/acciones'
 import { nivelTanque, type EstadoTanque } from '../domain/tanque'
 import { esUltima, etiquetaAccion, formatoCronometro, segundosTranscurridos, tituloTarea, type Tarea } from '../domain/tareas'
-import { setVencimiento } from '../lib/acciones'
+import { setVencimientoOrden } from '../lib/acciones'
 import { etapasDe } from '../domain/etapas'
 import { Chip } from '../ui/Chip'
 import { Etapas } from '../ui/Etapas'
@@ -36,7 +36,19 @@ export function Cronometro({ tarea, cargadoEn }: { tarea: Pick<Tarea, 'min_efect
 
 const fechaAr = (iso: string) => iso.split('-').reverse().join('/')
 
-function Vencimiento({ fabricacionId, vencimiento, empleadoId, habilitado }: { fabricacionId: string; vencimiento: string | null; empleadoId?: string; habilitado: boolean }) {
+function Vencimiento({
+  entidad,
+  id,
+  vencimiento,
+  empleadoId,
+  habilitado,
+}: {
+  entidad: Tarea['entidad']
+  id: string
+  vencimiento: string | null
+  empleadoId?: string
+  habilitado: boolean
+}) {
   const [editando, setEditando] = useState(false)
   const [fecha, setFecha] = useState(vencimiento ?? '')
   // Valor recién guardado: vale hasta que Realtime traiga uno distinto del que había.
@@ -47,7 +59,7 @@ function Vencimiento({ fabricacionId, vencimiento, empleadoId, habilitado }: { f
   const guardar = async () => {
     if (!fecha || guardando) return
     setGuardando(true)
-    const r = await setVencimiento({ fabricacionId, fecha, empleadoId })
+    const r = await setVencimientoOrden({ entidad, id, fecha, empleadoId })
     setGuardando(false)
     if (!r.ok) return setError(r.texto)
     setError(null)
@@ -169,8 +181,14 @@ export function TarjetaTarea({
       {tarea.entidad !== 'fabricacion' && (
         <span className="tarea-etiqueta">{tarea.etiqueta ? `Etiqueta: ${tarea.etiqueta}` : 'Sin etiquetar'}</span>
       )}
-      {propia && tarea.entidad === 'fabricacion' && (
-        <Vencimiento fabricacionId={tarea.id} vencimiento={tarea.vencimiento} empleadoId={empleadoId} habilitado={habilitado} />
+      {propia && tarea.entidad !== 'envasado' && (
+        <Vencimiento entidad={tarea.entidad} id={tarea.id} vencimiento={tarea.vencimiento} empleadoId={empleadoId} habilitado={habilitado} />
+      )}
+      {/* envasado: la fecha es la del granel (o la cargada al iniciarlo): solo se muestra */}
+      {propia && tarea.entidad === 'envasado' && tarea.vencimiento && (
+        <div className="tarea-vencimiento">
+          <span>Vence: {fechaAr(tarea.vencimiento)}</span>
+        </div>
       )}
       <div className="tarea-acciones">
         {enControl && (

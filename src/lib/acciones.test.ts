@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { accionPanel, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarConsumible, guardarMp, listarLiberadoras, pausaGeneral, registrarControl, setVencimiento, setVencimientoOrden } from './acciones'
+import { accionPanel, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarConsumible, guardarMp, listarLiberadoras, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
 
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ db: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -118,16 +118,6 @@ describe('cantidades por operaria', () => {
       p_participacion_id: 'p1',
       p_cantidad: 10,
       p_unidad: 'kg',
-    })
-  })
-
-  it('setVencimiento llama a la RPC', async () => {
-    rpc.mockResolvedValue({ data: { ok: true }, error: null })
-    expect(await setVencimiento({ fabricacionId: 'f1', fecha: '2027-01-31', empleadoId: 'e1' })).toEqual({ ok: true })
-    expect(rpc).toHaveBeenLastCalledWith('set_vencimiento', {
-      p_fab_id: 'f1',
-      p_fecha: '2027-01-31',
-      p_empleado_id: 'e1',
     })
   })
 

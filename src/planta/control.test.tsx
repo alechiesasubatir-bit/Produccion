@@ -8,7 +8,7 @@ vi.mock('../lib/supabase', () => ({ db: {} }))
 vi.mock('../lib/acciones', () => ({
   registrarControl: m.registrarControl,
   listarLiberadoras: m.listarLiberadoras,
-  setVencimiento: vi.fn(),
+  setVencimientoOrden: vi.fn(),
   guardarMp: vi.fn(),
 }))
 

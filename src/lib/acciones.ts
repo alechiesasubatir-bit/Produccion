@@ -16,7 +16,6 @@ async function llamar(
     | 'cargar_mp'
     | 'cargar_consumible'
     | 'corregir_cantidad'
-    | 'set_vencimiento'
     | 'set_vencimiento_orden'
     | 'registrar_control'
     | 'pausa_general'
@@ -97,20 +96,6 @@ export async function corregirCantidad(p: {
     p_participacion_id: p.participacionId,
     p_cantidad: p.cantidad,
     p_unidad: p.unidad,
-  })
-  return r && 'codigo' in r ? r : { ok: true }
-}
-
-// Carga o corrige el vencimiento de una fabricación (tablet con operaria, o el panel).
-export async function setVencimiento(p: {
-  fabricacionId: string
-  fecha: string
-  empleadoId?: string
-}): Promise<Resultado> {
-  const r = await llamar('set_vencimiento', {
-    p_fab_id: p.fabricacionId,
-    p_fecha: p.fecha,
-    p_empleado_id: p.empleadoId,
   })
   return r && 'codigo' in r ? r : { ok: true }
 }
