@@ -158,6 +158,9 @@ describe('fetch de la demo (contrato PostgREST sobre el simulador)', () => {
     const venc = await db.rpc('set_vencimiento', { p_fab_id: fab, p_fecha: '2028-05-05' } as never)
     expect(venc.data).toEqual({ ok: true })
     expect((await db.from('fabricaciones').select('*').eq('id', fab)).data?.[0]).toMatchObject({ vencimiento: '2028-05-05' })
+    const orden = await db.rpc('set_vencimiento_orden', { p_entidad: 'fabricacion', p_id: fab, p_fecha: '2028-06-06' } as never)
+    expect(orden.data).toEqual({ ok: true })
+    expect((await db.from('fabricaciones').select('*').eq('id', fab)).data?.[0]).toMatchObject({ vencimiento: '2028-06-06' })
 
     await db.rpc('accion', { p_entidad: 'fabricacion', p_id: fab, p_accion: 'iniciar', p_empleado_id: 'do1' } as never)
     const ya = await db.rpc('accion', { p_entidad: 'fabricacion', p_id: fab, p_accion: 'sumarse', p_empleado_id: 'do1' } as never)

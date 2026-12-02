@@ -32,6 +32,12 @@ export const PRODUCTOS: ProductoDemo[] = [
   { id: 'dp14', nombre: 'Cloro Shock (Granel)', color: '#06b6d4', tipo: 'polvo' },
 ]
 
+// Vida útil (meses) de los productos demo. Los que faltan no tienen plazo: la fecha se carga a mano.
+export const VIDA_UTIL_DEMO: Record<string, number> = {
+  dp1: 12, dp2: 6, dp4: 24, dp5: 12, dp6: 24, dp7: 24, dp8: 12, dp9: 12, dp10: 12, dp11: 24,
+  dp13: 24, dp14: 24, dp15: 12, dp20: 24, dp21: 24,
+}
+
 // Productos que se fraccionan (no salen de un tanque).
 export const PRODUCTOS_FRACCIONADO: ProductoDemo[] = [
   { id: 'dp20', nombre: 'Cloro Shock x 900g', color: '#06b6d4', tipo: 'polvo' },

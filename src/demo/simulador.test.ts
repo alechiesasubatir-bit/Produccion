@@ -798,3 +798,58 @@ describe('simulador de la demo', () => {
     })
   })
 })
+
+describe('vida útil en la demo', () => {
+  const nuevo = () => crearSimulador({ inicio: INICIO, semilla: 21, calentar: 0, autonomo: false })
+  type S = ReturnType<typeof crearSimulador>
+  const fila = (s: S, tabla: string, id: string) => (s.consultar(tabla) as { id: string; vencimiento: string | null }[]).find((x) => x.id === id)!
+  // hoy en Montevideo + n años (la demo arranca en octubre: no hay 29/02 de por medio)
+  const enAnios = (s: S, n: number) => {
+    const d = new Date(s.ahora() - 3 * 3600_000).toISOString().slice(0, 10)
+    return `${Number(d.slice(0, 4)) + n}${d.slice(4)}`
+  }
+
+  it('fabricación de un producto con plazo: la fecha se pone sola al iniciar, con su evento', () => {
+    const s = nuevo()
+    s.insertar('fabricaciones', { tanque_id: 'dt1', producto_id: 'dp1', litros: 100, lote: 'L-1' })
+    const id = flujo(s)[0].id
+    expect(s.accion('fabricacion', id, 'iniciar', 'do1')).toMatchObject({ ok: true })
+    expect(fila(s, 'fabricaciones', id).vencimiento).toBe(enAnios(s, 1))
+    expect(s.consultar('eventos').find((e) => e.accion === 'editar' && e.entidad_id === id)?.datos).toMatchObject({ auto: true, meses: 12 })
+  })
+
+  it('sin plazo queda sin fecha (la demo no bloquea) y una fecha cargada no se pisa', () => {
+    const s = nuevo()
+    s.insertar('fabricaciones', { tanque_id: 'dt1', producto_id: 'dp3', litros: 100, lote: 'L-1' })
+    s.insertar('fabricaciones', { tanque_id: 'dt2', producto_id: 'dp1', litros: 100, lote: 'L-2', vencimiento: '2030-01-01' })
+    const [a, b] = flujo(s).map((f) => f.id)
+    s.accion('fabricacion', a, 'iniciar', 'do1')
+    s.accion('fabricacion', b, 'iniciar', 'do2')
+    expect(fila(s, 'fabricaciones', a).vencimiento).toBeNull()
+    expect(fila(s, 'fabricaciones', b).vencimiento).toBe('2030-01-01')
+  })
+
+  it('fraccionado con plazo: fecha calculada; v_tareas trae el plazo', () => {
+    const s = nuevo()
+    s.insertar('fraccionados', { producto_id: 'dp20', presentacion_id: 'dr6', cantidad: 50 })
+    const x = (s.consultar('v_tareas') as { id: string; entidad: string; vida_util_meses: number | null }[]).find((t) => t.entidad === 'fraccionado')!
+    expect(x.vida_util_meses).toBe(24)
+    s.accion('fraccionado', x.id, 'iniciar', 'do1')
+    expect(fila(s, 'fraccionados', x.id).vencimiento).toBe(enAnios(s, 2))
+  })
+
+  it('set_vencimiento_orden: guarda en fraccionado y en envasado sin fecha del tanque; NO_EDITABLE si el tanque tiene', () => {
+    const s = nuevo()
+    s.insertar('fraccionados', { producto_id: 'dp22', presentacion_id: 'dr6', cantidad: 50 })
+    const x = (s.consultar('fraccionados') as { id: string }[])[0].id
+    expect(s.setVencimientoOrden('fraccionado', x, '2028-03-03')).toMatchObject({ ok: true })
+    expect(fila(s, 'fraccionados', x).vencimiento).toBe('2028-03-03')
+    s.insertar('fabricaciones', { tanque_id: 'dt1', producto_id: 'dp1', litros: 100, lote: 'L-1', vencimiento: '2029-09-09' })
+    const fab = flujo(s).find((f) => f.entidad === 'fabricacion')!.id
+    s.insertar('envasados', { fabricacion_id: fab, presentacion_id: 'dr4', cantidad: 5 })
+    const env = (s.consultar('envasados') as { id: string }[])[0].id
+    expect(s.setVencimientoOrden('envasado', env, '2028-03-03')).toMatchObject({ ok: false, codigo: 'NO_EDITABLE' })
+    expect(s.setVencimientoOrden('fraccionado', 'nada', '2028-03-03')).toMatchObject({ ok: false, codigo: 'NO_ENCONTRADO' })
+    expect(s.setVencimientoOrden('fraccionado', x, null)).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
+  })
+})

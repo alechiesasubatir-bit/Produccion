@@ -17,9 +17,22 @@ import {
   PRODUCTOS_FRACCIONADO,
   TANQUES,
   UNIDADES_FRAC_POR_MIN,
+  VIDA_UTIL_DEMO,
 } from './catalogo'
 
 const MIN = 60_000
+
+// Día (YYYY-MM-DD) en Montevideo (UTC-3), como produccion._hoy_uy().
+const diaUy = (ms: number) => new Date(ms - 3 * 60 * MIN).toISOString().slice(0, 10)
+// Como produccion._vencimiento_desde(): suma meses y, si el día no existe, queda en fin de mes (31/01 + 1 = 28/02).
+function sumarMeses(dia: string, meses: number): string {
+  const [a, m, d] = dia.split('-').map(Number)
+  const total = a * 12 + (m - 1) + meses
+  const anio = Math.floor(total / 12)
+  const mes = (total % 12) + 1
+  const ultimo = new Date(Date.UTC(anio, mes, 0)).getUTCDate()
+  return `${anio}-${String(mes).padStart(2, '0')}-${String(Math.min(d, ultimo)).padStart(2, '0')}`
+}
 const VENTANA_TERMINADAS = 3 * 60 * MIN
 
 type Base = {
@@ -101,6 +114,7 @@ type Env = Base & {
   codigo: string | null
   descripcion: string | null
   litros_granel: number | null
+  vencimiento: string | null // solo si la fabricación del tanque no tiene fecha (granel de stock)
 }
 type Frac = Base & {
   producto_id: string | null
@@ -112,6 +126,7 @@ type Frac = Base & {
   codigo: string | null
   operaria: string | null
   etiqueta_id: string | null
+  vencimiento: string | null
 }
 // Consumible (envase, tapa, etiqueta…) de un envasado o fraccionado, como produccion.consumibles.
 type Consumible = {
@@ -171,6 +186,8 @@ export type Simulador = {
   corregirCantidad(participacionId: string, cantidad: number, unidad?: string | null): { ok: true } | Rechazo
   /** Como la RPC set_vencimiento (`fecha` como YYYY-MM-DD). */
   setVencimiento(fabId: string, fecha: string | null, empleadoId?: string | null): { ok: true } | Rechazo
+  /** Como la RPC set_vencimiento_orden (023): cualquier orden; envasado solo sin fecha del tanque. */
+  setVencimientoOrden(entidad: Entidad, id: string, fecha: string | null, empleadoId?: string | null): { ok: true } | Rechazo
   /** Como la RPC listar_usuarios. */
   usuarios(): Fila[]
   /** Como la RPC registrar_control: aprobado → para_envasar; rechazado → fabricando. */
@@ -247,6 +264,7 @@ export function crearSimulador(opts: {
   const tanque = (id: string) => TANQUES.find((x) => x.id === id)!
   const fabDe = (id: string) => fabs.find((f) => f.id === id)!
   const fabDeEnv = (e: Env) => (e.fabricacion_id ? fabDe(e.fabricacion_id) : null)
+  const vidaUtil = (productoId: string | null) => (productoId ? (VIDA_UTIL_DEMO[productoId] ?? null) : null)
   // El granel de un envasado: el de su fabricación o, sin tanque, el del documento.
   const granelDe = (e: Env) => fabDeEnv(e)?.producto_id ?? e.granel_id
 
@@ -321,6 +339,7 @@ export function crearSimulador(opts: {
         codigo: (d.codigo as string | null) ?? null,
         descripcion: (d.descripcion as string | null) ?? null,
         litros_granel: (d.litros_granel as number | null) ?? null,
+        vencimiento: null,
       }
       envs.push(e)
       evento('envasado', e.id, 'crear')
@@ -337,6 +356,7 @@ export function crearSimulador(opts: {
         codigo: (d.codigo as string | null) ?? null,
         operaria: (d.operaria_id as string | null) ?? null,
         etiqueta_id: (d.etiqueta_id as string | null) ?? null,
+        vencimiento: null,
       }
       fracs.push(x)
       evento('fraccionado', x.id, 'crear')
@@ -799,6 +819,7 @@ export function crearSimulador(opts: {
       else if (entidad === 'envasado') (x as Env).operaria_1 ??= quien
       else (x as Frac).operaria ??= quien
       quienInicia = empleadoId ?? antes ?? quien
+      vencimientoAlIniciar(entidad, x, empleadoId)
     } else if (a === 'pausar') {
       x.estado = fab ? 'pausada' : 'pausado'
       x.reanudarEn = t + entre(6, 18) * MIN
@@ -853,6 +874,38 @@ export function crearSimulador(opts: {
     p.unidad = uni
     p.corregida_por = ENCARGADA.id
     p.corregida_at = new Date(t).toISOString()
+    return { ok: true }
+  }
+
+  // Como el bloque 4a de accion() (023): sin fecha efectiva, la pone el plazo del producto. La demo no
+  // bloquea sin plazo (el motor inicia órdenes sin operaria; la tablet demo igual pide la fecha).
+  function vencimientoAlIniciar(entidad: Entidad, x: Base, empleadoId: string | null) {
+    const f = entidad === 'fabricacion' ? (x as Fab) : entidad === 'envasado' ? fabDeEnv(x as Env) : null
+    const efectiva =
+      entidad === 'fraccionado'
+        ? (x as Frac).vencimiento
+        : entidad === 'envasado'
+          ? (f?.vencimiento ?? (x as Env).vencimiento)
+          : (x as Fab).vencimiento
+    const meses = vidaUtil(entidad === 'fraccionado' ? (x as Frac).producto_id : (f?.producto_id ?? null))
+    if (efectiva !== null || meses === null) return
+    const fecha = sumarMeses(diaUy(t), meses)
+    ;(x as Fab | Env | Frac).vencimiento = fecha
+    evento(entidad, x.id, 'editar', empleadoId, { vencimiento: { antes: null, despues: fecha }, auto: true, meses })
+  }
+
+  function setVencimientoOrden(entidad: Entidad, id: string, fecha: string | null, empleadoId: string | null = null): { ok: true } | Rechazo {
+    if (entidad === 'fabricacion') return setVencimiento(id, fecha, empleadoId)
+    if (!fecha) return { ok: false, codigo: 'DATOS_INVALIDOS', detalle: null }
+    if (empleadoId !== null && !OPERARIAS.some((o) => o.empleado_id === empleadoId)) return { ok: false, codigo: 'OPERARIA_INACTIVA', detalle: null }
+    const x = (entidad === 'envasado' ? envs : fracs).find((y) => y.id === id) as Env | Frac | undefined
+    if (!x) return { ok: false, codigo: 'NO_ENCONTRADO', detalle: null }
+    if (x.estado === 'finalizado' || x.estado === 'cancelado') return { ok: false, codigo: 'TRANSICION_INVALIDA', detalle: `está en estado ${x.estado}` }
+    if (entidad === 'envasado' && fabDeEnv(x as Env)?.vencimiento) return { ok: false, codigo: 'NO_EDITABLE', detalle: null }
+    const en = abiertas(entidad, id)
+    if (empleadoId !== null && en.length > 0 && !en.some((p) => p.empleado_id === empleadoId)) return { ok: false, codigo: 'NO_PARTICIPA', detalle: null }
+    evento(entidad, id, 'editar', empleadoId, { vencimiento: { antes: x.vencimiento, despues: fecha } })
+    x.vencimiento = fecha
     return { ok: true }
   }
 
@@ -1190,7 +1243,7 @@ export function crearSimulador(opts: {
         min_efectivos: f.inicio === null ? null : f.efectivos, corriendo: f.estado === 'fabricando', created_at: iso(f.creado),
         mp_total: mp.length, mp_completas: mp.filter(mpCompleta).length,
         operarias: operariasDe('fabricacion', f.id), etiqueta: null, vencimiento: f.vencimiento, ...estadoControl(f),
-        lote_doc: null, consumibles_total: 0, consumibles_con_lote: 0,
+        lote_doc: null, consumibles_total: 0, consumibles_con_lote: 0, vida_util_meses: vidaUtil(f.producto_id),
       })
     }
     for (const e of envs) {
@@ -1205,9 +1258,10 @@ export function crearSimulador(opts: {
         litros: f.litros, lote: f.lote, descripcion: e.descripcion, operaria_1: e.operaria_1, operaria_2: e.operaria_2,
         listo: f.estado === 'para_envasar', inicio: iso(e.inicio), min_efectivos: e.inicio === null ? null : e.efectivos,
         corriendo: e.estado === 'activo', created_at: iso(e.creado), mp_total: 0, mp_completas: 0,
-        operarias: operariasDe('envasado', e.id), etiqueta: nombreEtiqueta(e.etiqueta_id), vencimiento: f.vencimiento,
+        operarias: operariasDe('envasado', e.id), etiqueta: nombreEtiqueta(e.etiqueta_id), vencimiento: f.vencimiento ?? e.vencimiento,
         control_intento: null, control_rechazo: null,
         lote_doc: e.lote, consumibles_total: cons.length, consumibles_con_lote: cons.filter((c) => c.lote !== null).length,
+        vida_util_meses: vidaUtil(f.producto_id),
       })
     }
     for (const x of fracs) {
@@ -1220,9 +1274,10 @@ export function crearSimulador(opts: {
         lote: x.lote, descripcion: x.descripcion, operaria_1: x.operaria, operaria_2: null, listo: true, inicio: iso(x.inicio),
         min_efectivos: x.inicio === null ? null : x.efectivos, corriendo: x.estado === 'activo', created_at: iso(x.creado),
         mp_total: 0, mp_completas: 0,
-        operarias: operariasDe('fraccionado', x.id), etiqueta: nombreEtiqueta(x.etiqueta_id), vencimiento: null,
+        operarias: operariasDe('fraccionado', x.id), etiqueta: nombreEtiqueta(x.etiqueta_id), vencimiento: x.vencimiento,
         control_intento: null, control_rechazo: null,
         lote_doc: x.lote, consumibles_total: cons.length, consumibles_con_lote: cons.filter((c) => c.lote !== null).length,
+        vida_util_meses: vidaUtil(x.producto_id),
       })
     }
     return filas
@@ -1330,7 +1385,7 @@ export function crearSimulador(opts: {
       case 'fraccionados':
         return fracs.map((x) => ({
           id: x.id, lote: x.lote, codigo: x.codigo, estado: x.estado, producto_id: x.producto_id, presentacion_id: x.presentacion_id,
-          cantidad: x.cantidad, etiqueta_id: x.etiqueta_id,
+          cantidad: x.cantidad, etiqueta_id: x.etiqueta_id, vencimiento: x.vencimiento,
         }))
       case 'fabricacion_mp':
         return mps.map((m) => ({ ...m }))
@@ -1345,7 +1400,7 @@ export function crearSimulador(opts: {
         return OPERARIAS.map((o) => ({ empleado_id: o.empleado_id, nombre: o.nombre }))
       case 'productos':
         return [...PRODUCTOS, ...PRODUCTOS_FRACCIONADO, GRANEL_DOCUMENTO].map((p) => ({
-          ...p, codigo: codigos.get(p.id) ?? null, litros_hora_std: null, activo: true,
+          ...p, codigo: codigos.get(p.id) ?? null, litros_hora_std: null, vida_util_meses: vidaUtil(p.id), activo: true,
         }))
       case 'presentaciones':
         return PRESENTACIONES.map((p) => ({ ...p, activo: true }))
@@ -1366,6 +1421,7 @@ export function crearSimulador(opts: {
         return envs.map((e) => ({
           id: e.id, fabricacion_id: e.fabricacion_id, presentacion_id: e.presentacion_id, cantidad: e.cantidad, estado: e.estado, etiqueta_id: e.etiqueta_id,
           granel_id: e.granel_id, lote: e.lote, codigo: e.codigo, descripcion: e.descripcion, litros_granel: e.litros_granel,
+          vencimiento: e.vencimiento,
           presentaciones: { litros_equiv: presentacion(e.presentacion_id).litros_equiv },
         }))
       default:
@@ -1399,7 +1455,7 @@ export function crearSimulador(opts: {
   }
 
   return {
-    ahora: () => t, avanzar, consultar, accion, insertar, crearFormula, cargarMp, corregirCantidad, setVencimiento,
+    ahora: () => t, avanzar, consultar, accion, insertar, crearFormula, cargarMp, corregirCantidad, setVencimiento, setVencimientoOrden,
     usuarios: () => [{ ...ENCARGADA }],
     registrarControl,
     liberadoras: () => [{ id: ENCARGADA.id, nombre: ENCARGADA.nombre }],

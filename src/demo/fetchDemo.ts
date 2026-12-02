@@ -85,6 +85,8 @@ export function crearFetchDemo(sim: Simulador, onCambio: () => void): typeof fet
         )
       } else if (ruta === 'rpc/corregir_cantidad') {
         r = sim.corregirCantidad(String(args.p_participacion_id), Number(args.p_cantidad), texto('p_unidad'))
+      } else if (ruta === 'rpc/set_vencimiento_orden') {
+        r = sim.setVencimientoOrden(texto('p_entidad') as Entidad, String(args.p_id), texto('p_fecha'), texto('p_empleado_id'))
       } else if (ruta === 'rpc/set_vencimiento') {
         r = sim.setVencimiento(String(args.p_fab_id), texto('p_fecha'), texto('p_empleado_id'))
       } else if (ruta === 'rpc/registrar_control') {

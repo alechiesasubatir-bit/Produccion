@@ -49,6 +49,7 @@ export function crearMotor(opts: { semilla?: number } = {}): Motor {
       cargarMp: (id, lote, pesado, emp) => sim.cargarMp(id, lote, pesado, emp),
       corregirCantidad: (id, cant, uni) => sim.corregirCantidad(id, cant, uni),
       setVencimiento: (id, fecha, emp) => sim.setVencimiento(id, fecha, emp),
+      setVencimientoOrden: (ent, id, fecha, emp) => sim.setVencimientoOrden(ent, id, fecha, emp),
       usuarios: () => sim.usuarios(),
       registrarControl: (d) => sim.registrarControl(d),
       liberadoras: () => sim.liberadoras(),
