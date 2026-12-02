@@ -3,11 +3,13 @@ import { Tanque } from '../../ui/Tanque'
 import { EditorCatalogo, type Campo } from './EditorCatalogo'
 import { Operarias } from './Operarias'
 import { Usuarios } from './Usuarios'
+import { VidaUtil } from './VidaUtil'
 
-type Seccion = 'productos' | 'presentaciones' | 'etiquetas' | 'tanques' | 'operarias' | 'usuarios'
+type Seccion = 'productos' | 'vencimientos' | 'presentaciones' | 'etiquetas' | 'tanques' | 'operarias' | 'usuarios'
 
 const SECCIONES: { id: Seccion; texto: string }[] = [
   { id: 'productos', texto: 'Productos' },
+  { id: 'vencimientos', texto: 'Vencimientos' },
   { id: 'presentaciones', texto: 'Presentaciones' },
   { id: 'etiquetas', texto: 'Etiquetas' },
   { id: 'tanques', texto: 'Tanques' },
@@ -65,6 +67,7 @@ export function Configuracion() {
           )}
         />
       )}
+      {seccion === 'vencimientos' && <VidaUtil />}
       {seccion === 'presentaciones' && (
         <EditorCatalogo tabla="presentaciones" campos={CAMPOS_PRESENTACION} orden="nombre" nuevo={{ nombre: '', litros_equiv: null }} />
       )}

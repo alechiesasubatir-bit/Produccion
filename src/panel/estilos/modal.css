@@ -139,6 +139,13 @@
   font-size: 12px;
 }
 
+/* «Guardado» junto a un campo que se guarda solo (Configuración → Vencimientos) */
+.campo-ok {
+  margin-left: 8px;
+  color: var(--verde-700);
+  font-size: 12px;
+}
+
 .advertencia {
   grid-column: 1 / -1;
   margin: 0;
