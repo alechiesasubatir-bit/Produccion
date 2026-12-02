@@ -131,7 +131,9 @@ insert into _tap (l) select ok(
   (select relrowsecurity from pg_class where oid = 'produccion.consumibles'::regclass), 'consumibles tiene RLS');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
-insert into _tap (l) select is((select count(*)::int from produccion.consumibles), 1, 'planta lee consumibles');
+insert into _tap (l) select is(
+  (select count(*)::int from produccion.consumibles where entidad_id = '00000000-0000-0000-0000-0000000000b3'),
+  1, 'planta lee consumibles');  -- solo los del test: la base real ya tiene consumibles
 insert into _tap (l) select throws_ok(
   $$insert into produccion.consumibles (entidad, entidad_id, orden, codigo, descripcion, cantidad)
     values ('envasado', '00000000-0000-0000-0000-0000000000b3', 2, '900002', 'Tapa test', 200)$$,
