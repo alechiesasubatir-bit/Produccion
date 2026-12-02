@@ -268,8 +268,9 @@ insert into _tap (l) select lives_ok(
 reset role;
 insert into _tap (l) select is(
   (select count(*)::int from produccion.eventos
-   where entidad = 'envasado' and entidad_id = (select v from _ids where k = 'env1') and accion = 'editar'),
-  1, 'la edición deja un evento editar');
+   where entidad = 'envasado' and entidad_id = (select v from _ids where k = 'env1') and accion = 'editar'
+     and not datos ? 'auto'),
+  1, 'la edición deja un evento editar (sin contar el vencimiento automático al iniciar)');
 
 -- 41. el tanque no se cambia con el envasado en curso
 set local role authenticated;

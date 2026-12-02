@@ -24,8 +24,10 @@ insert into produccion.operarias (empleado_id, categoria, color_avatar, pin_hash
 
 insert into produccion.tanques (id, codigo, capacidad_l, orden) values
   ('00000000-0000-0000-0000-0000000000c1', 'T-TEST', 2000, 1);
-insert into produccion.productos (id, nombre, color, tipo) values
-  ('00000000-0000-0000-0000-0000000000d1', 'Lavandina-test', '#0284c7', 'liquido');
+-- Lavandina-test con vida útil (023): al iniciar desde la tablet la fecha se pone sola, así los
+-- tests que no son de vencimiento no chocan con VENCIMIENTO_FALTA.
+insert into produccion.productos (id, nombre, color, tipo, vida_util_meses) values
+  ('00000000-0000-0000-0000-0000000000d1', 'Lavandina-test', '#0284c7', 'liquido', 24);
 insert into produccion.presentaciones (id, nombre, litros_equiv) values
   ('00000000-0000-0000-0000-0000000000f1', '5L-test', 5);
 insert into produccion.etiquetas (id, nombre, activo) values
