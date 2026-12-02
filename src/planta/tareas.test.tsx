@@ -78,6 +78,48 @@ describe('MisTareas', () => {
   })
 })
 
+describe('vencimiento al iniciar', () => {
+  afterEach(() => m.setVencimiento.mockReset())
+
+  it('fabricación sin vencimiento: lo pide, lo guarda y recién ahí inicia', async () => {
+    m.setVencimiento.mockResolvedValue({ ok: true })
+    const onAccion = vi.fn()
+    const t = tarea()
+    render(<MisTareas {...base} tareas={[t]} onAccion={onAccion} />)
+    fireEvent.click(screen.getByRole('button', { name: /Tomar/ }))
+    expect(onAccion).not.toHaveBeenCalled()
+    const d = screen.getByRole('dialog', { name: 'Fecha de vencimiento' })
+    const guardar = within(d).getByRole('button', { name: 'Guardar e iniciar' })
+    expect(guardar).toBeDisabled()
+    fireEvent.change(within(d).getByLabelText('Fecha de vencimiento'), { target: { value: '2027-12-02' } })
+    await act(async () => fireEvent.click(guardar))
+    expect(m.setVencimiento).toHaveBeenCalledWith({ fabricacionId: t.id, fecha: '2027-12-02', empleadoId: 'E1' })
+    expect(onAccion).toHaveBeenCalledWith(t, 'iniciar')
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('si no se puede guardar el vencimiento, no inicia y muestra el error', async () => {
+    m.setVencimiento.mockResolvedValue({ ok: false, codigo: 'RED', texto: 'Sin conexión. Revisá el WiFi.' })
+    const onAccion = vi.fn()
+    render(<MisTareas {...base} tareas={[tarea()]} onAccion={onAccion} />)
+    fireEvent.click(screen.getByRole('button', { name: /Tomar/ }))
+    const d = screen.getByRole('dialog', { name: 'Fecha de vencimiento' })
+    fireEvent.change(within(d).getByLabelText('Fecha de vencimiento'), { target: { value: '2027-12-02' } })
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Guardar e iniciar' })))
+    expect(onAccion).not.toHaveBeenCalled()
+    expect(within(d).getByRole('alert')).toHaveTextContent('Sin conexión')
+  })
+
+  it('con vencimiento cargado inicia directo', () => {
+    const onAccion = vi.fn()
+    const t = tarea({ vencimiento: '2027-12-02' })
+    render(<MisTareas {...base} tareas={[t]} onAccion={onAccion} />)
+    fireEvent.click(screen.getByRole('button', { name: /Tomar/ }))
+    expect(onAccion).toHaveBeenCalledWith(t, 'iniciar')
+    expect(m.setVencimiento).not.toHaveBeenCalled()
+  })
+})
+
 describe('operarias múltiples', () => {
   const ana = { empleado_id: 'E2', nombre: 'Ana', desde: '2026-10-21T10:00:00Z' }
   const laura = { empleado_id: 'E1', nombre: 'Laura Paz', desde: '2026-10-21T10:00:00Z' }

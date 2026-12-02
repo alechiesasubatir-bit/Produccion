@@ -8,8 +8,8 @@ export type NuevaFabricacion = {
   /** Opcional en la carga manual (YYYY-MM-DD). */
   vencimiento?: string | null
 }
-// Fabricación creada desde la fórmula leída del PDF: suma vencimiento, fecha de la fórmula
-// y el código de producto (para matchear/crear el producto por código).
+// Fabricación creada desde la fórmula leída del PDF: suma vencimiento (opcional: '' = sin cargar,
+// se pide en la tablet al iniciar), fecha de la fórmula y el código de producto.
 export type NuevaFabricacionFormula = NuevaFabricacion & {
   vencimiento: string
   fecha_formula: string
@@ -92,8 +92,8 @@ export function validarFabricacionFormula(
   if (!d.lote.trim()) e.lote = 'Poné el lote'
   else if (ctx.loteExiste) e.lote = `Ya existe una fabricación con el lote ${d.lote.trim()}`
   if (!d.fecha_formula) e.fecha_formula = 'Poné la fecha de la fórmula'
-  if (!d.vencimiento) e.vencimiento = 'Poné la fecha de vencimiento'
-  else if (d.fecha_formula && d.vencimiento <= d.fecha_formula) {
+  // El vencimiento es opcional al cargar: si falta, la operaria lo pone en la tablet al iniciar.
+  if (d.vencimiento && d.fecha_formula && d.vencimiento <= d.fecha_formula) {
     e.vencimiento = 'El vencimiento tiene que ser posterior a la fecha de la fórmula'
   }
   return e

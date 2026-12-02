@@ -219,16 +219,16 @@ describe('SubirFormula', () => {
     expect(opciones.some((o) => o?.includes('T-03'))).toBe(false)
   })
 
-  it('Crear queda deshabilitado hasta elegir tanque y vencimiento', async () => {
+  it('Crear queda deshabilitado hasta elegir tanque; el vencimiento es opcional pero, si va, válido', async () => {
     await subir()
     const t = tarjeta('17702')
     const crear = within(t).getByRole('button', { name: 'Crear' })
     expect(crear).toBeDisabled()
     // no queda deshabilitado en silencio: dice qué falta
-    expect(within(t).getByText('Completá tanque y vencimiento')).toBeInTheDocument()
+    expect(within(t).getByText('Completá tanque')).toBeInTheDocument()
     cambiar(t, 'Tanque', 't1')
-    expect(crear).toBeDisabled()
-    expect(within(t).getByText('Completá vencimiento')).toBeInTheDocument()
+    // sin vencimiento se puede crear: la operaria lo carga en la tablet al iniciar
+    expect(crear).toBeEnabled()
     cambiar(t, 'Vencimiento', '2026-10-01')
     expect(within(t).getByText('El vencimiento tiene que ser posterior a la fecha de la fórmula')).toBeInTheDocument()
     expect(crear).toBeDisabled()

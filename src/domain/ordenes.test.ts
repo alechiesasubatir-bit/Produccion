@@ -82,8 +82,8 @@ describe('validarFabricacionFormula', () => {
   it('suma los errores de validarFabricacion', () => {
     expect(validarFabricacionFormula({ ...formula, litros: 2500 }, ctxFormula).litros).toBe('Máximo 2000 L.')
   })
-  it('el vencimiento es obligatorio', () => {
-    expect(validarFabricacionFormula({ ...formula, vencimiento: '' }, ctxFormula).vencimiento).toBe('Poné la fecha de vencimiento')
+  it('el vencimiento es opcional (se carga en la tablet al iniciar)', () => {
+    expect(validarFabricacionFormula({ ...formula, vencimiento: '' }, ctxFormula).vencimiento).toBeUndefined()
   })
   it('el vencimiento tiene que ser posterior a la fecha de la fórmula', () => {
     const msg = 'El vencimiento tiene que ser posterior a la fecha de la fórmula'

@@ -167,7 +167,7 @@ export async function crearFabricacionFormula(fab: NuevaFabricacionFormula, mp: 
         producto_id: fab.producto_id,
         litros: fab.litros,
         lote: fab.lote,
-        vencimiento: fab.vencimiento,
+        vencimiento: fab.vencimiento || null,
         fecha_formula: fab.fecha_formula,
         operaria_id: fab.operaria_id,
         codigo_producto: fab.codigo_producto,

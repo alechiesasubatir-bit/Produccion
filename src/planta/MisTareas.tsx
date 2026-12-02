@@ -3,7 +3,7 @@ import type { Accion } from '../domain/acciones'
 import type { Cantidad, OperariaEnOrden } from '../domain/participaciones'
 import { clasificarTareas, parsearCantidad, pideCantidad, tituloTarea, unidadPorDefecto, type Tarea } from '../domain/tareas'
 import { parsearPh, type FormControl } from '../domain/control'
-import { registrarControl } from '../lib/acciones'
+import { registrarControl, setVencimiento } from '../lib/acciones'
 import { FormularioControl } from '../ui/FormularioControl'
 import { mensajeError } from '../lib/errores'
 import type { OperariaFila } from './QuienTrabaja'
@@ -29,6 +29,45 @@ type Paso =
   | { tipo: 'cantidad'; t: Tarea; accion: Accion }
   | { tipo: 'controla'; t: Tarea }
   | { tipo: 'control'; t: Tarea; firmante: string }
+  | { tipo: 'vencimiento'; t: Tarea }
+
+// Fabricación sin vencimiento: la operaria lo carga antes de iniciarla (accion() no la deja iniciar sin él).
+function PedirVencimiento({
+  t,
+  empleadoId,
+  onListo,
+  onCancelar,
+}: {
+  t: Tarea
+  empleadoId: string
+  onListo: () => void
+  onCancelar: () => void
+}) {
+  const [fecha, setFecha] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [guardando, setGuardando] = useState(false)
+  const guardar = async () => {
+    if (!fecha || guardando) return
+    setGuardando(true)
+    const r = await setVencimiento({ fabricacionId: t.id, fecha, empleadoId })
+    setGuardando(false)
+    if (!r.ok) return setError(r.texto)
+    onListo()
+  }
+  return (
+    <div className="declarar" role="dialog" aria-label="Fecha de vencimiento">
+      <p className="declarar-titulo">Para iniciar {tituloTarea(t)}, cargá la fecha de vencimiento</p>
+      <input type="date" aria-label="Fecha de vencimiento" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+      {error && <p className="aviso-planta" role="alert">{error}</p>}
+      <button type="button" className="boton" disabled={!fecha || guardando} onClick={() => void guardar()}>
+        Guardar e iniciar
+      </button>
+      <button type="button" className="boton boton-sec" onClick={onCancelar}>
+        Volver
+      </button>
+    </div>
+  )
+}
 
 export function MisTareas({
   nombre,
@@ -70,7 +109,7 @@ export function MisTareas({
   const [paso, setPaso] = useState<Paso | null>(null)
   // Al caer la pausa general se cierran el teclado de cantidades y las confirmaciones (la acción
   // ya no se puede mandar); el control para liberación sigue.
-  if (enPausa && (paso?.tipo === 'cantidad' || paso?.tipo === 'confirmar')) setPaso(null)
+  if (enPausa && (paso?.tipo === 'cantidad' || paso?.tipo === 'confirmar' || paso?.tipo === 'vencimiento')) setPaso(null)
   const yo: OperariaEnOrden = { empleado_id: empleadoId, nombre, desde: '' }
 
   const bloqueo = (t: Tarea) => {
@@ -100,6 +139,7 @@ export function MisTareas({
   }
 
   const accionar = (t: Tarea, a: Accion) => {
+    if (a === 'iniciar' && t.entidad === 'fabricacion' && !t.vencimiento) return setPaso({ tipo: 'vencimiento', t })
     if (a === 'sumarse') return setPaso({ tipo: 'confirmar', t, accion: a, texto: `¿Sumarte a ${tituloTarea(t)}?` })
     if ((a === 'salir' || a === 'finalizar') && pideCantidad(t.entidad)) return setPaso({ tipo: 'cantidad', t, accion: a })
     if (a === 'salir') {
@@ -255,6 +295,17 @@ export function MisTareas({
           producto={paso.t.producto ?? undefined}
           onAprobar={(f) => controlar(paso, f, 'aprobado')}
           onRechazar={(f) => controlar(paso, f, 'rechazado')}
+          onCancelar={() => setPaso(null)}
+        />
+      )}
+      {paso?.tipo === 'vencimiento' && (
+        <PedirVencimiento
+          t={paso.t}
+          empleadoId={empleadoId}
+          onListo={() => {
+            setPaso(null)
+            onAccion(paso.t, 'iniciar')
+          }}
           onCancelar={() => setPaso(null)}
         />
       )}
