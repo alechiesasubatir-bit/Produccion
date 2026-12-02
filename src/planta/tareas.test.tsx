@@ -27,6 +27,7 @@ function tarea(over: Partial<Tarea> = {}): Tarea {
     consumibles_total: 0,
     consumibles_con_lote: 0,
     vencimiento: null,
+    vida_util_meses: null,
     tanque_codigo: 'T-01',
     presentacion: null,
     cantidad: null,

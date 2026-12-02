@@ -87,10 +87,12 @@ export type Database = {
           color: string
           tipo: TipoProducto
           litros_hora_std: number | null
+          /** Meses de vida útil (1–120); null = vencimiento manual. */
+          vida_util_meses: number | null
           activo: boolean
           created_at: Ts
         },
-        'id' | 'codigo' | 'color' | 'tipo' | 'litros_hora_std' | 'activo' | 'created_at'
+        'id' | 'codigo' | 'color' | 'tipo' | 'litros_hora_std' | 'vida_util_meses' | 'activo' | 'created_at'
       >
       presentaciones: Tabla<
         { id: Uuid; nombre: string; litros_equiv: number; activo: boolean },
@@ -190,8 +192,10 @@ export type Database = {
           fin: Ts | null
           creado_por: Uuid | null
           created_at: Ts
+          /** Solo si la fabricación del tanque no tiene fecha (granel de stock). */
+          vencimiento: string | null
         },
-        'id' | 'lote' | 'codigo' | 'descripcion' | 'granel_id' | 'litros_granel' | 'etiquetado' | 'etiqueta_id' | 'operaria_1' | 'operaria_2' | 'estado' | 'inicio' | 'fin' | 'creado_por' | 'created_at'
+        'id' | 'lote' | 'codigo' | 'descripcion' | 'granel_id' | 'litros_granel' | 'etiquetado' | 'etiqueta_id' | 'operaria_1' | 'operaria_2' | 'estado' | 'inicio' | 'fin' | 'creado_por' | 'created_at' | 'vencimiento'
         >,
         [
           {
@@ -221,7 +225,9 @@ export type Database = {
           fin: Ts | null
           creado_por: Uuid | null
           created_at: Ts
+          vencimiento: string | null
         },
+        | 'vencimiento'
         | 'id'
         | 'descripcion'
         | 'producto_id'
@@ -406,6 +412,8 @@ export type Database = {
         lote_doc: string | null
         consumibles_total: number
         consumibles_con_lote: number
+        /** Plazo del producto (meses); null = sin plazo: la tablet pide la fecha. */
+        vida_util_meses: number | null
       }>
       v_historial: Vista<{
         entidad: EntidadEvento
@@ -473,6 +481,10 @@ export type Database = {
       }
       set_vencimiento: {
         Args: { p_fab_id: Uuid; p_fecha: string; p_empleado_id?: Uuid }
+        Returns: Json
+      }
+      set_vencimiento_orden: {
+        Args: { p_entidad: EntidadEvento; p_id: Uuid; p_fecha: string; p_empleado_id?: Uuid }
         Returns: Json
       }
       registrar_control: {

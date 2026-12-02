@@ -60,6 +60,7 @@ const suya: Tarea = {
   consumibles_total: 0,
   consumibles_con_lote: 0,
   vencimiento: null,
+  vida_util_meses: null,
 }
 
 vi.mock('../lib/useRealtime', () => ({

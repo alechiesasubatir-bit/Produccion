@@ -11,7 +11,16 @@ type Respuesta = { ok?: boolean; fabricacion_cerrada?: boolean } | null
 // Las RPC de produccion no lanzan errores de negocio: devuelven {ok:false, codigo, detalle}.
 // Acá se unifican con los errores de PostgREST y de red en un solo formato.
 async function llamar(
-  nombre: 'accion' | 'cargar_mp' | 'cargar_consumible' | 'corregir_cantidad' | 'set_vencimiento' | 'registrar_control' | 'pausa_general' | 'arranque_general',
+  nombre:
+    | 'accion'
+    | 'cargar_mp'
+    | 'cargar_consumible'
+    | 'corregir_cantidad'
+    | 'set_vencimiento'
+    | 'set_vencimiento_orden'
+    | 'registrar_control'
+    | 'pausa_general'
+    | 'arranque_general',
   args: Record<string, unknown>,
 ): Promise<Respuesta | Resultado> {
   try {
@@ -100,6 +109,23 @@ export async function setVencimiento(p: {
 }): Promise<Resultado> {
   const r = await llamar('set_vencimiento', {
     p_fab_id: p.fabricacionId,
+    p_fecha: p.fecha,
+    p_empleado_id: p.empleadoId,
+  })
+  return r && 'codigo' in r ? r : { ok: true }
+}
+
+// Carga o corrige el vencimiento de cualquier orden (tablet con operaria, o el panel). En envasado
+// solo si la fabricación del tanque no tiene fecha (si no, NO_EDITABLE).
+export async function setVencimientoOrden(p: {
+  entidad: Entidad
+  id: string
+  fecha: string
+  empleadoId?: string
+}): Promise<Resultado> {
+  const r = await llamar('set_vencimiento_orden', {
+    p_entidad: p.entidad,
+    p_id: p.id,
     p_fecha: p.fecha,
     p_empleado_id: p.empleadoId,
   })

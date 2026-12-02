@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { accionPanel, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarConsumible, guardarMp, listarLiberadoras, pausaGeneral, registrarControl, setVencimiento } from './acciones'
+import { accionPanel, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarConsumible, guardarMp, listarLiberadoras, pausaGeneral, registrarControl, setVencimiento, setVencimientoOrden } from './acciones'
 
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ db: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -268,5 +268,23 @@ describe('arranqueGeneral', () => {
   it('otros rechazos usan el texto genérico', async () => {
     rpc.mockResolvedValue({ data: { ok: false, codigo: 'SIN_PAUSA_GENERAL' }, error: null })
     expect(await arranqueGeneral([])).toMatchObject({ ok: false, codigo: 'SIN_PAUSA_GENERAL', texto: 'No hay ninguna pausa general en curso.' })
+  })
+})
+
+describe('setVencimientoOrden', () => {
+  it('manda entidad, id, fecha y empleado', async () => {
+    rpc.mockResolvedValue({ data: { ok: true }, error: null })
+    expect(await setVencimientoOrden({ entidad: 'fraccionado', id: 'x1', fecha: '2027-06-01', empleadoId: 'E1' })).toEqual({ ok: true })
+    expect(rpc).toHaveBeenLastCalledWith('set_vencimiento_orden', {
+      p_entidad: 'fraccionado',
+      p_id: 'x1',
+      p_fecha: '2027-06-01',
+      p_empleado_id: 'E1',
+    })
+  })
+
+  it('rechazo de negocio', async () => {
+    rpc.mockResolvedValue({ data: { ok: false, codigo: 'NO_EDITABLE', detalle: null }, error: null })
+    expect(await setVencimientoOrden({ entidad: 'envasado', id: 'v1', fecha: '2027-06-01' })).toMatchObject({ ok: false, codigo: 'NO_EDITABLE' })
   })
 })
