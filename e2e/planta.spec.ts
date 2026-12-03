@@ -85,7 +85,7 @@ test('equipo: sumarme a un envasado en curso y salir declarando cuánto envasé'
   await expect(enCurso.getByText('Con: Rosa Díaz')).toBeVisible()
 })
 
-test('control para liberación: Controlar → ¿Quién controla? → pH/densidad/OK → Aprobar → confirmar', async ({ page }) => {
+test('control para liberación: Controlar → pH/densidad/OK → Aprobar → confirmar (firma la operaria de la sesión)', async ({ page }) => {
   const { controlesRegistrados } = await simularSupabase(page, 'planta', { enControl: true })
   await page.goto('planta?tanque=T-01')
   await page.getByRole('button', { name: /Laura Paz/ }).click()
@@ -94,9 +94,7 @@ test('control para liberación: Controlar → ¿Quién controla? → pH/densidad
   await expect(grupo.getByText('Intento 1')).toBeVisible()
   await grupo.getByRole('button', { name: 'Controlar' }).click()
 
-  await expect(page.getByRole('heading', { name: '¿Quién controla?' })).toBeVisible()
-  await page.getByRole('button', { name: 'Marta Gil' }).click()
-
+  await expect(page.getByRole('heading', { name: '¿Quién controla?' })).toHaveCount(0)
   await expect(page.getByText(/Control — Intento 1/)).toBeVisible()
   await page.getByLabel('pH').fill('7,5')
   await page.getByLabel('Densidad').fill('1,02')
@@ -115,6 +113,6 @@ test('control para liberación: Controlar → ¿Quién controla? → pH/densidad
     p_perfume_ok: true,
     p_visual_ok: true,
     p_resultado: 'aprobado',
-    p_firmante: 'L1',
+    p_firmante: 'E1',
   })
 })

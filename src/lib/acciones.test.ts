@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { accionPanel, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarConsumible, guardarMp, listarLiberadoras, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
+import { accionPanel, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarConsumible, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
 
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ db: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -168,24 +168,6 @@ describe('registrarControl', () => {
   it('rechazo de negocio', async () => {
     rpc.mockResolvedValue({ data: { ok: false, codigo: 'DATOS_INVALIDOS', detalle: 'falta pH' }, error: null })
     expect(await registrarControl(c)).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
-  })
-})
-
-describe('listarLiberadoras', () => {
-  it('devuelve la lista', async () => {
-    rpc.mockResolvedValue({ data: [{ id: 'L1', nombre: 'Marta Gómez' }], error: null })
-    expect(await listarLiberadoras()).toEqual([{ id: 'L1', nombre: 'Marta Gómez' }])
-    expect(rpc).toHaveBeenLastCalledWith('listar_liberadoras')
-  })
-
-  it('sin datos devuelve []', async () => {
-    rpc.mockResolvedValue({ data: null, error: null })
-    expect(await listarLiberadoras()).toEqual([])
-  })
-
-  it('lanza si la RPC falla (42501)', async () => {
-    rpc.mockResolvedValue({ data: null, error: { message: 'no autorizado', code: '42501' } })
-    await expect(listarLiberadoras()).rejects.toMatchObject({ code: '42501' })
   })
 })
 

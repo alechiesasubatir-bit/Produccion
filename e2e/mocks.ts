@@ -185,11 +185,10 @@ export async function simularSupabase(
     if (ruta === 'participaciones') return r.fulfill({ json: [] })
     if ((ruta === 'fraccionados' || ruta === 'consumibles') && metodo === 'GET') return r.fulfill({ json: [] })
     if (ruta === 'controles') return r.fulfill({ json: [] })
-    if (ruta === 'rpc/listar_liberadoras') return r.fulfill({ json: [{ id: 'L1', nombre: 'Marta Gil' }, { id: 'L2', nombre: 'Elena Soto' }] })
     if (ruta === 'rpc/registrar_control') {
       const pedido: LlamadaControl = r.request().postDataJSON()
       controlesRegistrados.push(pedido)
-      // como la RPC: en la tablet se firma con una liberadora y hay que estar en_control
+      // como la RPC: en la tablet firma la operaria de la sesión y hay que estar en_control
       if (!pedido.p_firmante) return r.fulfill({ json: { ok: false, codigo: 'NO_AUTORIZADO', detalle: null } })
       if (tarea.estado !== 'en_control') return r.fulfill({ json: { ok: false, codigo: 'TRANSICION_INVALIDA', detalle: null } })
       if (pedido.p_resultado === 'aprobado') abierta = false
@@ -209,6 +208,8 @@ export async function simularSupabase(
       altaFabricacion(r.request().postDataJSON())
       return r.fulfill({ status: 201, body: '' })
     }
+    // MP que no llevan lote (024): el agua desionizada
+    if (ruta === 'mp_sin_lote') return r.fulfill({ json: [{ codigo: '220215' }] })
     if (ruta === 'fabricacion_mp' && metodo === 'GET') {
       const id = url.searchParams.get('id')?.replace(/^eq\./, '')
       const fab = url.searchParams.get('fabricacion_id')?.replace(/^eq\./, '')

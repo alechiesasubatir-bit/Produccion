@@ -3,11 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clasificarTareas, type Tarea } from '../domain/tareas'
 import { MisTareas } from './MisTareas'
 
-const m = vi.hoisted(() => ({ registrarControl: vi.fn(), listarLiberadoras: vi.fn() }))
+const m = vi.hoisted(() => ({ registrarControl: vi.fn() }))
 vi.mock('../lib/supabase', () => ({ db: {} }))
 vi.mock('../lib/acciones', () => ({
   registrarControl: m.registrarControl,
-  listarLiberadoras: m.listarLiberadoras,
   setVencimientoOrden: vi.fn(),
   guardarMp: vi.fn(),
 }))
@@ -91,14 +90,12 @@ describe('control para liberación en la tablet', () => {
     expect(g.getAllByRole('button').map((b) => b.textContent)).toEqual(['Controlar'])
   })
 
-  it('flujo: ¿Quién controla? → formulario → registrarControl con firmante', async () => {
-    m.listarLiberadoras.mockResolvedValue([{ id: 'L9', nombre: 'Marta Gil' }])
+  it('flujo: Controlar abre el formulario y firma la operaria de la sesión', async () => {
     m.registrarControl.mockResolvedValue({ ok: true, intento: 2 })
     const t = enControl()
     const onControlado = montar([t])
     fireEvent.click(screen.getByRole('button', { name: 'Controlar' }))
-    expect(screen.getByText('¿Quién controla?')).toBeInTheDocument()
-    fireEvent.click(await screen.findByRole('button', { name: 'Marta Gil' }))
+    expect(screen.queryByText('¿Quién controla?')).toBeNull()
     expect(screen.getByText(/Control — Intento 2/)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('pH'), { target: { value: '7,5' } })
     fireEvent.change(screen.getByLabelText('Densidad'), { target: { value: '1,02' } })
@@ -107,26 +104,10 @@ describe('control para liberación en la tablet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aprobar' }))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sí, aprobar' })))
     expect(m.registrarControl).toHaveBeenCalledWith(
-      expect.objectContaining({ fabricacionId: t.id, ph: 7.5, densidad: 1.02, perfumeOk: true, visualOk: true, resultado: 'aprobado', firmante: 'L9' }),
+      expect.objectContaining({ fabricacionId: t.id, ph: 7.5, densidad: 1.02, perfumeOk: true, visualOk: true, resultado: 'aprobado', firmante: 'E1' }),
     )
     await waitFor(() => expect(onControlado).toHaveBeenCalledWith(t, 'aprobado'))
     expect(screen.queryByText(/Control — Intento/)).toBeNull()
-  })
-
-  it('Volver cancela la elección de quién controla', async () => {
-    m.listarLiberadoras.mockResolvedValue([{ id: 'L9', nombre: 'Marta Gil' }])
-    montar([enControl()])
-    fireEvent.click(screen.getByRole('button', { name: 'Controlar' }))
-    await screen.findByRole('button', { name: 'Marta Gil' })
-    fireEvent.click(screen.getByRole('button', { name: 'Volver' }))
-    expect(screen.queryByText('¿Quién controla?')).toBeNull()
-  })
-
-  it('si no carga la lista muestra el error', async () => {
-    m.listarLiberadoras.mockRejectedValue(new Error('x'))
-    montar([enControl()])
-    fireEvent.click(screen.getByRole('button', { name: 'Controlar' }))
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
   })
 
   it('fabricación rechazada vuelve sin nadie: aparece en «En curso — sumarme» también para quien la empezó', () => {

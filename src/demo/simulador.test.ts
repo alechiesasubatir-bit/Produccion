@@ -324,7 +324,7 @@ describe('simulador de la demo', () => {
     it('valida como la RPC: firmante, estado y datos', () => {
       const { s, id } = enControl()
       const d = { ...CONTROL_OK, fabricacionId: id }
-      expect(s.registrarControl({ ...d, firmante: 'otra' })).toMatchObject({ ok: false, codigo: 'NO_AUTORIZADO' })
+      expect(s.registrarControl({ ...d, firmante: 'otra' })).toMatchObject({ ok: false, codigo: 'OPERARIA_INACTIVA' })
       expect(s.registrarControl({ ...d, fabricacionId: 'x' })).toMatchObject({ ok: false, codigo: 'NO_ENCONTRADO' })
       expect(s.registrarControl({ ...d, ph: 15 })).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
       expect(s.registrarControl({ ...d, ph: null })).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
@@ -335,7 +335,11 @@ describe('simulador de la demo', () => {
       // rechazar con todo OK exige una observación
       expect(s.registrarControl({ ...d, resultado: 'rechazado', observaciones: '  ' })).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
       expect(s.consultar('controles')).toHaveLength(0)
-      expect(s.registrarControl({ ...d, firmante: s.liberadoras()[0].id })).toEqual({ ok: true, intento: 1 })
+      // en la tablet firma la operaria de la sesión (025)
+      expect(s.registrarControl({ ...d, firmante: 'do1' })).toEqual({ ok: true, intento: 1 })
+      const c = (s.consultar('controles') as { firmado_nombre: string; origen: string }[])[0]
+      expect(c).toMatchObject({ firmado_nombre: 'Lucía Méndez', origen: 'tablet' })
+      expect((s.consultar('eventos') as Ev[]).find((e) => e.accion === 'aprobar')).toMatchObject({ empleado_id: 'do1' })
       expect(s.registrarControl(d)).toMatchObject({ ok: false, codigo: 'TRANSICION_INVALIDA' })
     })
 
@@ -354,10 +358,10 @@ describe('simulador de la demo', () => {
 
     it('aprobado → para envasar; queda firmado (tablet) y el evento lleva intento y motivo', () => {
       const { s, id } = enControl()
-      s.registrarControl({ ...CONTROL_OK, fabricacionId: id, firmante: s.liberadoras()[0].id, observaciones: ' todo bien ' })
+      s.registrarControl({ ...CONTROL_OK, fabricacionId: id, firmante: 'do1', observaciones: ' todo bien ' })
       expect(fila(s, id).estado).toBe('para_envasar')
       expect(s.consultar('controles')).toEqual([
-        expect.objectContaining({ fabricacion_id: id, intento: 1, resultado: 'aprobado', origen: 'tablet', firmado_nombre: s.liberadoras()[0].nombre, observaciones: 'todo bien' }),
+        expect.objectContaining({ fabricacion_id: id, intento: 1, resultado: 'aprobado', origen: 'tablet', firmado_nombre: 'Lucía Méndez', observaciones: 'todo bien' }),
       ])
       const ev = (s.consultar('eventos') as Ev[]).filter((e) => e.accion === 'aprobar')
       expect(ev).toEqual([expect.objectContaining({ entidad_id: id, datos: expect.objectContaining({ intento: 1, motivo: 'todo bien' }) })])

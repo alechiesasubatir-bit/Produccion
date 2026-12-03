@@ -30,12 +30,19 @@ describe('textoEventoOperaria', () => {
     expect(textoEventoOperaria(ev({ accion: 'editar', datos: datos(12) }))).toBe('Vencimiento automático: 02/12/2027 (12 meses)')
     expect(textoEventoOperaria(ev({ accion: 'editar', datos: datos(1) }))).toBe('Vencimiento automático: 02/12/2027 (1 mes)')
   })
-  it('aprobar y rechazar el control', () => {
-    expect(textoEventoOperaria(ev({ accion: 'aprobar', usuario: 'María' }))).toBe('María aprobó el control')
-    expect(textoEventoOperaria(ev({ accion: 'aprobar' }))).toBe('La encargada aprobó el control')
+  it('aprobar y rechazar el control desde el panel (sin operaria: firma el usuario)', () => {
+    const panel = { quien: 'Encargada' }
+    expect(textoEventoOperaria(ev({ ...panel, accion: 'aprobar', usuario: 'María' }))).toBe('María aprobó el control')
+    expect(textoEventoOperaria(ev({ ...panel, accion: 'aprobar' }))).toBe('La encargada aprobó el control')
     const datos = { motivo: 'perfume No OK (muy suave)' }
-    expect(textoEventoOperaria(ev({ accion: 'rechazar', usuario: 'María', datos }))).toBe('María rechazó el control: perfume No OK (muy suave)')
-    expect(textoEventoOperaria(ev({ accion: 'rechazar', usuario: 'María', datos: { motivo: '' } }))).toBe('María rechazó el control')
+    expect(textoEventoOperaria(ev({ ...panel, accion: 'rechazar', usuario: 'María', datos }))).toBe('María rechazó el control: perfume No OK (muy suave)')
+    expect(textoEventoOperaria(ev({ ...panel, accion: 'rechazar', usuario: 'María', datos: { motivo: '' } }))).toBe('María rechazó el control')
+  })
+  it('control desde la tablet: lo firma la operaria aunque el evento tenga el usuario de la tablet', () => {
+    expect(textoEventoOperaria(ev({ accion: 'aprobar', quien: 'Laura Paz', usuario: 'tablet@planta' }))).toBe('Laura Paz aprobó el control')
+    expect(textoEventoOperaria(ev({ accion: 'rechazar', quien: 'Laura Paz', usuario: 'tablet@planta', datos: { motivo: 'pH alto' } }))).toBe(
+      'Laura Paz rechazó el control: pH alto',
+    )
   })
   it('eventos de la pausa general', () => {
     const datos = { pausa_general: 'p1' }

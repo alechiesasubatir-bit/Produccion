@@ -149,7 +149,10 @@ export type Database = {
           visual_comentario: string | null
           observaciones: string | null
           resultado: 'aprobado' | 'rechazado'
-          firmado_por: Uuid
+          /** Usuario del panel que firmó (null si firmó una operaria en la tablet, 025). */
+          firmado_por: Uuid | null
+          /** Operaria que firmó en la tablet (025). */
+          firmado_empleado: Uuid | null
           firmado_nombre: string
           origen: 'panel' | 'tablet'
           created_at: Ts

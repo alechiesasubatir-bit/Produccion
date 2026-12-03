@@ -10,7 +10,6 @@ import type { OperariaFila } from './QuienTrabaja'
 import { ChecklistConsumibles } from './ChecklistConsumibles'
 import { ChecklistMp } from './ChecklistMp'
 import { DeclararCantidad } from './DeclararCantidad'
-import { QuienControla } from './QuienControla'
 import { TarjetaTarea } from './TarjetaTarea'
 
 // Fabricación propia en curso con fórmula: lleva checklist de materias primas.
@@ -27,7 +26,6 @@ const llevaConsumibles = (t: Tarea) =>
 type Paso =
   | { tipo: 'confirmar'; t: Tarea; accion: Accion; texto: string }
   | { tipo: 'cantidad'; t: Tarea; accion: Accion }
-  | { tipo: 'controla'; t: Tarea }
   | { tipo: 'control'; t: Tarea; firmante: string }
   | { tipo: 'vencimiento'; t: Tarea }
 
@@ -230,7 +228,7 @@ export function MisTareas({
               habilitado={conectado}
               cargadoEn={cargadoEn}
               onAccion={() => {}}
-              onControlar={() => setPaso({ tipo: 'controla', t })}
+              onControlar={() => setPaso({ tipo: 'control', t, firmante: empleadoId })}
             />
           ))}
         </section>
@@ -280,12 +278,6 @@ export function MisTareas({
             setPaso(null)
             onAccion(paso.t, paso.accion, c)
           }}
-          onCancelar={() => setPaso(null)}
-        />
-      )}
-      {paso?.tipo === 'controla' && (
-        <QuienControla
-          onElegir={(id) => setPaso({ tipo: 'control', t: paso.t, firmante: id })}
           onCancelar={() => setPaso(null)}
         />
       )}

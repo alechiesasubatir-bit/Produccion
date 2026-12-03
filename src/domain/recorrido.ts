@@ -39,10 +39,12 @@ export function textoEventoOperaria(e: EventoRecorrido): string | null {
     const despues = cant(d.despues, d.unidad) ?? '—'
     return `${e.usuario || 'La encargada'} corrigió a ${e.sujeto ?? 'la operaria'}: ${antes} → ${despues}`
   }
-  if (e.accion === 'aprobar') return `${e.usuario || 'La encargada'} aprobó el control`
+  // control: desde la tablet lo firma la operaria (025); desde el panel, el usuario
+  const firma = e.quien !== 'Encargada' ? e.quien : e.usuario || 'La encargada'
+  if (e.accion === 'aprobar') return `${firma} aprobó el control`
   if (e.accion === 'rechazar') {
     const motivo = typeof d.motivo === 'string' ? d.motivo.trim() : ''
-    return `${e.usuario || 'La encargada'} rechazó el control${motivo ? `: ${motivo}` : ''}`
+    return `${firma} rechazó el control${motivo ? `: ${motivo}` : ''}`
   }
   const venc = obj(d.vencimiento)
   // puesto por accion() al iniciar, según la vida útil del producto (023)

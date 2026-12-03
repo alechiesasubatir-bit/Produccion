@@ -118,7 +118,7 @@ export async function setVencimientoOrden(p: {
 }
 
 // Registra el control de una fabricación en_control: aprobada pasa a para_envasar, rechazada vuelve a fabricando.
-// Desde la tablet va con `firmante` (la liberadora elegida); desde el panel firma el usuario logueado.
+// Desde la tablet va con `firmante` = la operaria de la sesión (025); desde el panel firma el usuario logueado.
 export async function registrarControl(p: {
   fabricacionId: string
   ph: number | null
@@ -145,13 +145,6 @@ export async function registrarControl(p: {
   })
   if (r && 'codigo' in r) return r
   return { ok: true, intento: Number((r as { intento?: number } | null)?.intento ?? 0) }
-}
-
-// Quiénes pueden firmar un control desde la tablet. Lanza si falla (el que llama muestra mensajeError).
-export async function listarLiberadoras(): Promise<{ id: string; nombre: string }[]> {
-  const { data, error } = await db.rpc('listar_liberadoras')
-  if (error) throw error
-  return (data ?? []) as { id: string; nombre: string }[]
 }
 
 // Pausa General: pausa todas las órdenes en marcha; las cantidades son las de las operarias que salen.

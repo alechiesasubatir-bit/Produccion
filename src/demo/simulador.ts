@@ -70,12 +70,13 @@ type Control = {
   visual_comentario: string | null
   observaciones: string | null
   resultado: 'aprobado' | 'rechazado'
-  firmado_por: string
+  firmado_por: string | null
+  firmado_empleado: string | null
   firmado_nombre: string
   origen: 'panel' | 'tablet'
   created_at: string
 }
-// Lo que manda registrar_control (`firmante`: la liberadora elegida en la tablet; sin firmante firma el panel).
+// Lo que manda registrar_control (`firmante`: la operaria de la tablet; sin firmante firma el panel).
 export type DatosControl = {
   fabricacionId: string
   ph: number | null
@@ -927,9 +928,10 @@ export function crearSimulador(opts: {
 
   function registrarControl(d: DatosControl): { ok: true; intento: number } | Rechazo {
     const no = (codigo: CodigoError, detalle: string | null = null): Rechazo => ({ ok: false, codigo, detalle })
-    // sin firmante firma la encargada desde el panel; la tablet manda la liberadora elegida
-    if (d.firmante && d.firmante !== ENCARGADA.id) return no('NO_AUTORIZADO')
-    const origen = d.firmante ? 'tablet' : 'panel'
+    // sin firmante firma la encargada desde el panel; en la tablet firma la operaria de la sesión (025)
+    const operaria = d.firmante ? OPERARIAS.find((o) => o.empleado_id === d.firmante) : null
+    if (d.firmante && !operaria) return no('OPERARIA_INACTIVA')
+    const origen = operaria ? 'tablet' : 'panel'
     const f = fabs.find((y) => y.id === d.fabricacionId)
     if (!f) return no('NO_ENCONTRADO')
     if (f.estado !== 'en_control') return no('TRANSICION_INVALIDA', `está en estado ${f.estado.replaceAll('_', ' ')}`)
@@ -956,7 +958,8 @@ export function crearSimulador(opts: {
       id: nuevoId('dc'), fabricacion_id: f.id, intento, ph: ph ?? null, densidad: densidad ?? null,
       perfume_ok: d.perfumeOk, perfume_comentario: d.perfumeOk ? null : perfume,
       visual_ok: d.visualOk, visual_comentario: d.visualOk ? null : visual, observaciones: obs,
-      resultado: d.resultado, firmado_por: ENCARGADA.id, firmado_nombre: ENCARGADA.nombre, origen, created_at: new Date(t).toISOString(),
+      resultado: d.resultado, firmado_por: operaria ? null : ENCARGADA.id, firmado_empleado: operaria?.empleado_id ?? null,
+      firmado_nombre: operaria?.nombre ?? ENCARGADA.nombre, origen, created_at: new Date(t).toISOString(),
     }
     controles.push(c)
     f.controlEn = null
@@ -968,7 +971,7 @@ export function crearSimulador(opts: {
       f.minExtra += 5 + (intento % 3) * 5 // retrabajo: unos minutos más de fabricación
     }
     const motivo = [!d.perfumeOk && `perfume No OK (${perfume})`, !d.visualOk && `visual No OK (${visual})`, obs].filter(Boolean).join('; ')
-    evento('fabricacion', f.id, d.resultado === 'aprobado' ? 'aprobar' : 'rechazar', null, { control_id: c.id, intento, motivo }, ENCARGADA.id)
+    evento('fabricacion', f.id, d.resultado === 'aprobado' ? 'aprobar' : 'rechazar', operaria?.empleado_id ?? null, { control_id: c.id, intento, motivo }, ENCARGADA.id)
     return { ok: true, intento }
   }
 
@@ -1331,7 +1334,7 @@ export function crearSimulador(opts: {
         operaria_1: f.operaria, operaria_1_nombre: f.operaria ? nombreOperaria(f.operaria) : null, operaria_2: null, operaria_2_nombre: null,
         inicio: iso(f.inicio), fin: iso(f.fin), created_at: iso(f.creado), ...tiempos(f), dia: dia(f.fin ?? f.inicio ?? f.creado),
         participaciones: participacionesDe('fabricacion', f.id), etiqueta: null,
-        controles: controlesDe(f.id).map(({ id: _id, fabricacion_id: _f, firmado_por: _p, ...c }) => c),
+        controles: controlesDe(f.id).map(({ id: _id, fabricacion_id: _f, firmado_por: _p, firmado_empleado: _e, ...c }) => c),
         lote_doc: null, consumibles: [], origen: f.origen,
       })
     }
