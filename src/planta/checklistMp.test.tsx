@@ -18,6 +18,7 @@ function fila(orden: number, codigo: string, descripcion: string, cantidad: numb
     cantidad,
     lote: null,
     pesado: false,
+    sin_lote: false,
     cargado_por: null,
     cargado_at: null,
     ...over,
@@ -39,6 +40,18 @@ beforeEach(() => {
 })
 
 describe('ChecklistMp', () => {
+  it('agua sin lote: no pide lote y queda completa solo con pesado', async () => {
+    m.cargarMpDe.mockResolvedValue([fila(1, '220215', 'Agua Desionizada', 450, { sin_lote: true })])
+    const onCambio = vi.fn()
+    render(<ChecklistMp {...props} onCambio={onCambio} />)
+    expect(await screen.findByText('Sin lote')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Lote de 220215' })).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pesado 220215' }))
+    await waitFor(() => expect(m.guardarMp).toHaveBeenCalledWith({ id: 'mp1', lote: '', pesado: true, empleadoId: 'E1' }))
+    await waitFor(() => expect(onCambio).toHaveBeenLastCalledWith(1))
+    expect(screen.getByLabelText('220215 completa')).toBeInTheDocument()
+  })
+
   it('muestra las MP con lote y pesado, y el contador', async () => {
     render(<ChecklistMp {...props} onCambio={() => {}} />)
     expect(await screen.findByRole('textbox', { name: 'Lote de 900101' })).toBeInTheDocument()

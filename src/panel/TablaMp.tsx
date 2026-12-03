@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { mpCompleta } from '../domain/materiasPrimas'
 import { guardarMp } from '../lib/acciones'
 import { crearColaPorFila } from '../lib/colaPorFila'
 import { cargarMpDe, type FilaMp } from '../lib/datosMp'
@@ -18,7 +19,7 @@ type Fila = FilaMp & { borrador: string; error: string | null; ok: boolean }
 const EDITABLE = new Set(['fabricando', 'pausada'])
 
 // Checklist de materias primas de una fabricación: código, cantidad, lote, pesado, quién y cuándo.
-const incompleta = (f: FilaMp) => !(f.lote ?? '').trim() || !f.pesado
+const incompleta = (f: FilaMp) => !mpCompleta(f)
 
 // plegable (detalle de tanque): arranca plegada tras «Ver MP (N)» para que el panel entre en pantalla,
 // salvo en curso con MP incompletas, que es cuando la encargada las tiene que cargar.
@@ -186,7 +187,9 @@ export function TablaMp({
               <td>{f.descripcion}</td>
               <td>{numero(f.cantidad)}</td>
               <td>
-                {editable ? (
+                {f.sin_lote ? (
+                  'Sin lote'
+                ) : editable ? (
                   <input
                     className="mp-lote-panel"
                     type="text"

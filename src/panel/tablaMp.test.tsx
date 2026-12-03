@@ -30,6 +30,7 @@ const filaMp = (over: Partial<FilaMp> = {}): FilaMp => ({
   cantidad: 6.5,
   lote: 'L-55',
   pesado: true,
+  sin_lote: false,
   cargado_por: 'E1',
   cargado_at: '2026-10-21T13:15:00Z',
   ...over,
@@ -45,6 +46,13 @@ beforeEach(() => {
 })
 
 describe('TablaMp', () => {
+  it('agua sin lote: muestra «Sin lote» en vez del campo, también en curso', async () => {
+    m.cargarMp.mockResolvedValue([filaMp({ codigo: '220215', lote: null, pesado: false, sin_lote: true })])
+    await montar('f1', 'fabricando')
+    expect(screen.getByText('Sin lote')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Lote de 220215' })).toBeNull()
+  })
+
   it('muestra las filas con código, lote, pesado, quién cargó y la hora', async () => {
     m.operarias = [{ empleado_id: 'E1', nombre: 'Laura Paz' }]
     m.cargarMp.mockResolvedValue([

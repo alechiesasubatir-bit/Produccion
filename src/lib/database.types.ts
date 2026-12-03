@@ -156,6 +156,8 @@ export type Database = {
         },
         'id' | 'ph' | 'densidad' | 'perfume_comentario' | 'visual_comentario' | 'observaciones' | 'created_at'
       >
+      // Códigos de MP que no llevan lote (agua desionizada, agua de OSE). Solo lectura (024).
+      mp_sin_lote: Tabla<{ codigo: string; descripcion: string }, never>
       fabricacion_mp: Tabla<
         {
           id: Uuid

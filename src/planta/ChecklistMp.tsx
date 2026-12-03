@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { mpCompleta } from '../domain/materiasPrimas'
 import { guardarMp } from '../lib/acciones'
 import { crearColaPorFila } from '../lib/colaPorFila'
 import { cargarMpDe, type FilaMp } from '../lib/datosMp'
@@ -14,7 +15,6 @@ type Fila = FilaMp & {
   ok: boolean
 }
 
-const completa = (g: Guardado) => g.lote.trim() !== '' && g.pesado
 
 export function ChecklistMp({
   fabricacionId,
@@ -77,7 +77,7 @@ export function ChecklistMp({
     }
   }, [fabricacionId, recarga])
 
-  const completas = filas ? filas.filter((f) => completa(f.guardado)).length : null
+  const completas = filas ? filas.filter((f) => mpCompleta({ ...f.guardado, sin_lote: f.sin_lote })).length : null
   useEffect(() => {
     if (completas !== null) onCambioRef.current(completas)
   }, [completas])
@@ -133,23 +133,27 @@ export function ChecklistMp({
       </header>
       <ul className="mp-lista" aria-label="Materias primas">
         {filas.map((f) => {
-          const lista = completa(f.guardado)
+          const lista = mpCompleta({ ...f.guardado, sin_lote: f.sin_lote })
           return (
             <li key={f.id} className={`mp-fila${lista ? ' mp-completa' : ''}`}>
               <span className="mp-codigo">{f.codigo}</span>
               <span className="mp-descripcion">{f.descripcion}</span>
               <span className="mp-cantidad">{f.cantidad}</span>
-              <input
-                className="mp-lote"
-                type="text"
-                aria-label={`Lote de ${f.codigo}`}
-                placeholder="Lote"
-                autoComplete="off"
-                value={f.borrador}
-                disabled={!habilitado}
-                onChange={(e) => cambiar(f.id, { borrador: e.target.value })}
-                onBlur={() => salirDelLote(f)}
-              />
+              {f.sin_lote ? (
+                <span className="mp-lote mp-sin-lote">Sin lote</span>
+              ) : (
+                <input
+                  className="mp-lote"
+                  type="text"
+                  aria-label={`Lote de ${f.codigo}`}
+                  placeholder="Lote"
+                  autoComplete="off"
+                  value={f.borrador}
+                  disabled={!habilitado}
+                  onChange={(e) => cambiar(f.id, { borrador: e.target.value })}
+                  onBlur={() => salirDelLote(f)}
+                />
+              )}
               <label className="mp-pesado">
                 <input
                   type="checkbox"
