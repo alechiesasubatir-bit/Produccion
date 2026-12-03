@@ -53,15 +53,15 @@ insert into _tap (l) select ok(
   (select relrowsecurity from pg_class where oid = 'produccion.controles'::regclass), 'controles tiene RLS');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
-insert into _tap (l) select is((select count(*)::int from produccion.controles), 1, 'planta lee controles');
+insert into _tap (l) select is((select count(*)::int from produccion.controles where fabricacion_id = '00000000-0000-0000-0000-0000000000b1'), 1, 'planta lee controles');
 insert into _tap (l) select throws_ok(
   $$insert into produccion.controles (fabricacion_id, intento, perfume_ok, visual_ok, resultado, firmado_por, firmado_nombre, origen)
     values ('00000000-0000-0000-0000-0000000000b1', 2, true, true, 'aprobado', '00000000-0000-0000-0000-0000000000a2', 'X', 'tablet')$$,
   '42501', null, 'planta no inserta controles directo');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a3","role":"authenticated"}';
-insert into _tap (l) select is((select count(*)::int from produccion.controles), 0, 'un usuario sin acceso no ve controles');
+insert into _tap (l) select is((select count(*)::int from produccion.controles where fabricacion_id = '00000000-0000-0000-0000-0000000000b1'), 0, 'un usuario sin acceso no ve controles');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-insert into _tap (l) select is((select count(*)::int from produccion.controles), 1, 'panel lee controles');
+insert into _tap (l) select is((select count(*)::int from produccion.controles where fabricacion_id = '00000000-0000-0000-0000-0000000000b1'), 1, 'panel lee controles');
 insert into _tap (l) select throws_ok(
   $$insert into produccion.controles (fabricacion_id, intento, perfume_ok, visual_ok, resultado, firmado_por, firmado_nombre, origen)
     values ('00000000-0000-0000-0000-0000000000b1', 2, true, true, 'aprobado', '00000000-0000-0000-0000-0000000000a1', 'X', 'panel')$$,
@@ -127,47 +127,48 @@ insert into _tap (l) select is(
   'NO_AUTORIZADO', 'planta sin firmante: NO_AUTORIZADO');
 insert into _tap (l) select is(
   produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 1.01, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000a3')->>'codigo',
-  'NO_AUTORIZADO', 'firmante sin rol: NO_AUTORIZADO');
+  'OPERARIA_INACTIVA', 'firmante que no es operaria: OPERARIA_INACTIVA');
 insert into _tap (l) select is(
-  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 1.01, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000a5')->>'codigo',
-  'NO_AUTORIZADO', 'firmante inactivo: NO_AUTORIZADO');
+  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 1.01, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000e3')->>'codigo',
+  'OPERARIA_INACTIVA', 'operaria dada de baja: OPERARIA_INACTIVA');
 insert into _tap (l) select is(
-  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 1.01, false, '   ', true, null, null, 'rechazado', '00000000-0000-0000-0000-0000000000a4')->>'codigo',
+  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 1.01, false, '   ', true, null, null, 'rechazado', '00000000-0000-0000-0000-0000000000e1')->>'codigo',
   'DATOS_INVALIDOS', 'No OK sin comentario (solo espacios): DATOS_INVALIDOS');
 insert into _tap (l) select is(
-  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 15, 1.01, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000a4')->>'codigo',
+  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 15, 1.01, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000e1')->>'codigo',
   'DATOS_INVALIDOS', 'pH 15: DATOS_INVALIDOS');
 insert into _tap (l) select is(
-  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 0, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000a4')->>'codigo',
+  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 0, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000e1')->>'codigo',
   'DATOS_INVALIDOS', 'densidad 0: DATOS_INVALIDOS');
 insert into _tap (l) select is(
-  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', null, 1.01, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000a4')->>'codigo',
+  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', null, 1.01, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000e1')->>'codigo',
   'DATOS_INVALIDOS', 'pH null en un producto no polvo: DATOS_INVALIDOS');
 insert into _tap (l) select is(
-  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 1.01, true, null, true, null, null, 'quizas', '00000000-0000-0000-0000-0000000000a4')->>'codigo',
+  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 1.01, true, null, true, null, null, 'quizas', '00000000-0000-0000-0000-0000000000e1')->>'codigo',
   'DATOS_INVALIDOS', 'resultado inválido: DATOS_INVALIDOS');
 insert into _tap (l) select is(
-  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 1.01, true, null, true, null, '   ', 'rechazado', '00000000-0000-0000-0000-0000000000a4')->>'codigo',
+  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 1.01, true, null, true, null, '   ', 'rechazado', '00000000-0000-0000-0000-0000000000e1')->>'codigo',
   'DATOS_INVALIDOS', 'rechazar con todo OK y sin observaciones: DATOS_INVALIDOS');
 insert into _tap (l) select is(
-  produccion.registrar_control('00000000-0000-0000-0000-0000000000b9', 7, 1.01, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000a4')->>'codigo',
+  produccion.registrar_control('00000000-0000-0000-0000-0000000000b9', 7, 1.01, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000e1')->>'codigo',
   'NO_ENCONTRADO', 'fabricación inexistente: NO_ENCONTRADO');
 
--- rechazo desde la tablet con firmante admin
+-- rechazo desde la tablet: firma la operaria de la sesión (025)
 insert into _tap (l) select is(
-  (produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 1.01, false, ' muy suave ', true, null, ' revisar ', 'rechazado', '00000000-0000-0000-0000-0000000000a4')->>'intento')::int,
-  1, 'planta rechaza con firmante admin: intento 1');
+  (produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 1.01, false, ' muy suave ', true, null, ' revisar ', 'rechazado', '00000000-0000-0000-0000-0000000000e1')->>'intento')::int,
+  1, 'la operaria de la tablet rechaza: intento 1');
 reset role;
 insert into _tap (l) select is(
   (select estado || '/' || (fin is null)::text from produccion.fabricaciones where id = '00000000-0000-0000-0000-0000000000b3'),
   'fabricando/true', 'rechazado: vuelve a fabricando y sin fin');
 insert into _tap (l) select is(
-  (select (datos->>'motivo') || '|' || usuario_id::text || '|' || (datos->>'intento') from produccion.eventos
+  (select (datos->>'motivo') || '|' || empleado_id::text || '|' || usuario_id::text || '|' || (datos->>'intento') from produccion.eventos
    where entidad_id = '00000000-0000-0000-0000-0000000000b3' and accion = 'rechazar'),
-  'perfume No OK (muy suave); revisar|00000000-0000-0000-0000-0000000000a4|1', 'evento rechazar: motivo, firmante e intento');
+  'perfume No OK (muy suave); revisar|00000000-0000-0000-0000-0000000000e1|00000000-0000-0000-0000-0000000000a2|1', 'evento rechazar: motivo, operaria, usuario de la tablet e intento');
 insert into _tap (l) select is(
-  (select firmado_nombre || '/' || origen from produccion.controles where fabricacion_id = '00000000-0000-0000-0000-0000000000b3' and intento = 1),
-  'Ana Admin/tablet', 'control 1: firmante y origen tablet');
+  (select firmado_nombre || '/' || origen || '/' || firmado_empleado::text || '/' || coalesce(firmado_por::text, 'null')
+   from produccion.controles where fabricacion_id = '00000000-0000-0000-0000-0000000000b3' and intento = 1),
+  'Laura Paz/tablet/00000000-0000-0000-0000-0000000000e1/null', 'control 1: firma la operaria, origen tablet, sin usuario firmante');
 
 -- refinalizar y aprobar desde el panel (firma el usuario logueado, p_firmante se ignora)
 set local role authenticated;
@@ -207,14 +208,14 @@ insert into _tap (l) select is(
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 insert into _tap (l) select is(
-  (produccion.registrar_control('00000000-0000-0000-0000-0000000000b4', null, null, true, null, true, null, 'grumoso', 'rechazado', '00000000-0000-0000-0000-0000000000a1')->>'ok')::boolean,
+  (produccion.registrar_control('00000000-0000-0000-0000-0000000000b4', null, null, true, null, true, null, 'grumoso', 'rechazado', '00000000-0000-0000-0000-0000000000e1')->>'ok')::boolean,
   true, 'polvo sin pH ni densidad, rechazo con todo OK pero con observaciones: ok');
 reset role;
 update produccion.fabricaciones set estado = 'en_control', fin = now() where id = '00000000-0000-0000-0000-0000000000b4';
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 insert into _tap (l) select is(
-  (produccion.registrar_control('00000000-0000-0000-0000-0000000000b4', 99, -5, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000a1')->>'intento')::int,
+  (produccion.registrar_control('00000000-0000-0000-0000-0000000000b4', 99, -5, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000e1')->>'intento')::int,
   2, 'polvo con pH y densidad absurdos: ok (se ignoran)');
 reset role;
 insert into _tap (l) select is(
