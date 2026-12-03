@@ -856,4 +856,38 @@ describe('vida útil en la demo', () => {
     expect(s.setVencimientoOrden('fraccionado', 'nada', '2028-03-03')).toMatchObject({ ok: false, codigo: 'NO_ENCONTRADO' })
     expect(s.setVencimientoOrden('fraccionado', x, null)).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
   })
+
+  describe('roles de las personas', () => {
+    type Op = { empleado_id: string; rol: string }
+    const rol = (s: ReturnType<typeof crearSimulador>) => new Map((s.consultar('v_operarias') as Op[]).map((o) => [o.empleado_id, o.rol]))
+
+    it('v_operarias trae rol: al menos 2 fabricantes, 3 operarias y 1 encargada', () => {
+      const roles = [...rol(crearSimulador({ inicio: INICIO, semilla: 7 })).values()]
+      expect(roles.filter((r) => r === 'fabricante').length).toBeGreaterThanOrEqual(2)
+      expect(roles.filter((r) => r === 'operaria').length).toBeGreaterThanOrEqual(3)
+      expect(roles.filter((r) => r === 'encargada').length).toBeGreaterThanOrEqual(1)
+    })
+
+    it('solo las fabricantes van a fabricaciones; las operarias, a envasado y fraccionado; la encargada, a ninguna', () => {
+      const s = crearSimulador({ inicio: INICIO, semilla: 11 })
+      s.avanzar(60 * 24)
+      const roles = rol(s)
+      const partes = s.consultar('participaciones') as { entidad: string; empleado_id: string }[]
+      expect(partes.length).toBeGreaterThan(0)
+      for (const p of partes) expect(roles.get(p.empleado_id), `${p.entidad} ${p.empleado_id}`).toBe(p.entidad === 'fabricacion' ? 'fabricante' : 'operaria')
+      const duenas = (s.consultar('v_flujo') as { entidad: string; operaria_1: string | null }[]).filter((f) => f.operaria_1)
+      for (const f of duenas) expect(roles.get(f.operaria_1!)).toBe(f.entidad === 'fabricacion' ? 'fabricante' : 'operaria')
+    })
+
+    it('accion con quien registra: el historial dice quién registró (el primero)', () => {
+      const s = crearSimulador({ inicio: INICIO, semilla: 4, calentar: 0, autonomo: false })
+      s.insertar('fabricaciones', { tanque_id: 'dt1', producto_id: 'dp1', litros: 100, lote: 'L-1' })
+      const fab = flujo(s)[0].id
+      type H = { id: string; registro: string | null }
+      expect((s.consultar('v_historial') as H[]).find((h) => h.id === fab)?.registro).toBeNull()
+      expect(s.accion('fabricacion', fab, 'iniciar', 'do1', null, 'do14').ok).toBe(true)
+      s.accion('fabricacion', fab, 'pausar', 'do1', null, 'do13')
+      expect((s.consultar('v_historial') as H[]).find((h) => h.id === fab)?.registro).toBe('Jimena Vega')
+    })
+  })
 })

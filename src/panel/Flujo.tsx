@@ -1,5 +1,6 @@
 import { LayoutGroup, MotionConfig } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { Accion } from '../domain/acciones'
 import { agruparFlujo, kpisFlujo, type FilaFlujo } from '../domain/flujo'
 import { resumenDia } from '../domain/flujoDia'
@@ -17,10 +18,13 @@ import { HoyEnPlanta } from './HoyEnPlanta'
 import { KpisFlujo } from './KpisFlujo'
 import { CajonTerminadas } from './linea/CajonTerminadas'
 import { LineaProceso } from './linea/LineaProceso'
+import { useModoPanel } from './modo'
 import { NuevaOrden } from './NuevaOrden'
 import { TarjetaFlujo } from './TarjetaFlujo'
 
 export function Flujo() {
+  const modo = useModoPanel()
+  const esEncargada = modo.modo === 'encargada'
   const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles'])
   const operarias = useRealtime('v_operarias', cargarOperarias, ['operarias'])
   const nombres = useMemo(() => new Map(operarias.datos.map((o) => [o.empleado_id, o.nombre])), [operarias.datos])
@@ -28,6 +32,15 @@ export function Flujo() {
   const kpis = useMemo(() => kpisFlujo(flujo.datos), [flujo.datos])
   const dia = useMemo(() => resumenDia(flujo.datos), [flujo.datos])
   const estaciones = useMemo(() => estacionesDe(grupos, dia), [grupos, dia])
+  // Un aviso manda acá con ?orden=<entidad>:<id>: se abre el detalle de esa tarjeta y se limpia la URL.
+  const [params, setParams] = useSearchParams()
+  const [abrirOrden, setAbrirOrden] = useState(() => params.get('orden'))
+  useEffect(() => {
+    // Tras la primera carga la tarjeta ya se montó (o no existe): el parámetro se descarta en los dos casos.
+    if (!abrirOrden || !flujo.cargado) return
+    setAbrirOrden(null)
+    setParams((p) => (p.delete('orden'), p), { replace: true })
+  }, [abrirOrden, flujo.cargado, setParams])
   const tanques = useTanques()
   const estadosTanque = useMemo(() => tanques.datos.map((t) => t.estado), [tanques.datos])
   const tanquesEnUso = estadosTanque.filter((e) => e !== 'libre').length
@@ -86,7 +99,16 @@ export function Flujo() {
   }
 
   const accionar = async (f: FilaFlujo, a: Accion) => {
-    const r = await accionPanel({ entidad: f.entidad, id: f.id, accion: a })
+    // Acá llegan las acciones sin operaria (fabricaciones y cancelar del administrador); lo de envasado y
+    // fraccionado por una operaria lo resuelve DetalleFlujo con accionPorOperaria.
+    const r = await accionPanel({
+      entidad: f.entidad,
+      id: f.id,
+      accion: a,
+      ...(modo.modo === 'encargada' && { registra: modo.encargada.empleado_id }),
+    })
+    // Sin firma válida: que vuelva a elegir quién es.
+    if (!r.ok && r.codigo === 'NO_AUTORIZADO' && modo.modo === 'encargada') return modo.olvidar()
     setAviso(r.ok ? null : r.texto)
     if (!r.ok) flujo.recargar()
   }
@@ -99,10 +121,12 @@ export function Flujo() {
       habilitado={flujo.conectado}
       cargadoEn={cargadoEn}
       envasados={f.entidad === 'fabricacion' ? envasadosDe.get(f.id) : undefined}
+      abrirAlMontar={abrirOrden === `${f.entidad}:${f.id}`}
       proyeccionMin={proyeccion(f)}
       onAccion={(a) => void accionar(f, a)}
-      onCargarEnvasado={() => setEnvasarFab(f.id)}
-      onEditar={() => setEditando(f.id)}
+      onCambio={flujo.recargar}
+      onCargarEnvasado={esEncargada ? undefined : () => setEnvasarFab(f.id)}
+      onEditar={esEncargada ? undefined : () => setEditando(f.id)}
     />
   )
 
@@ -118,9 +142,11 @@ export function Flujo() {
             [tanquesEnUso, `tanques en uso de ${estadosTanque.length}`],
           ]}
         />
-        <button type="button" className="boton" onClick={() => setNuevaAbierta(true)} disabled={!flujo.conectado}>
-          + Nueva orden
-        </button>
+        {!esEncargada && (
+          <button type="button" className="boton" onClick={() => setNuevaAbierta(true)} disabled={!flujo.conectado}>
+            + Nueva orden
+          </button>
+        )}
       </div>
       {(aviso ?? flujo.error) && (
         <p className="aviso-panel" role="alert">

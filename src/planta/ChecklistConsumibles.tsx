@@ -17,6 +17,8 @@ export function ChecklistConsumibles({
   entidadId,
   empleadoId,
   habilitado,
+  registra,
+  onNoAutorizado,
   nombres = {},
   recarga = 0,
 }: {
@@ -24,6 +26,10 @@ export function ChecklistConsumibles({
   entidadId: string
   empleadoId: string
   habilitado: boolean
+  // Encargada que carga el lote en nombre de la operaria (la base lo exige a ella).
+  registra?: string
+  // La base rechazó la firma de `registra`: que vuelva a elegir quién es.
+  onNoAutorizado?: () => void
   // empleado_id → nombre, para mostrar quién cargó cada lote.
   nombres?: Record<string, string>
   // Al cambiar, vuelve a leer los consumibles (cambios de otra tablet o del panel).
@@ -89,7 +95,8 @@ export function ChecklistConsumibles({
       // Si ya hay otro pedido detrás, ese manda el valor más nuevo.
       if (envios.current[id] !== n) return
       const v = deseado.current[id] ?? lote
-      const r = await guardarConsumible(id, v, empleadoId)
+      const r = await (registra ? guardarConsumible(id, v, empleadoId, registra) : guardarConsumible(id, v, empleadoId))
+      if (!r.ok && r.codigo === 'NO_AUTORIZADO' && onNoAutorizado) onNoAutorizado()
       if (!montado.current) return
       if (r.ok) cambiar(id, { guardado: v, cargado_por: v === '' ? null : empleadoId })
       if (envios.current[id] !== n) return

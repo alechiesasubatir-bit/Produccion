@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ParticipacionFila } from './datosTanque'
+import { ModoPanelProvider } from './modo'
 import { OperariasOrden } from './OperariasOrden'
 
 const m = vi.hoisted(() => ({
@@ -142,5 +143,18 @@ describe('OperariasOrden', () => {
     await montar()
     expect(screen.getByText('Laura Paz · Juana')).toBeTruthy()
     expect(screen.queryByText(/Falta declarar|Total declarado/)).toBeNull()
+  })
+
+  it('en modo encargada la lista es de solo lectura: sin Corregir ni Cargar', async () => {
+    m.filas = [part({})]
+    await act(async () => {
+      render(
+        <ModoPanelProvider valor={{ modo: 'encargada', encargada: { empleado_id: 'E9', nombre: 'Marta Sol' }, olvidar: () => {} }}>
+          <OperariasOrden entidad="envasado" id="e1" />
+        </ModoPanelProvider>,
+      )
+    })
+    expect(screen.getByText('Laura Paz')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Corregir|Cargar/ })).not.toBeInTheDocument()
   })
 })

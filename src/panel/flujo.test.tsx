@@ -1,7 +1,13 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilaFlujo } from '../domain/flujo'
 import { Flujo } from './Flujo'
+
+function Ubicacion() {
+  const l = useLocation()
+  return <p data-testid="url">{l.pathname + l.search}</p>
+}
 
 const m = vi.hoisted(() => ({
   filas: [] as unknown[],
@@ -18,6 +24,7 @@ vi.mock('../lib/useRealtime', () => ({
   useRealtime: (tabla: string, _cargar: unknown, canales: string[]) => ({
     ...(m.canales[tabla] = canales, {}),
     datos: tabla === 'v_flujo' ? m.filas : [{ empleado_id: 'E1', nombre: 'Laura Paz' }],
+    cargado: true,
     conectado: true,
     enVivo: true,
     error: null,
@@ -96,20 +103,20 @@ describe('Flujo', () => {
 
   it('escucha los cambios de participaciones para ver el equipo al día', () => {
     m.filas = []
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(m.canales.v_flujo).toContain('participaciones')
   })
 
   it('escucha los cambios de controles', () => {
     m.filas = []
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(m.canales.v_flujo).toContain('controles')
   })
 
   it('en control: chip y Controlar abren el formulario; aprueba sin firmante y Escape cierra', async () => {
     m.registrarControl.mockReset().mockResolvedValue({ ok: true, intento: 2 })
     m.filas = [fila({ estado: 'en_control', corriendo: false, control_intento: 2, producto_tipo: 'polvo' })]
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     const tarjeta = within(columna('Fabricando')).getByRole('article')
     expect(within(tarjeta).getByText('En control')).toBeInTheDocument()
     await act(async () => fireEvent.click(within(await abrir(tarjeta)).getByRole('button', { name: 'Controlar' })))
@@ -134,7 +141,7 @@ describe('Flujo', () => {
 
   it('muestra la línea con 4 estaciones y la lengüeta de Terminadas hoy cerrada', () => {
     m.filas = []
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     for (const nombre of ['Cola', 'Tanques', 'Envasado', 'Fraccionado']) expect(columna(nombre)).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Terminadas hoy', hidden: true })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Terminadas hoy/ })).toHaveAttribute('aria-expanded', 'false')
@@ -149,7 +156,7 @@ describe('Flujo', () => {
         operarias: ['Ana', 'Beto', 'Cora'].map((nombre, i) => ({ empleado_id: `X${i}`, nombre, desde: '2026-10-21T13:00:00Z' })),
       }),
     ]
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(screen.getByText('Ana · Beto · Cora')).toBeTruthy()
     const dialogo = await abrir()
     expect(within(within(dialogo).getByRole('region', { name: 'Operarias' })).getByText('Laura Paz')).toBeTruthy()
@@ -164,7 +171,7 @@ describe('Flujo', () => {
 
   it('Terminadas hoy se despliega desde la lengüeta y se cierra con Escape o tocando afuera', () => {
     m.filas = [terminada('listo')]
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(within(screen.getByRole('region', { name: 'Terminadas hoy', hidden: true })).queryAllByRole('article', { hidden: true })).toHaveLength(0)
     fireEvent.click(botonTerminadas())
     expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'true')
@@ -178,7 +185,7 @@ describe('Flujo', () => {
 
   it('tocar una tarjeta terminada no cierra el cajón', () => {
     m.filas = [terminada('listo')]
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     fireEvent.click(botonTerminadas())
     fireEvent.pointerDown(within(columna('Terminadas hoy')).getByRole('button', { name: /^Ver detalle de / }))
     expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'true')
@@ -186,7 +193,7 @@ describe('Flujo', () => {
 
   it('el detalle de una terminada no cierra el cajón: ni tocándolo ni con Escape', async () => {
     m.filas = [terminada('listo')]
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     fireEvent.click(botonTerminadas())
     const dialogo = await abrir(columna('Terminadas hoy'))
     fireEvent.pointerDown(dialogo)
@@ -198,10 +205,10 @@ describe('Flujo', () => {
 
   it('con Terminadas abierta, una orden nueva no la cierra', () => {
     m.filas = [terminada('uno')]
-    const { rerender } = render(<Flujo />)
+    const { rerender } = render(<MemoryRouter><Flujo /></MemoryRouter>)
     fireEvent.click(botonTerminadas())
     m.filas = [terminada('uno'), terminada('dos')]
-    rerender(<Flujo />)
+    rerender(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'true')
     expect(within(columna('Terminadas hoy')).getAllByRole('article')).toHaveLength(2)
   })
@@ -209,10 +216,10 @@ describe('Flujo', () => {
   it('pasar a para envasar la mueve de subgrupo sin duplicarla', () => {
     const f = fila({ id: 'tanque', estado: 'fabricando', corriendo: true })
     m.filas = [f]
-    const { rerender } = render(<Flujo />)
+    const { rerender } = render(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(within(columna('Fabricando')).getAllByRole('article')).toHaveLength(1)
     m.filas = [{ ...f, estado: 'para_envasar', corriendo: false }]
-    rerender(<Flujo />)
+    rerender(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(screen.getAllByRole('article')).toHaveLength(1)
     expect(within(columna('Listas para envasar')).getAllByRole('article')).toHaveLength(1)
   })
@@ -220,24 +227,24 @@ describe('Flujo', () => {
   it('una tarea que cambia de estado aparece una sola vez, en su nueva columna', () => {
     const f = fila({ id: 'mover', estado: 'cola' })
     m.filas = [f]
-    const { rerender } = render(<Flujo />)
+    const { rerender } = render(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(within(columna('Cola')).getAllByRole('article')).toHaveLength(1)
     m.filas = [{ ...f, estado: 'fabricando', corriendo: true, operaria_1: 'E1' }]
-    rerender(<Flujo />)
+    rerender(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(screen.getAllByRole('article')).toHaveLength(1)
     expect(within(columna('Fabricando')).getByRole('article')).toHaveTextContent('Laura Paz')
   })
 
   it('KPIs con reduced motion muestran el valor final', () => {
     m.filas = [fila(), fila()]
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(screen.getByText('en cola').previousElementSibling).toHaveTextContent('2')
   })
 
   it('cancelar pide confirmación', async () => {
     m.accionPanel.mockResolvedValue({ ok: true, fabricacionCerrada: false })
     m.filas = [fila({ id: 'c1' })]
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     await abrir()
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(m.accionPanel).not.toHaveBeenCalled()
@@ -249,7 +256,7 @@ describe('Flujo', () => {
     m.accionPanel.mockResolvedValue({ ok: false, codigo: 'TRANSICION_INVALIDA', texto: 'Esta tarea ya la inició Laura Paz a las 10:15.' })
     m.recargar.mockClear()
     m.filas = [fila()]
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     await abrir()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Iniciar' })))
     expect(screen.getByRole('alert')).toHaveTextContent('Laura Paz a las 10:15')
@@ -258,7 +265,7 @@ describe('Flujo', () => {
 
   it('barra de avance contra el tiempo estimado', async () => {
     m.filas = [fila({ estado: 'fabricando', corriendo: true, litros: 800, min_efectivos: 40, operaria_1: 'E1' })]
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     await act(async () => {})
     expect(screen.getByRole('progressbar', { name: /Avance estimado/ })).toHaveAttribute('aria-valuenow', '50')
   })
@@ -266,7 +273,7 @@ describe('Flujo', () => {
   it('la barra de avance avanza con el tiempo, sin recargar datos', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
     m.filas = [fila({ estado: 'fabricando', corriendo: true, litros: 800, min_efectivos: 40, operaria_1: 'E1' })]
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     await act(async () => {})
     act(() => vi.advanceTimersByTime(20 * 60_000))
     expect(screen.getByRole('progressbar', { name: /Avance estimado/ })).toHaveAttribute('aria-valuenow', '75')
@@ -276,7 +283,7 @@ describe('Flujo', () => {
   it('una fabricación en Para envasar ofrece Cargar envasado y Cerrar con merma (no "Finalizar")', async () => {
     m.accionPanel.mockResolvedValue({ ok: true, fabricacionCerrada: true })
     m.filas = [fila({ id: 'p1', estado: 'para_envasar' })]
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     const col = await abrir(columna('Listas para envasar'))
     expect(within(col).queryByRole('button', { name: 'Finalizar' })).not.toBeInTheDocument()
     await act(async () => fireEvent.click(within(col).getByRole('button', { name: 'Cargar envasado' })))
@@ -290,7 +297,7 @@ describe('Flujo', () => {
   })
   it('un envasado esperando fabricación va a su sección: no ocupa columnas ni KPIs', () => {
     m.filas = [fila({ id: 'w1', entidad: 'envasado', estado: 'cola', fabricacion_id: null, tanque_codigo: null, cantidad: 4, presentacion: '5L', descripcion: 'Lavandina 5L' })]
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(screen.getByRole('region', { name: 'Esperando fabricación' })).toBeInTheDocument()
     for (const t of ['Cola', 'Tanques', 'Envasado']) expect(within(columna(t)).queryByRole('article')).toBeNull()
     expect(screen.getByRole('button', { name: 'Asignar tanque' })).toBeInTheDocument()
@@ -298,7 +305,7 @@ describe('Flujo', () => {
 
   it('sin esperando no hay sección y un envasado en curso ofrece Editar', async () => {
     m.filas = [fila({ id: 'e1', entidad: 'envasado', estado: 'activo', fabricacion_id: 'f9', cantidad: 4, presentacion: '5L' })]
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(screen.queryByRole('region', { name: 'Esperando fabricación' })).toBeNull()
     expect(within(await abrir(columna('Envasado'))).getByRole('button', { name: 'Editar' })).toBeInTheDocument()
   })
@@ -309,7 +316,7 @@ describe('Flujo', () => {
       fila({ id: 'env1', entidad: 'envasado', estado: 'activo', corriendo: true, fabricacion_id: 'fab', cantidad: 50, presentacion: '5L', producto: 'Lavandina', operarias: [{ empleado_id: 'X1', nombre: 'Ana', desde: '2026-10-21T13:00:00Z' }] }),
       fila({ id: 'env2', entidad: 'envasado', estado: 'finalizado', fabricacion_id: 'fab', cantidad: 100, presentacion: '1L', producto: 'Lavandina', fin: '2026-10-21T14:00:00Z' }),
     ]
-    render(<Flujo />)
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
     const tarjeta = within(columna('Listas para envasar')).getByRole('article')
     expect(within(tarjeta).getAllByRole('button')).toHaveLength(1)
     expect(within(tarjeta).getByRole('progressbar', { name: /Envasado: 75 %/ })).toBeInTheDocument()
@@ -318,5 +325,41 @@ describe('Flujo', () => {
     expect(within(dialogo).getByText('L-77')).toBeInTheDocument()
     const lista = within(within(dialogo).getByRole('region', { name: 'Envasados cargados' })).getAllByRole('listitem')
     expect(lista.map((li) => li.textContent)).toEqual([expect.stringMatching(/Lavandina · 50 × 5L.*Ana/), expect.stringMatching(/Lavandina · 100 × 1L/)])
+  })
+
+  describe('?orden=', () => {
+    const montarEn = (url: string) =>
+      render(
+        <MemoryRouter initialEntries={[url]}>
+          <Flujo />
+        </MemoryRouter>,
+      )
+
+    it('abre el detalle de la orden que trae la URL', async () => {
+      m.filas = [fila({ entidad: 'envasado', id: 'x', estado: 'cola', fabricacion_id: 'fab', producto: 'Lavandina', presentacion: '1 L', cantidad: 10, tanque_codigo: null })]
+      montarEn('/panel?orden=envasado:x')
+      await act(async () => {})
+      expect(screen.getByRole('dialog', { name: /^Detalle de / })).toBeInTheDocument()
+    })
+
+    it('si la orden no está en el tablero no abre nada ni rompe', async () => {
+      m.filas = [fila({ entidad: 'envasado', id: 'x', estado: 'cola', fabricacion_id: 'fab', presentacion: '1 L', cantidad: 10, tanque_codigo: null })]
+      montarEn('/panel?orden=envasado:otra')
+      await act(async () => {})
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('si la orden no está en el tablero, el parámetro se descarta de la URL', async () => {
+      m.filas = [fila({ entidad: 'envasado', id: 'x', estado: 'cola', fabricacion_id: 'fab', presentacion: '1 L', cantidad: 10, tanque_codigo: null })]
+      render(
+        <MemoryRouter initialEntries={['/panel?orden=envasado:otra']}>
+          <Flujo />
+          <Ubicacion />
+        </MemoryRouter>,
+      )
+      await act(async () => {})
+      expect(screen.getByTestId('url')).toHaveTextContent('/panel')
+      expect(screen.getByTestId('url')).not.toHaveTextContent('orden=')
+    })
   })
 })

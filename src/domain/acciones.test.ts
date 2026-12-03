@@ -62,3 +62,11 @@ test('no ofrece sumarse/salir: los decide la tablet según la participación', (
     expect(a).not.toContain('salir')
   }
 })
+
+test('encargada: opera envasado y fraccionado, no la fabricación ni cancela', () => {
+  expect(accionesPosibles('envasado', 'cola', 'encargada')).toEqual(['iniciar'])
+  expect(accionesPosibles('envasado', 'activo', 'encargada')).toEqual(['pausar', 'finalizar'])
+  expect(accionesPosibles('fraccionado', 'activo', 'encargada')).toEqual(['pausar', 'finalizar'])
+  expect(accionesPosibles('fabricacion', 'fabricando', 'encargada')).toEqual([])
+  expect(accionesPosibles('fabricacion', 'cola', 'encargada')).toEqual([])
+})

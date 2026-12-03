@@ -1,5 +1,6 @@
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { ModoPanelProvider } from '../modo'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { separarAlertas, type Alerta } from '../../domain/alertas'
 import { Alertas } from './Alertas'
@@ -65,6 +66,60 @@ describe('Alertas', () => {
       </MemoryRouter>,
     )
     expect(within(screen.getByRole('region', { name: 'Pospuestas y leídas' })).getByText(/más de 9 horas/)).toBeInTheDocument()
+  })
+})
+
+const Ubicacion = () => {
+  const l = useLocation()
+  return <p data-testid="ubicacion">{l.pathname + l.search}</p>
+}
+const montarModo = (todas: Alerta[], modo: 'admin' | 'encargada', base: string) =>
+  render(
+    <MemoryRouter initialEntries={[`${base}/alertas`]}>
+      <ModoPanelProvider
+        valor={modo === 'admin' ? { modo: 'admin' } : { modo: 'encargada', encargada: { empleado_id: 'E1', nombre: 'Marta Sol' }, olvidar: vi.fn() }}
+      >
+        <Routes>
+          <Route path={`${base}/alertas`} element={<Alertas todas={todas} recargar={vi.fn()} base={base} />} />
+          <Route path={base} element={<Ubicacion />} />
+        </Routes>
+      </ModoPanelProvider>
+    </MemoryRouter>,
+  )
+const sinOperaria = (over: Partial<Alerta> = {}) =>
+  alerta({ id: 'S1', tipo: 'sin_operaria', entidad: 'envasado', entidad_id: 'E9', texto: 'Envasado de Lavandina sin operaria.', ...over })
+
+describe('Alertas sin_operaria y modo encargada', () => {
+  it('sin_operaria: «Asignar» navega a <base>?orden=envasado:<id> y muestra la etiqueta', () => {
+    montarModo([sinOperaria()], 'admin', '/panel')
+    expect(screen.getByText('Sin operaria')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Asignar' }))
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/panel?orden=envasado:E9')
+  })
+
+  it('sin_operaria de un fraccionado arma la orden con su entidad', () => {
+    montarModo([sinOperaria({ entidad: 'fraccionado', entidad_id: 'Z1' })], 'encargada', '/encargada')
+    fireEvent.click(screen.getByRole('button', { name: 'Asignar' }))
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/encargada?orden=fraccionado:Z1')
+  })
+
+  it('falta_envasado no ofrece Asignar', () => {
+    montarModo([alerta({ tipo: 'falta_envasado', entidad: 'fabricacion' })], 'admin', '/panel')
+    expect(screen.queryByRole('button', { name: 'Asignar' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ver en el flujo' })).toBeInTheDocument()
+  })
+
+  it('la encargada no ve Marcar leída ni Posponer pero sí Asignar', () => {
+    montarModo([sinOperaria()], 'encargada', '/encargada')
+    expect(screen.getByRole('button', { name: 'Asignar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Marcar leída' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Posponer/ })).not.toBeInTheDocument()
+  })
+
+  it('falta_envasado para la encargada: nota de solo lectura y sin acciones de edición', () => {
+    montarModo([alerta({ tipo: 'falta_envasado', entidad: 'fabricacion' })], 'encargada', '/encargada')
+    expect(screen.getByText('Avisá a un administrador')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Marcar leída' })).not.toBeInTheDocument()
   })
 })
 

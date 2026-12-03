@@ -27,8 +27,8 @@ vi.mock('../lib/supabase', () => ({ db: {}, fetchAll: vi.fn() }))
 vi.mock('../auth/useSesion', () => ({ salir: vi.fn() }))
 
 const operarias = [
-  { empleado_id: 'E1', nombre: 'Laura Paz', foto_url: null, categoria: 'A', color_avatar: '#db2777', activo: true },
-  { empleado_id: 'E2', nombre: 'Rosa Díaz', foto_url: null, categoria: 'A', color_avatar: '#0284c7', activo: true },
+  { empleado_id: 'E1', nombre: 'Laura Paz', foto_url: null, categoria: 'A', color_avatar: '#db2777', activo: true, rol: 'fabricante' },
+  { empleado_id: 'E2', nombre: 'Rosa Díaz', foto_url: null, categoria: 'A', color_avatar: '#0284c7', activo: true, rol: 'fabricante' },
 ]
 const suya: Tarea = {
   entidad: 'fabricacion',
@@ -220,6 +220,31 @@ describe('PlantaApp', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Sos la última: pausá o finalizá.')
   })
 
+  it.each([
+    ['Salir de la orden'],
+    ['Sumarme'],
+  ])('si la pausa llega con el diálogo de «%s» abierto, se cierra sin mandar la acción', async (boton) => {
+    const ana = { empleado_id: 'E2', nombre: 'Rosa Díaz', desde: '2026-10-21T10:00:00Z' }
+    const laura = { empleado_id: 'E1', nombre: 'Laura Paz', desde: '2026-10-21T10:00:00Z' }
+    m.ejecutarAccion.mockReset()
+    m.override =
+      boton === 'Sumarme'
+        ? { operaria_1: 'E2', operarias: [ana] }
+        : { operaria_1: 'E1', operarias: [laura, ana] }
+    const v = montar()
+    await entrarComoLaura()
+    fireEvent.click(screen.getByRole('button', { name: boton }))
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeInTheDocument()
+    m.pausa = { id: 'P1', inicio: '2026-11-16T15:30:00Z' }
+    v.rerender(
+      <MemoryRouter initialEntries={['/planta?tanque=T-03']}>
+        <PlantaApp />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('button', { name: 'Confirmar' })).toBeNull()
+    expect(m.ejecutarAccion).not.toHaveBeenCalled()
+  })
+
   describe('pausa general', () => {
     const abierta = { id: 'P1', inicio: '2026-11-16T15:30:00Z' }
 
@@ -234,15 +259,6 @@ describe('PlantaApp', () => {
       expect(screen.getByText('Planta en pausa general desde 12:30 — la encargada la levanta con Arranque')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Finalizar' })).toBeDisabled()
       expect(await screen.findByRole('checkbox', { name: 'Pesado 900101' })).toBeDisabled()
-    })
-
-    it('bloquea las casillas de consumibles', async () => {
-      m.pausa = abierta
-      m.override = { entidad: 'envasado', estado: 'activo', consumibles_total: 1, operarias: [{ empleado_id: 'E1', nombre: 'Laura Paz', desde: '' }] }
-      montar()
-      await entrarComoLaura()
-      for (const c of screen.queryAllByRole('checkbox')) expect(c).toBeDisabled()
-      expect(screen.getByRole('button', { name: 'Finalizar' })).toBeDisabled()
     })
 
     it('sin pausa no hay franja y las acciones andan', async () => {
@@ -264,33 +280,12 @@ describe('PlantaApp', () => {
       expect(screen.getAllByText(/Sin conexión/)).toHaveLength(1)
     })
 
-    it('si cae la pausa con el teclado de cantidad abierto, el teclado se cierra', async () => {
-      m.override = { entidad: 'envasado', estado: 'activo', operarias: [{ empleado_id: 'E1', nombre: 'Laura Paz', desde: '' }] }
-      const v = montar()
-      await entrarComoLaura()
-      fireEvent.click(screen.getByRole('button', { name: 'Finalizar' }))
-      fireEvent.change(screen.getByLabelText('Laura Paz'), { target: { value: '100' } })
-      expect(screen.getByRole('dialog', { name: '¿Cuánto envasó cada una?' })).toBeInTheDocument()
-      m.pausa = abierta
-      v.rerender(
-        <MemoryRouter initialEntries={['/planta?tanque=T-03']}>
-          <PlantaApp />
-        </MemoryRouter>,
-      )
-      expect(screen.queryByRole('dialog', { name: '¿Cuánto envasó cada una?' })).toBeNull()
-      expect(screen.getByRole('button', { name: 'Finalizar' })).toBeDisabled()
-      expect(m.ejecutarAccion).not.toHaveBeenCalled()
-    })
-
-    it('con el teclado de cantidad abierto cae la pausa: mensaje amable y tarjeta bloqueada', async () => {
-      m.override = { entidad: 'envasado', estado: 'activo', operarias: [{ empleado_id: 'E1', nombre: 'Laura Paz', desde: '' }] }
+    it('si la base rechaza por pausa general: mensaje amable y tarjeta bloqueada', async () => {
       const { mensajeError } = await import('../lib/errores')
       m.ejecutarAccion.mockResolvedValue({ ok: false, ...mensajeError({ codigo: 'PAUSA_GENERAL', detalle: '12:30' }) })
       const v = montar()
       await entrarComoLaura()
-      fireEvent.click(screen.getByRole('button', { name: 'Finalizar' }))
-      fireEvent.change(screen.getByLabelText('Laura Paz'), { target: { value: '100' } })
-      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar' })))
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalizar' })))
       expect(screen.getByRole('alert')).toHaveTextContent('La planta está en pausa general desde las 12:30. La encargada la levanta con Arranque.')
       m.pausa = abierta
       v.rerender(

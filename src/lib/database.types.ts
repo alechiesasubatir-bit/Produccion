@@ -1,8 +1,9 @@
 // Tipos de la base (formato de `supabase gen types`).
 // El generador del MCP solo emite el esquema public, así que `produccion` se escribe a mano
-// desde supabase/migrations/ (001–015). Al cambiar una migración, actualizar acá.
+// desde supabase/migrations/ (001–026). Al cambiar una migración, actualizar acá.
 
 import type { ControlHistorial } from '../domain/control'
+import type { RolPersona } from '../domain/roles'
 import type { OperariaEnOrden, Participacion } from '../domain/participaciones'
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
@@ -51,7 +52,7 @@ export type Database = {
           nombre: string | null
           rol: string
           rol_mantenimiento: string | null
-          rol_produccion: 'panel' | 'planta' | null
+          rol_produccion: 'panel' | 'planta' | 'encargada' | null
           updated_at: Ts
         },
         'activo' | 'created_at' | 'email' | 'equipo_id' | 'nombre' | 'rol' | 'rol_mantenimiento' | 'rol_produccion' | 'updated_at'
@@ -104,8 +105,14 @@ export type Database = {
       >
       // pin_hash / pin_intentos / pin_bloqueado_hasta no son legibles por authenticated
       operarias: Tabla<
-        { empleado_id: Uuid; categoria: string | null; color_avatar: string | null; activo: boolean },
-        'categoria' | 'color_avatar' | 'activo'
+        {
+          empleado_id: Uuid
+          categoria: string | null
+          color_avatar: string | null
+          activo: boolean
+          rol: RolPersona
+        },
+        'categoria' | 'color_avatar' | 'activo' | 'rol'
       >
       fabricaciones: Tabla<
         {
@@ -297,16 +304,17 @@ export type Database = {
           accion: 'crear' | 'iniciar' | 'sumarse' | 'salir' | 'pausar' | 'reanudar' | 'finalizar' | 'cancelar' | 'editar' | 'corregir' | 'aprobar' | 'rechazar'
           empleado_id: Uuid | null
           usuario_id: Uuid | null
+          registra_empleado: Uuid | null
           dispositivo: string | null
           at: Ts
           datos: Json
         },
-        'id' | 'empleado_id' | 'usuario_id' | 'dispositivo' | 'at' | 'datos'
+        'id' | 'empleado_id' | 'usuario_id' | 'registra_empleado' | 'dispositivo' | 'at' | 'datos'
       >
       alertas: Tabla<
         {
           id: Uuid
-          tipo: 'exceso_9h' | 'desvio_estandar' | 'pausa_larga' | 'falta_envasado'
+          tipo: 'exceso_9h' | 'desvio_estandar' | 'pausa_larga' | 'falta_envasado' | 'sin_operaria' | 'sin_control'
           entidad: EntidadEvento | null
           entidad_id: Uuid | null
           texto: string
@@ -333,6 +341,7 @@ export type Database = {
         categoria: string | null
         color_avatar: string | null
         activo: boolean
+        rol: RolPersona
       }>
       // Toda operaria que alguna vez lo fue (también inactivas y dadas de baja): para nombrar el pasado.
       v_nombres_operarias: Vista<{
@@ -450,6 +459,8 @@ export type Database = {
         lote_doc: string | null
         consumibles: ConsumibleHistorial[]
         origen: 'formula' | 'stock' | null
+        /** Quién anotó la acción cuando no fue la operaria misma (la encargada); null = ella misma. */
+        registro: string | null
       }>
       v_tiempos_estandar: Vista<{
         entidad: 'fabricacion' | 'envasado'
@@ -477,6 +488,7 @@ export type Database = {
           p_empleado_id?: Uuid
           p_pin?: string
           p_cantidades?: { empleado_id: Uuid; cantidad: number; unidad: 'L' | 'kg' }[]
+          p_registra?: Uuid
         }
         Returns: Json
       }
@@ -573,7 +585,7 @@ export type Database = {
         Returns: Json
       }
       cargar_consumible: {
-        Args: { p_id: Uuid; p_lote: string; p_empleado_id?: Uuid }
+        Args: { p_id: Uuid; p_lote: string; p_empleado_id?: Uuid; p_registra?: Uuid }
         Returns: Json
       }
       pausa_general: {
@@ -591,11 +603,11 @@ export type Database = {
           email: string | null
           nombre: string | null
           rol: string
-          rol_produccion: 'panel' | 'planta' | null
+          rol_produccion: 'panel' | 'planta' | 'encargada' | null
           activo: boolean
         }[]
       }
-      set_rol_usuario: { Args: { p_usuario: Uuid; p_rol: 'panel' | 'planta' | null }; Returns: undefined }
+      set_rol_usuario: { Args: { p_usuario: Uuid; p_rol: 'panel' | 'planta' | 'encargada' | null }; Returns: undefined }
       es_panel: { Args: never; Returns: boolean }
       es_planta: { Args: never; Returns: boolean }
     }

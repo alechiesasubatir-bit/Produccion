@@ -4,7 +4,13 @@ import type { Cantidad, Unidad } from '../domain/participaciones'
 import { mensajeError, type CodigoError } from './errores'
 import { db } from './supabase'
 
-export type Resultado<T = object> = ({ ok: true } & T) | { ok: false; codigo: CodigoError; texto: string }
+export type Resultado<T = object> = ({ ok: true } & T) | { ok: false; codigo: CodigoError; texto: string; detalle?: string }
+
+// El detalle de la respuesta de accion() (p. ej. «Lavandina 5 L» en OPERARIA_OCUPADA), para quien lo cuente a su modo.
+function conDetalle(err: unknown): { detalle?: string } {
+  const d = err && typeof err === 'object' ? ((err as Record<string, unknown>).detalle ?? (err as Record<string, unknown>).details) : null
+  return typeof d === 'string' && d ? { detalle: d } : {}
+}
 
 type Respuesta = { ok?: boolean; fabricacion_cerrada?: boolean } | null
 
@@ -24,9 +30,9 @@ async function llamar(
 ): Promise<Respuesta | Resultado> {
   try {
     const { data, error } = await db.rpc(nombre, args as never)
-    if (error) return { ok: false, ...mensajeError(error) }
+    if (error) return { ok: false, ...mensajeError(error), ...conDetalle(error) }
     const r = data as Respuesta
-    if (!r?.ok) return { ok: false, ...mensajeError(r) }
+    if (!r?.ok) return { ok: false, ...mensajeError(r), ...conDetalle(r) }
     return r
   } catch (e) {
     return { ok: false, ...mensajeError(e) }
@@ -38,6 +44,7 @@ export async function ejecutarAccion(p: {
   id: string
   accion: Accion
   empleadoId: string
+  registra?: string
   cantidades?: Cantidad[]
 }): Promise<Resultado<{ fabricacionCerrada: boolean }>> {
   const r = await llamar('accion', {
@@ -45,6 +52,7 @@ export async function ejecutarAccion(p: {
     p_id: p.id,
     p_accion: p.accion,
     p_empleado_id: p.empleadoId,
+    ...(p.registra && { p_registra: p.registra }),
     ...(p.cantidades && {
       p_cantidades: p.cantidades.map((c) => ({ empleado_id: c.empleadoId, cantidad: c.cantidad, unidad: c.unidad })),
     }),
@@ -70,18 +78,48 @@ export async function guardarMp(p: {
 }
 
 // Carga el lote de un consumible (envase, tapa, etiqueta…) de un envasado o fraccionado.
-export async function guardarConsumible(id: string, lote: string, empleadoId?: string): Promise<Resultado> {
-  const r = await llamar('cargar_consumible', { p_id: id, p_lote: lote, p_empleado_id: empleadoId })
+export async function guardarConsumible(
+  id: string,
+  lote: string,
+  empleadoId?: string,
+  registra?: string,
+): Promise<Resultado> {
+  const r = await llamar('cargar_consumible', {
+    p_id: id,
+    p_lote: lote,
+    p_empleado_id: empleadoId,
+    ...(registra && { p_registra: registra }),
+  })
   return r && 'codigo' in r ? r : { ok: true }
 }
 
-// Acción de la encargada: el panel acciona sin operaria (accion() lo permite a es_panel()).
+// Acción sobre una orden de envasado o fraccionado hecha por una operaria; `registra` es quien la anota
+// (la encargada que la carga en nombre de la operaria). El panel no manda `registra`: usa accionPanel.
+export function accionPorOperaria(p: {
+  entidad: 'envasado' | 'fraccionado'
+  id: string
+  accion: 'iniciar' | 'sumarse' | 'salir' | 'pausar' | 'reanudar' | 'finalizar'
+  empleadoId: string
+  registra?: string
+  cantidades?: Cantidad[]
+}): Promise<Resultado<{ fabricacionCerrada: boolean }>> {
+  return ejecutarAccion(p)
+}
+
+// Acción del panel: acciona sin operaria (accion() lo permite a es_panel()). `registra` es la encargada
+// que firma cuando el panel está en modo encargada.
 export async function accionPanel(p: {
   entidad: Entidad
   id: string
   accion: Accion
+  registra?: string
 }): Promise<Resultado<{ fabricacionCerrada: boolean }>> {
-  const r = await llamar('accion', { p_entidad: p.entidad, p_id: p.id, p_accion: p.accion })
+  const r = await llamar('accion', {
+    p_entidad: p.entidad,
+    p_id: p.id,
+    p_accion: p.accion,
+    ...(p.registra && { p_registra: p.registra }),
+  })
   if (r && 'codigo' in r) return r
   return { ok: true, fabricacionCerrada: !!(r as Respuesta)?.fabricacion_cerrada }
 }

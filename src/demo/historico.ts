@@ -81,7 +81,7 @@ export function generarHistorico(opts: { hasta: number; semilla: number; meses: 
     filas.push({
       color: null, tanque_codigo: null, presentacion: null, cantidad: null, litros: null, litros_equiv: null, descripcion: null,
       operaria_1: equipo[0], operaria_1_nombre: nombre(equipo[0]), operaria_2: equipo[1] ?? null, operaria_2_nombre: equipo[1] ? nombre(equipo[1]) : null,
-      etiqueta: null, controles: [], lote_doc: null, consumibles: [], origen: null,
+      etiqueta: null, controles: [], lote_doc: null, consumibles: [], origen: null, registro: null,
       ...base,
       id: `h${++sec}`,
       inicio: iso(inicio), fin: iso(fin), created_at: iso(inicio - entre(10, 90) * MIN),
@@ -99,9 +99,12 @@ export function generarHistorico(opts: { hasta: number; semilla: number; meses: 
     if (semana === 0 || semana === 6) continue
     const mes = mesIndice(d)
     // El turno arranca 7:00 de Montevideo; cada operaria encadena tareas en su propia línea de tiempo.
-    const libres = [...OPERARIAS].sort(() => azar() - 0.5).slice(0, entre(8, 11)).map((o) => o.empleado_id)
-    const reloj = new Map(libres.map((id) => [id, d + MVD + 7 * 60 * MIN + entre(0, 20) * MIN]))
-    const tomar = (n: number) => {
+    // Las fabricantes hacen las fabricaciones; las operarias, envasados y fraccionados.
+    const turno = (rol: string, n: number) => OPERARIAS.filter((o) => o.rol === rol).sort(() => azar() - 0.5).slice(0, n).map((o) => o.empleado_id)
+    const libresFab = turno('fabricante', entre(2, 4))
+    const libresOp = turno('operaria', entre(6, 8))
+    const reloj = new Map([...libresFab, ...libresOp].map((id) => [id, d + MVD + 7 * 60 * MIN + entre(0, 20) * MIN]))
+    const tomar = (libres: string[], n: number) => {
       const ids = [...libres].sort((a, b) => reloj.get(a)! - reloj.get(b)!).slice(0, n)
       return { ids, inicio: Math.max(...ids.map((id) => reloj.get(id)!)) + entre(2, 15) * MIN }
     }
@@ -110,7 +113,7 @@ export function generarHistorico(opts: { hasta: number; semilla: number; meses: 
     for (let i = 0, n = entre(3, 5); i < n; i++) {
       const p = elegir(PRODUCTOS.filter((x) => x.id !== 'dp13' && x.id !== 'dp14'))
       const litros = entre(8, 30) * 100
-      const { ids, inicio } = tomar(1)
+      const { ids, inicio } = tomar(libresFab, 1)
       const fin = tarea(
         { entidad: 'fabricacion', estado: 'finalizada', producto: p.nombre, color: p.color, litros, lote: `L-${++lote}`, origen: 'formula', tanque_codigo: `T-${String(entre(1, 16)).padStart(2, '0')}` },
         inicio, litros, 'L', LITROS_FAB_POR_MIN * RITMO_TIPO[p.tipo], mes, ids,
@@ -123,7 +126,7 @@ export function generarHistorico(opts: { hasta: number; semilla: number; meses: 
       const pr = PRESENTACIONES.find((x) => x.id === rid)!
       const unidades = entre(4, 16) * Math.round(100 / pr.litros_equiv)
       const litros = Math.round(unidades * pr.litros_equiv)
-      const { ids, inicio } = tomar(azar() < 0.55 ? 2 : 1)
+      const { ids, inicio } = tomar(libresOp, azar() < 0.55 ? 2 : 1)
       const fin = tarea(
         {
           entidad: 'envasado', estado: 'finalizado', producto: p.nombre, color: p.color, presentacion: pr.nombre, cantidad: unidades,
@@ -136,7 +139,7 @@ export function generarHistorico(opts: { hasta: number; semilla: number; meses: 
     for (let i = 0, n = entre(1, 3); i < n; i++) {
       const p = elegir(PRODUCTOS_FRACCIONADO)
       const kg = entre(3, 10) * 50
-      const { ids, inicio } = tomar(1)
+      const { ids, inicio } = tomar(libresOp, 1)
       const fin = tarea(
         { entidad: 'fraccionado', estado: 'finalizado', producto: p.nombre, color: p.color, presentacion: '1kg', cantidad: kg, litros: kg, litros_equiv: 1, lote: `F-${lote}` },
         inicio, kg, 'kg', UNIDADES_FRAC_POR_MIN, mes, ids,

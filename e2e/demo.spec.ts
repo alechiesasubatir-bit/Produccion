@@ -64,6 +64,12 @@ test('demo: la pestaña Tablet muestra la app de planta y una acción se ve en e
   const tarea = tablet.getByRole('region', { name: 'Disponibles para tomar' }).getByRole('article').filter({ hasText: 'En cola' }).filter({ has: page.getByRole('img') }).first()
   const nombre = (await tarea.getAttribute('aria-label'))!
   await tarea.getByRole('button', { name: 'Tomar' }).click()
+  // un producto sin plazo de vida útil pide la fecha de vencimiento antes de iniciar
+  const fecha = tablet.getByRole('dialog', { name: 'Fecha de vencimiento' })
+  if (await fecha.isVisible()) {
+    await fecha.getByLabel('Fecha de vencimiento').fill('2030-01-31')
+    await fecha.getByRole('button', { name: 'Guardar e iniciar' }).click()
+  }
   await page.getByRole('link', { name: 'Flujo' }).click()
   await expect(page.getByRole('region', { name: 'Fabricando' }).getByRole('article', { name: nombre })).toBeVisible()
 })
@@ -78,7 +84,7 @@ test('demo: una operaria se suma a una orden en curso y el flujo muestra a las d
 
   // sumarse a una fabricación que está en marcha (siempre hay varias en la demo)
   const enCurso = tablet.getByRole('region', { name: 'En curso para sumarme' })
-  const orden = enCurso.getByRole('article').filter({ hasText: 'Fabricando' }).first()
+  const orden = enCurso.getByRole('article').filter({ hasText: 'Fabricando' }).filter({ has: page.locator('.tarea-con') }).first()
   const tanque = (await orden.locator('.tarea-tanque').textContent())!
   const otra = ((await orden.locator('.tarea-con').textContent()) ?? '').replace('Con: ', '')
   await orden.getByRole('button', { name: 'Sumarme' }).click()
@@ -105,8 +111,8 @@ test('demo: una fabricación «En control» aparece en el flujo', async ({ page 
 
 // PDF de envasado inventado (e2e/fixtures/ENVASADO-PRUEBA.pdf, hecho con scripts/pdf-desde-fragmentos.mjs): 600 × 1.5 L
 // es todo el granel de stock de la demo (900 L en T-16), así que al finalizar el envasado la fabricación se cierra.
-test('demo: envasado desde el PDF → tanque sugerido → crear → tablet: iniciar, lote del consumible, finalizar → se cierra la fabricación', async ({ page }) => {
-  test.setTimeout(60_000) // probar operarias hasta dar con una libre puede llevar varias vueltas
+test('demo: envasado desde el PDF → tanque sugerido → crear → panel: asignar, lote del consumible, finalizar → se cierra la fabricación', async ({ page }) => {
+  test.setTimeout(60_000) // leer el PDF con pdf.js y recorrer el panel puede pasar de los 30 s en una máquina cargada
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('demo')
   await page.getByRole('button', { name: 'Pausa', exact: true }).click()
@@ -128,30 +134,38 @@ test('demo: envasado desde el PDF → tanque sugerido → crear → tablet: inic
   await expect(tarjeta.getByText('Creada')).toBeVisible()
   await d.getByRole('button', { name: 'Cerrar' }).click()
 
-  // en la tablet: tomar el envasado, cargar el lote de un consumible y finalizar
-  await page.getByRole('link', { name: 'Tablet' }).click()
-  const tablet = page.getByRole('region', { name: 'Vista de la tablet' })
-  await expect(tablet.getByRole('button').first()).toBeVisible()
-  const operarias = await tablet.getByRole('button').count()
-  for (let i = 0; ; i++) {
-    expect(i, 'ninguna operaria pudo tomar el envasado').toBeLessThan(operarias)
-    await tablet.getByRole('button').nth(i).click()
-    await tablet.getByRole('article', { name: /Limpiador Prueba/ }).getByRole('button', { name: 'Tomar' }).click()
-    await expect(tablet.getByText(/Ya estás envasando|Consumibles \(opcional\)/)).toBeVisible()
-    if (await tablet.getByText('Consumibles (opcional)').isVisible()) break
-    await tablet.getByRole('button', { name: 'No soy yo' }).click()
-  }
-  const mias = tablet.getByRole('region', { name: 'Mis tareas' })
-  await expect(mias.getByText('0 de 3 con lote')).toBeVisible()
-  await mias.getByLabel('Lote de 900201').fill('BOT-4471')
-  await mias.getByLabel('Lote de 900202').focus()
-  await expect(mias.getByText('1 de 3 con lote')).toBeVisible()
+  // la demo es aleatoria: si todas las operarias están ocupadas, se pausa una orden en marcha para liberarlas
+  const enMarcha = page.getByRole('region', { name: /^(Envasado|Fraccionado)$/ }).getByRole('article').first()
+  await enMarcha.getByRole('button', { name: /^Ver detalle de / }).click()
+  await page.getByRole('dialog', { name: /^Detalle de / }).getByRole('button', { name: 'Pausar' }).click()
+  await page.keyboard.press('Escape')
+
+  // el envasado lo maneja la encargada desde el panel (la tablet es solo de fabricaciones):
+  // asigna una operaria, carga el lote de un consumible y finaliza declarando lo envasado
+  const nuevo = page.getByRole('article', { name: /Limpiador Prueba x 1\.5 L/ })
+  await nuevo.getByRole('button', { name: /^Ver detalle de / }).click()
+  let detalle = page.getByRole('dialog', { name: /^Detalle de / })
+  await detalle.getByRole('button', { name: 'Asignar operarias' }).click()
+  const asignar = page.getByRole('dialog', { name: 'Asignar operarias' })
+  await asignar.getByRole('checkbox', { disabled: false }).first().check()
+  await asignar.getByRole('button', { name: 'Confirmar' }).click()
+  // al empezar, la tarjeta pasa de columna y el detalle se cierra: se vuelve a abrir
+  await expect(detalle).toHaveCount(0)
+  await page.getByRole('article', { name: /Limpiador Prueba x 1\.5 L/ }).getByRole('button', { name: /^Ver detalle de / }).click()
+  detalle = page.getByRole('dialog', { name: /^Detalle de / })
+
+  const consumibles = detalle.getByRole('region', { name: 'Consumibles' })
+  await expect(consumibles.getByText('0 de 3 con lote')).toBeVisible()
+  await consumibles.getByLabel('Lote de 900201').fill('BOT-4471')
+  await consumibles.getByLabel('Lote de 900202').focus()
+  await expect(consumibles.getByText('1 de 3 con lote')).toBeVisible()
   await page.screenshot({ path: 'test-results/demo-envasado-consumibles-1440.png', fullPage: true })
-  const envasado = mias.getByRole('article', { name: /Limpiador Prueba/ })
-  await envasado.getByRole('button', { name: 'Finalizar' }).click()
-  await tablet.getByRole('dialog').getByRole('textbox').fill('900')
-  await tablet.getByRole('dialog').getByRole('button', { name: 'Confirmar' }).click()
-  await expect(envasado).toHaveCount(0)
+  await detalle.getByRole('button', { name: 'Finalizar' }).click()
+  const cuanto = page.getByRole('dialog').filter({ has: page.locator('.declarar-input') })
+  await cuanto.locator('.declarar-input').fill('900')
+  await cuanto.getByRole('button', { name: 'Confirmar' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('article', { name: /Limpiador Prueba x 1\.5 L/ })).toHaveCount(0)
 
   // la fabricación quedó cerrada: el tanque vuelve a estar libre
   await page.getByRole('link', { name: 'Planta' }).click()

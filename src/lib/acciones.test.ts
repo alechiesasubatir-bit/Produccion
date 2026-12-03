@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { accionPanel, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarConsumible, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
+import { accionPanel, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarConsumible, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
 
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ db: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -18,6 +18,20 @@ describe('ejecutarAccion', () => {
     })
   })
 
+  it('manda p_registra solo cuando hay registra', async () => {
+    rpc.mockResolvedValue({ data: { ok: true }, error: null })
+    await ejecutarAccion({ ...base, registra: 'e4' })
+    expect(rpc).toHaveBeenLastCalledWith('accion', {
+      p_entidad: 'fabricacion',
+      p_id: 'f1',
+      p_accion: 'finalizar',
+      p_empleado_id: 'E1',
+      p_registra: 'e4',
+    })
+    await ejecutarAccion(base)
+    expect(Object.keys(rpc.mock.lastCall![1] as object)).not.toContain('p_registra')
+  })
+
   it('éxito con cierre de fabricación', async () => {
     rpc.mockResolvedValue({ data: { ok: true, fabricacion_cerrada: true }, error: null })
     expect(await ejecutarAccion(base)).toEqual({ ok: true, fabricacionCerrada: true })
@@ -32,6 +46,7 @@ describe('ejecutarAccion', () => {
       ok: false,
       codigo: 'TRANSICION_INVALIDA',
       texto: 'Esta tarea ya la finalizó Laura Paz a las 14:02.',
+      detalle: 'ya la finalizó Laura Paz a las 14:02',
     })
   })
 
@@ -177,6 +192,13 @@ describe('guardarConsumible', () => {
     expect(await guardarConsumible('c1', 'L9', 'E1')).toEqual({ ok: true })
     expect(rpc).toHaveBeenLastCalledWith('cargar_consumible', { p_id: 'c1', p_lote: 'L9', p_empleado_id: 'E1' })
   })
+  it('manda p_registra solo cuando hay registra', async () => {
+    rpc.mockResolvedValue({ data: { ok: true }, error: null })
+    await guardarConsumible('c1', 'L9', 'E1', 'e4')
+    expect(rpc).toHaveBeenLastCalledWith('cargar_consumible', { p_id: 'c1', p_lote: 'L9', p_empleado_id: 'E1', p_registra: 'e4' })
+    await guardarConsumible('c1', 'L9', 'E1')
+    expect(Object.keys(rpc.mock.lastCall![1] as object)).not.toContain('p_registra')
+  })
   it('rechazo de negocio', async () => {
     rpc.mockResolvedValue({ data: { ok: false, codigo: 'TRANSICION_INVALIDA' }, error: null })
     expect(await guardarConsumible('c1', 'L9')).toMatchObject({ ok: false, codigo: 'TRANSICION_INVALIDA' })
@@ -258,5 +280,20 @@ describe('setVencimientoOrden', () => {
   it('rechazo de negocio', async () => {
     rpc.mockResolvedValue({ data: { ok: false, codigo: 'NO_EDITABLE', detalle: null }, error: null })
     expect(await setVencimientoOrden({ entidad: 'envasado', id: 'v1', fecha: '2027-06-01' })).toMatchObject({ ok: false, codigo: 'NO_EDITABLE' })
+  })
+})
+
+describe('accionPorOperaria', () => {
+  it('llama a accion con la operaria y quien registra', async () => {
+    rpc.mockResolvedValue({ data: { ok: true, fabricacion_cerrada: false }, error: null })
+    const r = await accionPorOperaria({ entidad: 'envasado', id: 'v1', accion: 'iniciar', empleadoId: 'E1', registra: 'e4' })
+    expect(r).toEqual({ ok: true, fabricacionCerrada: false })
+    expect(rpc).toHaveBeenLastCalledWith('accion', {
+      p_entidad: 'envasado',
+      p_id: 'v1',
+      p_accion: 'iniciar',
+      p_empleado_id: 'E1',
+      p_registra: 'e4',
+    })
   })
 })

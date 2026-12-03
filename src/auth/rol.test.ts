@@ -8,6 +8,12 @@ describe('rolDePerfil', () => {
   it('rol_produccion planta', () => {
     expect(rolDePerfil({ rol: 'sin_acceso', rol_produccion: 'planta', activo: true })).toBe('planta')
   })
+  it('rol_produccion encargada', () => {
+    expect(rolDePerfil({ rol: 'empleado', rol_produccion: 'encargada', activo: true })).toBe('encargada')
+  })
+  it('admin con rol_produccion encargada sigue siendo panel', () => {
+    expect(rolDePerfil({ rol: 'admin', rol_produccion: 'encargada', activo: true })).toBe('panel')
+  })
   it('sin rol de producción', () => {
     expect(rolDePerfil({ rol: 'sin_acceso', rol_produccion: null, activo: true })).toBeNull()
   })

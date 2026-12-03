@@ -1,5 +1,6 @@
 export type CodigoError =
   | 'NO_AUTORIZADO'
+  | 'ROL_NO_PERMITIDO'
   | 'PIN_INCORRECTO'
   | 'PIN_BLOQUEADO'
   | 'OPERARIA_INACTIVA'
@@ -37,6 +38,7 @@ export type CodigoError =
 
 const TEXTOS: Record<CodigoError, (detalle: string | null) => string> = {
   NO_AUTORIZADO: () => 'No tenés permiso para esta acción.',
+  ROL_NO_PERMITIDO: () => 'Eso no se puede hacer desde acá.',
   PIN_INCORRECTO: () => 'PIN incorrecto. Probá de nuevo.',
   PIN_BLOQUEADO: () => 'Demasiados intentos. Esperá un minuto.',
   OPERARIA_INACTIVA: () => 'Tu usuario está inactivo. Avisá a la encargada.',

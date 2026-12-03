@@ -1,5 +1,6 @@
 // Fábricas de filas para tests (no se usan en producción).
 import type { FilaHistorial } from '../domain/historial'
+import type { OperariaFila } from '../planta/QuienTrabaja'
 
 let n = 0
 export function filaH(over: Partial<FilaHistorial> = {}): FilaHistorial {
@@ -31,9 +32,14 @@ export function filaH(over: Partial<FilaHistorial> = {}): FilaHistorial {
     lote_doc: null,
     consumibles: [],
     origen: null,
+    registro: null,
     participaciones: [],
     etiqueta: null,
     controles: [],
     ...over,
   }
+}
+
+export function filaOperaria(empleado_id: string, nombre: string, over: Partial<OperariaFila> = {}): OperariaFila {
+  return { empleado_id, nombre, foto_url: null, categoria: 'A', color_avatar: '#db2777', activo: true, rol: 'operaria', ...over }
 }

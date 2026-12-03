@@ -129,22 +129,6 @@ describe('vencimiento al iniciar', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it.each([
-    ['envasado', { entidad: 'envasado' as const }],
-    ['fraccionado', { entidad: 'fraccionado' as const, tanque_codigo: null }],
-  ])('%s sin fecha ni plazo: pide la fecha y la guarda en esa orden', async (entidad, over) => {
-    m.setVencimientoOrden.mockResolvedValue({ ok: true })
-    const onAccion = vi.fn()
-    const t = tarea(over)
-    render(<MisTareas {...base} tareas={[t]} onAccion={onAccion} />)
-    fireEvent.click(screen.getByRole('button', { name: /Tomar/ }))
-    const d = screen.getByRole('dialog', { name: 'Fecha de vencimiento' })
-    fireEvent.change(within(d).getByLabelText('Fecha de vencimiento'), { target: { value: '2027-12-02' } })
-    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Guardar e iniciar' })))
-    expect(m.setVencimientoOrden).toHaveBeenCalledWith({ entidad, id: t.id, fecha: '2027-12-02', empleadoId: 'E1' })
-    expect(onAccion).toHaveBeenCalledWith(t, 'iniciar')
-  })
-
   it('si el plazo se borró mientras tanto: tras el aviso y la recarga, el siguiente toque pide la fecha', () => {
     const onAccion = vi.fn()
     const vieja = tarea({ vida_util_meses: 12 })
@@ -169,7 +153,6 @@ describe('vencimiento al iniciar', () => {
 describe('operarias múltiples', () => {
   const ana = { empleado_id: 'E2', nombre: 'Ana', desde: '2026-10-21T10:00:00Z' }
   const laura = { empleado_id: 'E1', nombre: 'Laura Paz', desde: '2026-10-21T10:00:00Z' }
-  const rosa = { empleado_id: 'E3', nombre: 'Rosa', desde: '2026-10-21T10:00:00Z' }
 
   it('secciones Mías, En curso — sumarme y Disponibles; «Con: Ana» en compartidas', () => {
     const tareas = [
@@ -196,19 +179,6 @@ describe('operarias múltiples', () => {
     expect(onAccion).toHaveBeenCalledWith(t, 'sumarse')
   })
 
-  it('Salir en envasado abre un campo y manda cantidades', () => {
-    const onAccion = vi.fn()
-    const t = tarea({ entidad: 'envasado', estado: 'activo', corriendo: true, operaria_1: 'E1', operarias: [laura, ana] })
-    render(<MisTareas {...base} tareas={[t]} onAccion={onAccion} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Salir de la orden' }))
-    const d = screen.getByRole('dialog', { name: '¿Cuánto envasaste?' })
-    expect(within(d).getAllByRole('textbox')).toHaveLength(1)
-    expect(d).toHaveTextContent('Laura Paz')
-    fireEvent.change(within(d).getByRole('textbox'), { target: { value: '12' } })
-    fireEvent.click(within(d).getByRole('button', { name: /Confirmar|Listo|Aceptar/ }))
-    expect(onAccion).toHaveBeenCalledWith(t, 'salir', [{ empleadoId: 'E1', cantidad: 12, unidad: 'L' }])
-  })
-
   it('Salir en fabricación confirma y manda sin cantidades', () => {
     const onAccion = vi.fn()
     const t = tarea({ estado: 'fabricando', corriendo: true, operaria_1: 'E1', operarias: [laura, ana] })
@@ -224,16 +194,6 @@ describe('operarias múltiples', () => {
     render(<MisTareas {...base} tareas={[t]} />)
     expect(screen.getByRole('button', { name: 'Salir de la orden' })).toBeDisabled()
     expect(screen.getByText('Sos la última: pausá o finalizá')).toBeInTheDocument()
-  })
-
-  it('Finalizar envasado con 2 operarias abre 2 campos con sus nombres', () => {
-    const t = tarea({ entidad: 'envasado', estado: 'activo', corriendo: true, operaria_1: 'E1', operarias: [laura, rosa] })
-    render(<MisTareas {...base} tareas={[t]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Finalizar' }))
-    const d = screen.getByRole('dialog', { name: '¿Cuánto envasó cada una?' })
-    expect(within(d).getAllByRole('textbox')).toHaveLength(2)
-    expect(d).toHaveTextContent('Laura Paz')
-    expect(d).toHaveTextContent('Rosa')
   })
 })
 
@@ -339,39 +299,16 @@ describe('vencimiento y etiqueta', () => {
     expect(await screen.findByText('No estás en esta orden.')).toBeInTheDocument()
   })
 
-  it('fraccionado propio: muestra la fecha y deja cambiarla', () => {
-    render(<MisTareas {...base} tareas={[propia({ entidad: 'fraccionado', estado: 'activo', tanque_codigo: null, vencimiento: '2027-12-02' })]} />)
-    expect(screen.getByText('Vence: 02/12/2027')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Cambiar vencimiento' })).toBeInTheDocument()
-  })
-
-  it('envasado propio: la fecha se ve pero no se edita (es la del granel)', () => {
-    render(<MisTareas {...base} tareas={[propia({ entidad: 'envasado', estado: 'activo', vencimiento: '2027-12-02' })]} />)
-    expect(screen.getByText('Vence: 02/12/2027')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Cambiar vencimiento' })).toBeNull()
-  })
-
-  it('envasado propio sin fecha (granel sin fecha, iniciado desde el panel): deja cargarla en el envasado', async () => {
-    m.setVencimientoOrden.mockReset().mockResolvedValue({ ok: true })
-    const t = propia({ entidad: 'envasado', estado: 'activo' })
-    render(<MisTareas {...base} tareas={[t]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Cargar vencimiento' }))
-    fireEvent.change(screen.getByLabelText('Fecha de vencimiento'), { target: { value: '2027-05-12' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar' }))
-    await waitFor(() =>
-      expect(m.setVencimientoOrden).toHaveBeenCalledWith({ entidad: 'envasado', id: t.id, fecha: '2027-05-12', empleadoId: 'E1' }),
-    )
-  })
-
   it('no hay vencimiento en tarjetas ajenas o disponibles', () => {
     render(<MisTareas {...base} tareas={[tarea({ vencimiento: '2027-05-12' })]} />)
     expect(screen.queryByText(/Vence:/)).not.toBeInTheDocument()
   })
 
-  it('envasado muestra la etiqueta o «Sin etiquetar»', () => {
-    const e = { entidad: 'envasado' as const, estado: 'cola' as const, tanque_codigo: null }
-    render(<MisTareas {...base} tareas={[tarea({ ...e, etiqueta: 'Etiqueta-test' }), tarea({ ...e, etiqueta: null })]} />)
-    expect(screen.getByText('Etiqueta: Etiqueta-test')).toBeInTheDocument()
-    expect(screen.getByText('Sin etiquetar')).toBeInTheDocument()
+  it('Mis tareas no muestra envasados ni fraccionados ni su checklist de consumibles', () => {
+    const e = { estado: 'activo' as const, corriendo: true, operaria_1: 'E1', operarias: [laura], consumibles_total: 2, tanque_codigo: null }
+    render(<MisTareas {...base} tareas={[tarea({ ...e, entidad: 'envasado' }), tarea({ ...e, entidad: 'fraccionado' })]} />)
+    expect(screen.getByText('No tenés tareas en curso.')).toBeInTheDocument()
+    expect(screen.queryAllByRole('article')).toHaveLength(0)
+    expect(screen.queryByText(/consumibles/i)).toBeNull()
   })
 })

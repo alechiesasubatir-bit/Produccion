@@ -1,6 +1,6 @@
 -- Vida útil por producto (023): fecha, set_vencimiento_orden, v_tareas y accion() al iniciar.
 -- Ejecutar: begin; + _fixtures.sql + este archivo.
-insert into _tap (l) select plan(29);
+insert into _tap (l) select plan(31);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop
     execute format('grant all on pg_temp.%I to public', r.relname);
@@ -36,7 +36,8 @@ insert into produccion.fraccionados (id, tipo, producto_id, cantidad, estado) va
   ('00000000-0000-0000-0000-0000000003a2', 'polvo', '00000000-0000-0000-0000-0000000000d5', 5, 'activo'),
   ('00000000-0000-0000-0000-0000000003a3', 'polvo', '00000000-0000-0000-0000-0000000000d5', 5, 'cancelado');
 insert into produccion.participaciones (entidad, entidad_id, empleado_id) values
-  ('fraccionado', '00000000-0000-0000-0000-0000000003a2', '00000000-0000-0000-0000-0000000000e2');
+  ('fraccionado', '00000000-0000-0000-0000-0000000003a2', '00000000-0000-0000-0000-0000000000e2'),
+  ('fabricacion', '00000000-0000-0000-0000-0000000001b2', '00000000-0000-0000-0000-0000000000e2');
 
 -- 1-4. fechas
 insert into _tap (l) select is(produccion._vencimiento_desde('2026-12-02', 12), '2027-12-02'::date, '2/12/2026 + 12 meses');
@@ -50,9 +51,9 @@ insert into _tap (l) select throws_ok(
 insert into _tap (l) select throws_ok(
   $q$update produccion.productos set vida_util_meses = 121 where id = '00000000-0000-0000-0000-0000000000d6'$q$, '23514', null, 'plazo 121 rechazado');
 
--- desde la tablet
+-- desde el panel: la tablet solo pone fecha a fabricaciones (026); envasado/fraccionado, el administrador
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
 -- 7-8. fraccionado: guarda y deja evento
 -- (la llamada y la lectura en sentencias separadas: en la misma, la lectura ve el valor anterior)
@@ -79,11 +80,13 @@ insert into _tap (l) select is(
   (select vencimiento::text from produccion.envasados where id = '00000000-0000-0000-0000-0000000002a2'),
   'true/2027-07-01', 'envasado de granel sin fecha: guarda en el envasado');
 
--- 11-13. errores
+-- 11-13. errores (NO_PARTICIPA es de la tablet: una fabricación en la que trabaja otra)
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 insert into _tap (l) select is(
-  produccion.set_vencimiento_orden('fraccionado', '00000000-0000-0000-0000-0000000003a2', '2027-06-01',
+  produccion.set_vencimiento_orden('fabricacion', '00000000-0000-0000-0000-0000000001b2', '2027-06-01',
     '00000000-0000-0000-0000-0000000000e1')->>'codigo',
   'NO_PARTICIPA', 'con otra operaria en la orden: NO_PARTICIPA');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 insert into _tap (l) select is(
   produccion.set_vencimiento_orden('otra', '00000000-0000-0000-0000-0000000003a1', '2027-06-01',
     '00000000-0000-0000-0000-0000000000e1')->>'codigo',
@@ -169,38 +172,48 @@ insert into _tap (l) select is(
   (current_setting('t.r')::jsonb->>'ok') || '/' ||
   coalesce((select vencimiento::text from produccion.fabricaciones where id = '00000000-0000-0000-0000-0000000001b4'), 'null'),
   'true/null', 'el panel inicia sin fecha');
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 
 -- 23-25. envasado
+-- envasado/fraccionado: los inicia la encargada por la operaria (026); se pausan para liberar a la operaria
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 select set_config('t.r', produccion.accion('envasado', '00000000-0000-0000-0000-0000000002a3', 'iniciar',
-  '00000000-0000-0000-0000-0000000000e1')::text, true);
+  '00000000-0000-0000-0000-0000000000e5', null, null, '00000000-0000-0000-0000-0000000000e4')::text, true);
 insert into _tap (l) select is(
   (current_setting('t.r')::jsonb->>'ok') || '/' ||
   coalesce((select vencimiento::text from produccion.envasados where id = '00000000-0000-0000-0000-0000000002a3'), 'null') || '/' ||
   (select vencimiento::text from produccion.v_tareas where id = '00000000-0000-0000-0000-0000000002a3'),
   'true/null/2028-01-01', 'envasado sobre tanque con fecha: hereda, no guarda la suya');
+insert into _tap (l) select is(
+  produccion.accion('envasado', '00000000-0000-0000-0000-0000000002a3', 'pausar',
+    '00000000-0000-0000-0000-0000000000e5', null, null, '00000000-0000-0000-0000-0000000000e4')->>'ok',
+  'true', 'se pausa el envasado a3 para liberar a la operaria');
 select set_config('t.r', produccion.accion('envasado', '00000000-0000-0000-0000-0000000002a4', 'iniciar',
-  '00000000-0000-0000-0000-0000000000e2')::text, true);
+  '00000000-0000-0000-0000-0000000000e5', null, null, '00000000-0000-0000-0000-0000000000e4')::text, true);
 insert into _tap (l) select is(
   (current_setting('t.r')::jsonb->>'ok') || '/' ||
   (select vencimiento::text from produccion.envasados where id = '00000000-0000-0000-0000-0000000002a4'),
   'true/' || current_setting('t.esperada'), 'envasado de granel de stock con plazo: fecha calculada');
 insert into _tap (l) select is(
   produccion.accion('envasado', '00000000-0000-0000-0000-0000000002a5', 'iniciar',
-    '00000000-0000-0000-0000-0000000000e1')->>'codigo',
-  'VENCIMIENTO_FALTA', 'envasado de granel sin plazo desde la tablet: VENCIMIENTO_FALTA');
+    '00000000-0000-0000-0000-0000000000e5', null, null, '00000000-0000-0000-0000-0000000000e4')->>'codigo',
+  'VENCIMIENTO_FALTA', 'envasado de granel sin plazo desde la encargada: VENCIMIENTO_FALTA');
 
 -- 26-28. fraccionado
+insert into _tap (l) select is(
+  produccion.accion('envasado', '00000000-0000-0000-0000-0000000002a4', 'pausar',
+    '00000000-0000-0000-0000-0000000000e5', null, null, '00000000-0000-0000-0000-0000000000e4')->>'ok',
+  'true', 'se pausa el envasado a4 para liberar a la operaria');
 select set_config('t.r', produccion.accion('fraccionado', '00000000-0000-0000-0000-0000000003a4', 'iniciar',
-  '00000000-0000-0000-0000-0000000000e1')::text, true);
+  '00000000-0000-0000-0000-0000000000e5', null, null, '00000000-0000-0000-0000-0000000000e4')::text, true);
 insert into _tap (l) select is(
   (current_setting('t.r')::jsonb->>'ok') || '/' ||
   (select vencimiento::text from produccion.fraccionados where id = '00000000-0000-0000-0000-0000000003a4'),
   'true/' || current_setting('t.esperada'), 'fraccionado con plazo: fecha calculada');
+-- E2 y no E5: E5 sigue activa en el fraccionado 3a4 recién iniciado y daría OPERARIA_OCUPADA antes que VENCIMIENTO_FALTA
 insert into _tap (l) select is(
   produccion.accion('fraccionado', '00000000-0000-0000-0000-0000000003a5', 'iniciar',
-    '00000000-0000-0000-0000-0000000000e1')->>'codigo',
-  'VENCIMIENTO_FALTA', 'fraccionado sin producto desde la tablet: VENCIMIENTO_FALTA');
+    '00000000-0000-0000-0000-0000000000e2', null, null, '00000000-0000-0000-0000-0000000000e4')->>'codigo',
+  'VENCIMIENTO_FALTA', 'fraccionado sin producto desde la encargada: VENCIMIENTO_FALTA');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 select set_config('t.r', produccion.accion('fraccionado', '00000000-0000-0000-0000-0000000003a5', 'iniciar')::text, true);
 insert into _tap (l) select is(

@@ -14,6 +14,7 @@ function Inicio() {
   if (errorPerfil) return <SinVerificar />
   if (rol === 'panel') return <Navigate to="/panel" replace />
   if (rol === 'planta') return <Navigate to="/planta" replace />
+  if (rol === 'encargada') return <Navigate to="/encargada" replace />
   return <SinAcceso />
 }
 
@@ -30,6 +31,14 @@ function App() {
             element={
               <RequireRol rol="panel">
                 <PanelApp />
+              </RequireRol>
+            }
+          />
+          <Route
+            path="/encargada/*"
+            element={
+              <RequireRol rol="encargada">
+                <PanelApp base="/encargada" modo="encargada" />
               </RequireRol>
             }
           />

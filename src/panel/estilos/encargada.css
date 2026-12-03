@@ -1,0 +1,16 @@
+/* Tablet de encargadas: «¿Quién sos?» y barra con su nombre. */
+
+.quien-encargada {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.quien-encargada .quien {
+  width: 100%;
+}
+
+.encargada-nombre {
+  font-weight: 600;
+}

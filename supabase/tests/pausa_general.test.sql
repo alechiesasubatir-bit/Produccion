@@ -303,11 +303,12 @@ insert into _tap (l) select is(
 
 -- Sin pausa, la planta vuelve a operar
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 insert into _tap (l) select is(
   produccion.accion('envasado', '00000000-0000-0000-0000-000000000521', 'pausar',
-    '00000000-0000-0000-0000-0000000000e1')->>'ok',
+    '00000000-0000-0000-0000-0000000000e1', null, null, '00000000-0000-0000-0000-0000000000e4')->>'ok',
   'true', 'tras el arranque la planta vuelve a operar');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
 -- Sin órdenes en marcha (pausa cerrada y todo terminado)

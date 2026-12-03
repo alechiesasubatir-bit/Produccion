@@ -49,8 +49,10 @@ export function TarjetaFlujo({
   proyeccionMin = null,
   soloLectura = false,
   onAccion,
+  onCambio,
   onCargarEnvasado,
   onEditar,
+  abrirAlMontar = false,
 }: {
   fila: FilaFlujo
   nombres: Map<string, string>
@@ -63,12 +65,16 @@ export function TarjetaFlujo({
   /** Sin detalle ni botones (Monitor de la TV). */
   soloLectura?: boolean
   onAccion: (a: Accion) => void
+  /** Recarga el flujo tras asignar, sumar o sacar operarias. */
+  onCambio?: () => void
   /** Fabricación lista: abre Nueva orden → Envasado con este tanque. */
   onCargarEnvasado?: () => void
   /** Envasado sin terminar: abre el diálogo de edición. */
   onEditar?: () => void
+  /** Abre el detalle apenas se monta (viene de un aviso con ?orden=). */
+  abrirAlMontar?: boolean
 }) {
-  const [detalle, setDetalle] = useState(false)
+  const [detalle, setDetalle] = useState(abrirAlMontar)
   const [controlando, setControlando] = useState(false)
   const cerrarControl = useCallback(() => setControlando(false), [])
   const disparador = useRef<HTMLButtonElement>(null)
@@ -150,6 +156,7 @@ export function TarjetaFlujo({
           cargadoEn={cargadoEn}
           volverA={disparador}
           onAccion={onAccion}
+          onCambio={onCambio}
           onControlar={enControl ? yDespues(() => setControlando(true)) : undefined}
           onCargarEnvasado={yDespues(onCargarEnvasado)}
           onEditar={editable ? yDespues(onEditar) : undefined}

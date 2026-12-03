@@ -1,10 +1,12 @@
 // Datos de prueba de la DEMO: tanques, productos y presentaciones como los reales; operarias ficticias.
 // Nada de esto se guarda: vive en memoria del navegador.
 
+import type { RolPersona } from '../domain/roles'
+
 export type TanqueDemo = { id: string; codigo: string; capacidad_l: number; orden: number }
 export type ProductoDemo = { id: string; nombre: string; color: string; tipo: 'liquido' | 'denso' | 'polvo' }
 export type PresentacionDemo = { id: string; nombre: string; litros_equiv: number }
-export type OperariaDemo = { empleado_id: string; nombre: string; categoria: string; color_avatar: string }
+export type OperariaDemo = { empleado_id: string; nombre: string; categoria: string; color_avatar: string; rol: RolPersona }
 
 const CAPACIDADES = [2000, 2000, 2000, 950, 950, 1200, 1200, 1950, 3000, 1000, 2000, 3300, 3500, 4070, 5720, 5800]
 
@@ -69,21 +71,22 @@ export const GRANEL_DOCUMENTO: ProductoDemo & { codigo: string; tanque_id: strin
 }
 export const CODIGOS_INICIALES: Record<string, string> = { [GRANEL_DOCUMENTO.id]: GRANEL_DOCUMENTO.codigo }
 
+// do1-do4 fabrican, do5-do13 envasan y fraccionan, do14 es la encargada (no opera órdenes).
 export const OPERARIAS: OperariaDemo[] = [
-  { empleado_id: 'do1', nombre: 'Lucía Méndez', categoria: 'A', color_avatar: '#db2777' },
-  { empleado_id: 'do2', nombre: 'Carla Pereira', categoria: 'A', color_avatar: '#0284c7' },
-  { empleado_id: 'do3', nombre: 'Andrea Silva', categoria: 'A', color_avatar: '#16a34a' },
-  { empleado_id: 'do4', nombre: 'Valeria Núñez', categoria: 'B', color_avatar: '#7c3aed' },
-  { empleado_id: 'do5', nombre: 'Sofía Rodríguez', categoria: 'B', color_avatar: '#ea580c' },
-  { empleado_id: 'do6', nombre: 'Mariana López', categoria: 'A', color_avatar: '#0d9488' },
-  { empleado_id: 'do7', nombre: 'Paula Fernández', categoria: 'B', color_avatar: '#ca8a04' },
-  { empleado_id: 'do8', nombre: 'Natalia Acosta', categoria: 'A', color_avatar: '#be123c' },
-  { empleado_id: 'do9', nombre: 'Florencia Díaz', categoria: 'B', color_avatar: '#4f46e5' },
-  { empleado_id: 'do10', nombre: 'Romina Castro', categoria: 'A', color_avatar: '#65a30d' },
-  { empleado_id: 'do11', nombre: 'Camila Sosa', categoria: 'B', color_avatar: '#0891b2' },
-  { empleado_id: 'do12', nombre: 'Daniela Ramos', categoria: 'A', color_avatar: '#9333ea' },
-  { empleado_id: 'do13', nombre: 'Gabriela Torres', categoria: 'B', color_avatar: '#e11d48' },
-  { empleado_id: 'do14', nombre: 'Jimena Vega', categoria: 'A', color_avatar: '#059669' },
+  { empleado_id: 'do1', nombre: 'Lucía Méndez', categoria: 'A', color_avatar: '#db2777', rol: 'fabricante' },
+  { empleado_id: 'do2', nombre: 'Carla Pereira', categoria: 'A', color_avatar: '#0284c7', rol: 'fabricante' },
+  { empleado_id: 'do3', nombre: 'Andrea Silva', categoria: 'A', color_avatar: '#16a34a', rol: 'fabricante' },
+  { empleado_id: 'do4', nombre: 'Valeria Núñez', categoria: 'B', color_avatar: '#7c3aed', rol: 'fabricante' },
+  { empleado_id: 'do5', nombre: 'Sofía Rodríguez', categoria: 'B', color_avatar: '#ea580c', rol: 'operaria' },
+  { empleado_id: 'do6', nombre: 'Mariana López', categoria: 'A', color_avatar: '#0d9488', rol: 'operaria' },
+  { empleado_id: 'do7', nombre: 'Paula Fernández', categoria: 'B', color_avatar: '#ca8a04', rol: 'operaria' },
+  { empleado_id: 'do8', nombre: 'Natalia Acosta', categoria: 'A', color_avatar: '#be123c', rol: 'operaria' },
+  { empleado_id: 'do9', nombre: 'Florencia Díaz', categoria: 'B', color_avatar: '#4f46e5', rol: 'operaria' },
+  { empleado_id: 'do10', nombre: 'Romina Castro', categoria: 'A', color_avatar: '#65a30d', rol: 'operaria' },
+  { empleado_id: 'do11', nombre: 'Camila Sosa', categoria: 'B', color_avatar: '#0891b2', rol: 'operaria' },
+  { empleado_id: 'do12', nombre: 'Daniela Ramos', categoria: 'A', color_avatar: '#9333ea', rol: 'operaria' },
+  { empleado_id: 'do13', nombre: 'Gabriela Torres', categoria: 'B', color_avatar: '#e11d48', rol: 'operaria' },
+  { empleado_id: 'do14', nombre: 'Jimena Vega', categoria: 'A', color_avatar: '#059669', rol: 'encargada' },
 ]
 
 // Ritmos de la simulación (por minuto simulado).

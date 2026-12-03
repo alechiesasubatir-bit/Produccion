@@ -6,6 +6,7 @@ import { Usuarios } from './Usuarios'
 const m = vi.hoisted(() => ({
   altaOperaria: vi.fn(),
   cambiarActiva: vi.fn(),
+  cambiarRol: vi.fn(),
   setRol: vi.fn(),
 }))
 
@@ -16,9 +17,10 @@ vi.mock('./datosPersonas', () => ({
       { id: 'F2', nombre: 'Rosa Díaz', foto_url: null, sector: 'Producción', estado: 'activo' },
       { id: 'F3', nombre: 'Juan Logística', foto_url: null, sector: 'Logística', estado: 'activo' },
     ]),
-  listarOperarias: () => Promise.resolve([{ empleado_id: 'F1', categoria: 'A', color_avatar: '#0284c7', activo: true }]),
+  listarOperarias: () => Promise.resolve([{ empleado_id: 'F1', categoria: 'A', color_avatar: '#0284c7', activo: true, rol: 'operaria' }]),
   altaOperaria: m.altaOperaria,
   cambiarActiva: m.cambiarActiva,
+  cambiarRol: m.cambiarRol,
   listarUsuarios: () =>
     Promise.resolve([
       { id: 'U1', email: 'enc@x.uy', nombre: 'Encargada', rol: 'sin_acceso', rol_produccion: 'panel', activo: true },
@@ -46,7 +48,10 @@ async function elegirRosa() {
 }
 
 describe('Operarias', () => {
-  beforeEach(() => m.altaOperaria.mockReset())
+  beforeEach(() => {
+    m.altaOperaria.mockReset()
+    m.cambiarRol.mockReset()
+  })
 
   it('el buscador no ofrece a quien ya es operaria ni a otros sectores', async () => {
     await montar(<Operarias />)
@@ -66,7 +71,32 @@ describe('Operarias', () => {
     m.altaOperaria.mockResolvedValue({ error: null })
     await elegirRosa()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Dar de alta' })))
-    expect(m.altaOperaria).toHaveBeenCalledWith({ empleado_id: 'F2', categoria: 'A', color_avatar: '#db2777' })
+    expect(m.altaOperaria).toHaveBeenCalledWith({ empleado_id: 'F2', categoria: 'A', color_avatar: '#db2777', rol: 'operaria' })
+  })
+
+  it('el alta manda el rol elegido', async () => {
+    m.altaOperaria.mockResolvedValue({ error: null })
+    await elegirRosa()
+    expect(screen.getByLabelText('Rol')).toHaveValue('operaria')
+    cambiar('Rol', 'encargada')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Dar de alta' })))
+    expect(m.altaOperaria).toHaveBeenCalledWith({ empleado_id: 'F2', categoria: 'A', color_avatar: '#db2777', rol: 'encargada' })
+  })
+
+  it('la tabla muestra el rol y permite cambiarlo', async () => {
+    m.cambiarRol.mockResolvedValue({ error: null })
+    await montar(<Operarias />)
+    const sel = screen.getByRole('combobox', { name: 'Rol de Laura Paz' })
+    expect(sel).toHaveValue('operaria')
+    await act(async () => cambiar('Rol de Laura Paz', 'fabricante'))
+    expect(m.cambiarRol).toHaveBeenCalledWith('F1', 'fabricante')
+  })
+
+  it('si cambiarRol falla muestra el error', async () => {
+    m.cambiarRol.mockResolvedValue({ error: { code: 'XX', message: 'boom' } })
+    await montar(<Operarias />)
+    await act(async () => cambiar('Rol de Laura Paz', 'fabricante'))
+    expect(screen.getByRole('alert')).toBeInTheDocument()
   })
 
   it('si ya era operaria: mensaje humano', async () => {
@@ -80,6 +110,16 @@ describe('Operarias', () => {
 })
 
 describe('Usuarios', () => {
+  it('ofrece los roles Panel y Encargada y asigna encargada', async () => {
+    m.setRol.mockResolvedValue({ error: null })
+    await montar(<Usuarios />)
+    const sel = screen.getByLabelText('Rol de tablet@x.uy')
+    expect(within(sel).getByRole('option', { name: 'Panel (administración)' })).toBeInTheDocument()
+    await act(async () => cambiar('Rol de tablet@x.uy', 'encargada'))
+    expect(m.setRol).toHaveBeenCalledWith('U2', 'encargada')
+    expect(within(sel).getByRole('option', { name: 'Encargada (tablet)' })).toBeInTheDocument()
+  })
+
   it('asigna rol de planta', async () => {
     m.setRol.mockResolvedValue({ error: null })
     await montar(<Usuarios />)

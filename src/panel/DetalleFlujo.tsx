@@ -2,13 +2,16 @@ import { useState, type RefObject } from 'react'
 import { accionesPosibles, type Accion } from '../domain/acciones'
 import type { FilaFlujo } from '../domain/flujo'
 import { confirmacionPanel, etiquetaPanel, tituloTarea } from '../domain/tareas'
+import { ChecklistConsumibles } from '../planta/ChecklistConsumibles'
 import { Cronometro } from '../planta/TarjetaTarea'
 import { etapasDe } from '../domain/etapas'
 import { Chip } from '../ui/Chip'
 import { Etapas } from '../ui/Etapas'
 import { Tanque } from '../ui/Tanque'
 import { ControlesOrden } from './ControlesOrden'
+import { useGestionOperarias } from './GestionOperarias'
 import { Modal } from './Modal'
+import { useModoPanel } from './modo'
 import { OperariasOrden } from './OperariasOrden'
 import { TablaMp } from './TablaMp'
 import { estadoMini, nivelMini, nombresOperarias } from './flujoMini'
@@ -30,6 +33,7 @@ export function DetalleFlujo({
   cargadoEn,
   volverA,
   onAccion,
+  onCambio = () => {},
   onControlar,
   onCargarEnvasado,
   onEditar,
@@ -43,19 +47,45 @@ export function DetalleFlujo({
   cargadoEn: number
   volverA: RefObject<HTMLElement | null>
   onAccion: (a: Accion) => void
+  /** Recarga el flujo después de asignar, sumar, sacar o accionar por una operaria. */
+  onCambio?: () => void
   onControlar?: () => void
   onCargarEnvasado?: () => void
   onEditar?: () => void
   onCerrar: () => void
 }) {
   const [confirmando, setConfirmando] = useState<Accion | null>(null)
-  const acciones = accionesPosibles(fila.entidad, fila.estado, 'panel')
+  // La encargada maneja envasados y fraccionados; crear, editar, cancelar y controlar es del administrador.
+  const modo = useModoPanel()
+  const esEncargada = modo.modo === 'encargada'
+  const acciones = accionesPosibles(fila.entidad, fila.estado, esEncargada ? 'encargada' : 'panel')
   const esFab = fila.entidad === 'fabricacion'
+  if (esEncargada) onControlar = onCargarEnvasado = onEditar = undefined
   const lista = esFab && fila.estado === 'para_envasar' && !!onCargarEnvasado
   const titulo = tituloTarea(fila)
   const etapasFila = etapasDe(fila.entidad, fila.estado)
 
+  // Envasado y fraccionado no se hacen desde la tablet: la encargada (o el administrador) asigna operarias
+  // y cada acción va por una operaria concreta.
+  const esOperaria = fila.entidad !== 'fabricacion'
+  const activas = fila.operarias ?? []
+  const gestion = useGestionOperarias({
+    orden: { entidad: fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado', id: fila.id, estado: fila.estado, producto_tipo: fila.producto_tipo },
+    activas,
+    onCambio,
+  })
+  const enMarcha = esOperaria && (fila.estado === 'activo' || fila.estado === 'pausado')
+  const botonesPropios = acciones.filter((a) => !(esOperaria && a === 'iniciar'))
+  // Quien no es encargada pausa y reanuda por el panel (sin operaria); finalizar con operarias pide sus cantidades.
+  const porOperaria = (a: Accion) =>
+    esOperaria && (a === 'finalizar' ? activas.length > 0 || esEncargada : esEncargada && (a === 'pausar' || a === 'reanudar'))
+
   const tocar = (a: Accion) => {
+    if (porOperaria(a)) {
+      setConfirmando(null)
+      void gestion.ejecutar(a as 'pausar' | 'reanudar' | 'finalizar')
+      return
+    }
     if (CONFIRMAR.includes(a) && confirmando !== a) {
       setConfirmando(a)
       return
@@ -64,10 +94,17 @@ export function DetalleFlujo({
     onAccion(a)
   }
 
-  const hayAcciones = acciones.length > 0 || !!onControlar || lista || !!onEditar
+  const hayAcciones = acciones.length > 0 || enMarcha || !!onControlar || lista || !!onEditar
 
   return (
-    <Modal titulo={titulo} etiqueta={`Detalle de ${titulo}`} clase="modal-flujo" volverA={volverA} onCerrar={onCerrar}>
+    <Modal
+      titulo={titulo}
+      etiqueta={`Detalle de ${titulo}`}
+      clase="modal-flujo"
+      volverA={volverA}
+      // con un diálogo de operarias abierto, Escape es de ese diálogo
+      onCerrar={() => !gestion.abierto && onCerrar()}
+    >
       <div className="detalle-tanque-grande">
         {fila.tanque_codigo && (
           <Tanque
@@ -131,6 +168,12 @@ export function DetalleFlujo({
 
       {!habilitado && <p className="df-aviso">Sin conexión: las acciones vuelven cuando se reconecte.</p>}
 
+      {gestion.aviso && (
+        <p className="aviso-panel" role="alert">
+          {gestion.aviso}
+        </p>
+      )}
+
       {hayAcciones && (
         <section className="detalle-seccion" aria-label="Acciones">
           <h3>Acciones</h3>
@@ -150,7 +193,28 @@ export function DetalleFlujo({
                 Editar
               </button>
             )}
-            {acciones.map((a) => (
+            {esOperaria && fila.estado === 'cola' && (
+              <button type="button" className="boton-mini principal" disabled={!habilitado} onClick={() => void gestion.ejecutar('asignar')}>
+                Asignar operarias
+              </button>
+            )}
+            {enMarcha && (
+              <>
+                <button type="button" className="boton-mini" disabled={!habilitado} onClick={() => void gestion.ejecutar('sumar')}>
+                  Sumar operaria
+                </button>
+                <button
+                  type="button"
+                  className="boton-mini"
+                  // la última operaria no se saca: se pausa o se finaliza
+                  disabled={!habilitado || activas.length < 2}
+                  onClick={() => void gestion.ejecutar('sacar')}
+                >
+                  Sacar operaria
+                </button>
+              </>
+            )}
+            {botonesPropios.map((a) => (
               <button
                 key={a}
                 type="button"
@@ -193,7 +257,25 @@ export function DetalleFlujo({
         <OperariasOrden entidad={fila.entidad} id={fila.id} />
       </section>
 
-      {esFab && (
+      {esOperaria && fila.estado === 'activo' && activas.length > 0 && (
+        <section className="detalle-seccion" aria-label="Consumibles">
+          <h3>Consumibles</h3>
+          <ChecklistConsumibles
+            entidad={fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado'}
+            entidadId={fila.id}
+            empleadoId={activas[0].empleado_id}
+            habilitado={habilitado}
+            nombres={Object.fromEntries(nombres)}
+            // quién firma lo que carga la encargada en nombre de la operaria
+            registra={modo.modo === 'encargada' ? modo.encargada.empleado_id : undefined}
+            onNoAutorizado={modo.modo === 'encargada' ? modo.olvidar : undefined}
+          />
+        </section>
+      )}
+
+      {gestion.dialogos}
+
+      {esFab && !esEncargada && (
         <div className="detalle-plegables">
           <TablaMp fabricacionId={fila.id} estado={fila.estado} plegable />
           <details className="detalle-seccion detalle-operarias detalle-control">

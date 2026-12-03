@@ -52,10 +52,13 @@ test('fabricación con fórmula: Finalizar bloqueado hasta completar lote y pesa
   await expect(page.getByText('No tenés tareas en curso.')).toBeVisible()
 })
 
-test('equipo: sumarme a un envasado en curso y salir declarando cuánto envasé', async ({ page }) => {
+test('equipo: sumarme a una fabricación en curso y salir de la orden', async ({ page }) => {
   const { llamadas } = await simularSupabase(page, 'planta', { equipo: true })
   await page.goto('planta?tanque=T-01')
   await page.getByRole('button', { name: /Laura Paz/ }).click()
+
+  // la tablet es de las fabricantes: no ofrece envasados ni fraccionados
+  await expect(page.getByRole('article', { name: /× / })).toHaveCount(0)
 
   const enCurso = page.getByRole('region', { name: 'En curso para sumarme' })
   await expect(enCurso.getByText('Con: Rosa Díaz')).toBeVisible()
@@ -63,24 +66,17 @@ test('equipo: sumarme a un envasado en curso y salir declarando cuánto envasé'
   await page.getByRole('dialog', { name: 'Confirmar' }).getByRole('button', { name: 'Confirmar' }).click()
 
   const mias = page.getByRole('region', { name: 'Mis tareas' })
-  const tarjeta = mias.getByRole('article', { name: /Lavandina · 20 × 5L/ })
+  const tarjeta = mias.getByRole('article', { name: /Lavandina · 800 L/ })
   await expect(tarjeta.getByText('Con: Rosa Díaz')).toBeVisible()
-  expect(llamadas.at(-1)).toMatchObject({ p_id: 'V1', p_accion: 'sumarse', p_empleado_id: 'E1' })
+  expect(llamadas.at(-1)).toMatchObject({ p_id: 'F2', p_accion: 'sumarse', p_empleado_id: 'E1' })
 
-  // salir pide cuánto envasó: sin número no se puede confirmar
+  // salir de una fabricación pide confirmar, sin cantidades
   await tarjeta.getByRole('button', { name: 'Salir de la orden' }).click()
-  const d = page.getByRole('dialog', { name: '¿Cuánto envasaste?' })
-  await expect(d.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
   await page.screenshot({ path: 'test-results/planta-salir-1180.png', fullPage: true })
-  await d.getByLabel('Laura Paz').fill('30')
-  await d.getByRole('button', { name: 'Confirmar' }).click()
+  await page.getByRole('dialog', { name: 'Confirmar' }).getByRole('button', { name: 'Confirmar' }).click()
 
-  await expect(mias.getByText('No tenés tareas en curso.')).toBeVisible()
-  expect(llamadas.at(-1)).toMatchObject({
-    p_id: 'V1',
-    p_accion: 'salir',
-    p_cantidades: [{ empleado_id: 'E1', cantidad: 30, unidad: 'L' }],
-  })
+  await expect(mias.getByRole('article', { name: /Lavandina · 800 L/ })).toHaveCount(0)
+  expect(llamadas.at(-1)).toMatchObject({ p_id: 'F2', p_accion: 'salir', p_empleado_id: 'E1' })
   // sigue en curso para sumarse (Rosa continúa)
   await expect(enCurso.getByText('Con: Rosa Díaz')).toBeVisible()
 })

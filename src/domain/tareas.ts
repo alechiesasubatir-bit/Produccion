@@ -60,6 +60,8 @@ export function clasificarTareas(
   empleadoId: string,
   tanque?: string | null,
 ): { mias: Tarea[]; enControl: Tarea[]; enCurso: Tarea[]; disponibles: Tarea[] } {
+  // La tablet es de las fabricantes: envasados y fraccionados los maneja la encargada desde el panel.
+  tareas = tareas.filter((t) => t.entidad === 'fabricacion')
   return {
     mias: ordenar(
       tareas.filter((t) => esMia(t, empleadoId) && t.estado !== 'en_control'),
@@ -67,7 +69,7 @@ export function clasificarTareas(
     ),
     // En control: de todas, sin importar quién la fabricó.
     enControl: ordenar(
-      tareas.filter((t) => t.entidad === 'fabricacion' && t.estado === 'en_control'),
+      tareas.filter((t) => t.estado === 'en_control'),
       tanque,
     ),
     enCurso: ordenar(

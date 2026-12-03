@@ -13,11 +13,10 @@ import { AnilloInactividad } from './AnilloInactividad'
 import { Confirmacion } from './Confirmacion'
 import { MisTareas } from './MisTareas'
 import { QuienTrabaja, type OperariaFila } from './QuienTrabaja'
-import { useInactividad } from './useInactividad'
+import { INACTIVIDAD_MS, useInactividad } from './useInactividad'
 import { PulsoVivo } from '../ui/PulsoVivo'
 import './planta.css'
 
-const INACTIVIDAD_MS = 30_000
 const MANTENER_LOGO_MS = 2_000
 
 const cargarOperarias = () =>
@@ -178,7 +177,6 @@ export function PlantaApp({ embebida = false }: { embebida?: boolean } = {}) {
             cargadoEn={cargadoEn}
             aviso={aviso}
             recargaMp={recargaMp}
-            recargaConsumibles={cargadoEn}
             operarias={operarias.datos}
             onAccion={(t, a, c) => void accionar(t, a, c)}
             onControlado={controlado}

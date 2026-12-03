@@ -20,15 +20,17 @@ insert into _tap (l) select throws_ok(
 
 -- 3-4. no se inicia ni se suma a un envasado sin tanque
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 insert into _tap (l) select is(
   produccion.accion('envasado', '00000000-0000-0000-0000-0000000000b2', 'iniciar',
-    '00000000-0000-0000-0000-0000000000e1')->>'codigo',
+    '00000000-0000-0000-0000-0000000000e2', null, null, '00000000-0000-0000-0000-0000000000e4')->>'codigo',
   'SIN_TANQUE', 'iniciar un envasado sin fabricación: SIN_TANQUE');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 insert into _tap (l) select is(
   produccion.accion('envasado', '00000000-0000-0000-0000-0000000000b2', 'sumarse',
-    '00000000-0000-0000-0000-0000000000e1')->>'codigo',
+    '00000000-0000-0000-0000-0000000000e2', null, null, '00000000-0000-0000-0000-0000000000e4')->>'codigo',
   'SIN_TANQUE', 'sumarse a un envasado sin fabricación: SIN_TANQUE');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 
 -- 5. la planta no crea granel de stock
 insert into _tap (l) select is(
@@ -88,17 +90,19 @@ insert into produccion.envasados (id, fabricacion_id, presentacion_id, cantidad,
 select '00000000-0000-0000-0000-0000000000b3', f.id, '00000000-0000-0000-0000-0000000000f1', 200, 'cola'
 from produccion.fabricaciones f where f.lote = 'L-STK-1';
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 insert into _tap (l) select is(
   produccion.accion('envasado', '00000000-0000-0000-0000-0000000000b3', 'iniciar',
-    '00000000-0000-0000-0000-0000000000e1')->>'estado',
+    '00000000-0000-0000-0000-0000000000e2', null, null, '00000000-0000-0000-0000-0000000000e4')->>'estado',
   'activo', 'el envasado sobre granel de stock se inicia');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 insert into _tap (l) select is(
   produccion.accion('envasado', '00000000-0000-0000-0000-0000000000b3', 'finalizar',
-    '00000000-0000-0000-0000-0000000000e1',
-    null, '[{"empleado_id":"00000000-0000-0000-0000-0000000000e1","cantidad":200,"unidad":"L"}]'::jsonb
-  )->>'fabricacion_cerrada',
+    '00000000-0000-0000-0000-0000000000e2',
+    null, '[{"empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":200,"unidad":"L"}]'::jsonb
+  , '00000000-0000-0000-0000-0000000000e4')->>'fabricacion_cerrada',
   'true', 'al finalizar el envasado se cierra la fabricación de stock');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 reset role;
 insert into _tap (l) select is(
   (select estado from produccion.fabricaciones where lote = 'L-STK-1'),
@@ -224,35 +228,37 @@ insert into _tap (l) select is(
   )->>'codigo', 'NO_AUTORIZADO', 'crear_envasado_documento desde planta: NO_AUTORIZADO');
 
 -- 33-38. cargar_consumible desde planta
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 insert into _tap (l) select is(
   produccion.cargar_consumible(
     (select id from produccion.consumibles where entidad_id = (select v from _ids where k = 'env1') and orden = 1),
-    'LC-1', '00000000-0000-0000-0000-0000000000e1')->>'codigo',
+    'LC-1', '00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e4')->>'codigo',
   'TRANSICION_INVALIDA', 'cargar_consumible en un envasado en cola: TRANSICION_INVALIDA');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 insert into _tap (l) select is(
   produccion.accion('envasado', (select v from _ids where k = 'env1'), 'iniciar',
-    '00000000-0000-0000-0000-0000000000e1')->>'estado',
+    '00000000-0000-0000-0000-0000000000e2', null, null, '00000000-0000-0000-0000-0000000000e4')->>'estado',
   'activo', 'el envasado del documento se inicia');
 insert into _tap (l) select is(
   produccion.cargar_consumible(
     (select id from produccion.consumibles where entidad_id = (select v from _ids where k = 'env1') and orden = 1),
-    'LC-1', '00000000-0000-0000-0000-0000000000e1')->>'ok',
+    'LC-1', '00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e4')->>'ok',
   'true', 'cargar_consumible por la operaria que participa: ok');
 insert into _tap (l) select is(
   (select lote || '/' || cargado_por::text from produccion.consumibles
    where entidad_id = (select v from _ids where k = 'env1') and orden = 1),
-  'LC-1/00000000-0000-0000-0000-0000000000e1', 'el consumible guarda lote y cargado_por');
+  'LC-1/00000000-0000-0000-0000-0000000000e2', 'el consumible guarda lote y cargado_por');
 insert into _tap (l) select is(
   produccion.cargar_consumible(
     (select id from produccion.consumibles where entidad_id = (select v from _ids where k = 'env1') and orden = 2),
-    'LC-2', '00000000-0000-0000-0000-0000000000e2')->>'codigo',
+    'LC-2', '00000000-0000-0000-0000-0000000000e5', '00000000-0000-0000-0000-0000000000e4')->>'codigo',
   'NO_PARTICIPA', 'cargar_consumible por quien no participa: NO_PARTICIPA');
 select produccion.cargar_consumible(
   (select id from produccion.consumibles where entidad_id = (select v from _ids where k = 'env1') and orden = 2),
-  'LC-2', '00000000-0000-0000-0000-0000000000e1');
+  'LC-2', '00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e4');
 select produccion.cargar_consumible(
   (select id from produccion.consumibles where entidad_id = (select v from _ids where k = 'env1') and orden = 2),
-  '   ', '00000000-0000-0000-0000-0000000000e1');
+  '   ', '00000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000000e4');
 insert into _tap (l) select ok(
   (select lote is null from produccion.consumibles
    where entidad_id = (select v from _ids where k = 'env1') and orden = 2),
@@ -261,6 +267,7 @@ insert into _tap (l) select ok(
   (select cargado_por is null and cargado_at is null from produccion.consumibles
    where entidad_id = (select v from _ids where k = 'env1') and orden = 2),
   'lote vacío en cargar_consumible: no deja quién ni cuándo');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 
 -- 39-40. editar la cantidad con el envasado activo
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
@@ -324,12 +331,13 @@ insert into _tap (l) select is(
 
 -- 49. finalizar sin lotes de consumibles cargados es válido
 set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 insert into _tap (l) select is(
   produccion.accion('envasado', (select v from _ids where k = 'env1'), 'finalizar',
-    '00000000-0000-0000-0000-0000000000e1', null,
-    '[{"empleado_id":"00000000-0000-0000-0000-0000000000e1","cantidad":35,"unidad":"L"}]'::jsonb)->>'estado',
+    '00000000-0000-0000-0000-0000000000e2', null,
+    '[{"empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":35,"unidad":"L"}]'::jsonb, '00000000-0000-0000-0000-0000000000e4')->>'estado',
   'finalizado', 'finalizar con consumibles sin lote: ok');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 
 -- 50. cerrado no se edita
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ROLES_PERSONA, type RolPersona } from '../../domain/roles'
 import { mensajeError } from '../../lib/errores'
 import { useEnLinea } from '../../lib/useEnLinea'
 import {
   altaOperaria,
   cambiarActiva,
+  cambiarRol,
   listarFuncionarios,
   listarOperarias,
   type Funcionario,
@@ -24,6 +26,7 @@ export function Operarias() {
   const [elegida, setElegida] = useState<Funcionario | null>(null)
   const [categoria, setCategoria] = useState('')
   const [color, setColor] = useState(COLORES[0])
+  const [rol, setRol] = useState<RolPersona>('operaria')
   const [errores, setErrores] = useState<Record<string, string>>({})
 
   const cargar = useCallback(() => {
@@ -54,6 +57,7 @@ export function Operarias() {
     setAgregando(false)
     setElegida(null)
     setCategoria('')
+    setRol('operaria')
     setErrores({})
   }
 
@@ -63,7 +67,7 @@ export function Operarias() {
     if (!HEX.test(color)) e.color = 'Color inválido.'
     setErrores(e)
     if (Object.keys(e).length) return
-    const r = await altaOperaria({ empleado_id: elegida.id, categoria: categoria.trim(), color_avatar: color })
+    const r = await altaOperaria({ empleado_id: elegida.id, categoria: categoria.trim(), color_avatar: color, rol })
     if (r.error) {
       setAviso(mensajeError(r.error).texto)
       cargar()
@@ -136,6 +140,16 @@ export function Operarias() {
                 <input id="op-cat" value={categoria} onChange={(e) => setCategoria(e.target.value)} />
               </div>
               <div className="campo">
+                <label htmlFor="op-rol">Rol</label>
+                <select id="op-rol" value={rol} onChange={(e) => setRol(e.target.value as RolPersona)}>
+                  {ROLES_PERSONA.map((r) => (
+                    <option key={r.valor} value={r.valor}>
+                      {r.texto}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="campo">
                 <label htmlFor="op-color">Color</label>
                 <input id="op-color" className="mono" value={color} onChange={(e) => setColor(e.target.value)} />
                 {errores.color && <span className="campo-error">{errores.color}</span>}
@@ -158,6 +172,7 @@ export function Operarias() {
           <tr>
             <th scope="col">Nombre</th>
             <th scope="col">Categoría</th>
+            <th scope="col">Rol</th>
             <th scope="col">Color</th>
             <th scope="col">
               <span className="sr-only">Acciones</span>
@@ -169,6 +184,24 @@ export function Operarias() {
             <tr key={o.empleado_id} className={o.activo ? '' : 'inactiva'}>
               <td>{o.nombre}</td>
               <td>{o.categoria ?? '—'}</td>
+              <td>
+                <select
+                  aria-label={`Rol de ${o.nombre}`}
+                  value={o.rol}
+                  disabled={!enLinea}
+                  onChange={async (e) => {
+                    const r = await cambiarRol(o.empleado_id, e.target.value as RolPersona)
+                    setAviso(r.error ? mensajeError(r.error).texto : null)
+                    cargar()
+                  }}
+                >
+                  {ROLES_PERSONA.map((r) => (
+                    <option key={r.valor} value={r.valor}>
+                      {r.texto}
+                    </option>
+                  ))}
+                </select>
+              </td>
               <td>
                 <span className="muestra-color">
                   <i style={{ background: o.color_avatar ?? 'transparent' }} aria-hidden="true" />

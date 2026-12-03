@@ -154,12 +154,10 @@ const base = {
 }
 
 describe('Consumibles en MisTareas', () => {
-  it('muestra el checklist, el título con la descripción y el lote del documento; Finalizar queda habilitado', async () => {
+  it('la tablet ya no muestra el envasado ni su checklist de consumibles', () => {
     render(<MisTareas {...base} tareas={[tarea()]} />)
-    expect(await screen.findByRole('textbox', { name: 'Lote de 300001' })).toBeInTheDocument()
-    expect(screen.getAllByText('Limpiador Prueba x 1.5 L · 630').length).toBeGreaterThan(0)
-    expect(screen.getByText('Lote doc. LD-9')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Finalizar' })).toBeEnabled()
+    expect(screen.queryByRole('textbox', { name: 'Lote de 300001' })).toBeNull()
+    expect(m.cargarConsumiblesDe).not.toHaveBeenCalled()
   })
 
   it('sin consumibles no hay checklist', () => {

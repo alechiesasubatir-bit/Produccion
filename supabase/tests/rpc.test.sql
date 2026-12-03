@@ -30,6 +30,9 @@ insert into produccion.envasados (id, fabricacion_id, presentacion_id, cantidad,
   ('00000000-0000-0000-0000-0000000000ac', '00000000-0000-0000-0000-0000000000b7', '00000000-0000-0000-0000-0000000000f1', 3, 'activo', '00000000-0000-0000-0000-0000000000e2');
 
 -- Como tablet ---------------------------------------------------------------
+-- E3 (baja) como fabricante: así la tablet llega al chequeo de OPERARIA_INACTIVA (026 mira el rol antes)
+update produccion.operarias set rol = 'fabricante' where empleado_id = '00000000-0000-0000-0000-0000000000e3';
+
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 
@@ -91,23 +94,26 @@ insert into _tap (l) select ok(
   'segunda finalización: TRANSICION_INVALIDA con "ya la finalizó Laura Paz a las HH:MM"');
 
 -- 8. envasar con el tanque todavía fabricando
+-- el envasado lo registra la encargada por la operaria (026)
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 insert into _tap (l) select is(
   produccion.accion('envasado', '00000000-0000-0000-0000-0000000000a0', 'iniciar',
-    '00000000-0000-0000-0000-0000000000e1')->>'codigo',
+    '00000000-0000-0000-0000-0000000000e5', null, null, '00000000-0000-0000-0000-0000000000e4')->>'codigo',
   'TANQUE_NO_LISTO', 'envasado no inicia si la fabricación no está para_envasar');
 
 -- 9. operaria ya envasando
 select produccion.accion('envasado', '00000000-0000-0000-0000-0000000000aa', 'iniciar',
-  '00000000-0000-0000-0000-0000000000e1');
+  '00000000-0000-0000-0000-0000000000e5', null, null, '00000000-0000-0000-0000-0000000000e4');
 insert into _tap (l) select is(
   produccion.accion('envasado', '00000000-0000-0000-0000-0000000000ab', 'iniciar',
-    '00000000-0000-0000-0000-0000000000e1')->>'codigo',
+    '00000000-0000-0000-0000-0000000000e5', null, null, '00000000-0000-0000-0000-0000000000e4')->>'codigo',
   'OPERARIA_OCUPADA', 'una operaria no puede estar en dos envasados activos');
 
 -- 10. sobre-envasado cierra la fabricación (10 L, 3 × 5L)
 select set_config('t.r', produccion.accion('envasado', '00000000-0000-0000-0000-0000000000ac', 'finalizar',
   '00000000-0000-0000-0000-0000000000e2', null,
-  '[{"empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":15,"unidad":"L"}]')::text, true);
+  '[{"empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":15,"unidad":"L"}]'::jsonb, '00000000-0000-0000-0000-0000000000e4')::text, true);
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 insert into _tap (l) select is(
   (current_setting('t.r')::jsonb->>'fabricacion_cerrada') || '/' ||
   (select estado from produccion.fabricaciones where id = '00000000-0000-0000-0000-0000000000b7'),

@@ -609,3 +609,48 @@
   font-family: var(--mono);
   color: var(--tinta);
 }
+
+/* asignar, sumar y sacar operarias de un envasado o fraccionado */
+.modal-asignar {
+  width: min(460px, 100%);
+}
+
+.asignar-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.asignar-opcion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  cursor: pointer;
+}
+
+.asignar-opcion.ocupada {
+  color: var(--tinta-2);
+  background: var(--papel);
+  cursor: not-allowed;
+}
+
+.asignar-nombre {
+  font-weight: 600;
+}
+
+.asignar-donde {
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.modal-declarar {
+  width: min(560px, 100%);
+  padding-bottom: 12px;
+}

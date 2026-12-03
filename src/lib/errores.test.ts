@@ -3,6 +3,9 @@ import { mensajeError } from './errores'
 import { fetchAll } from './fetchAll'
 
 describe('mensajeError', () => {
+  it('ROL_NO_PERMITIDO', () => {
+    expect(mensajeError({ codigo: 'ROL_NO_PERMITIDO' }).texto).toBe('Eso no se puede hacer desde acá.')
+  })
   it('PIN incorrecto', () => {
     expect(mensajeError({ message: 'PIN_INCORRECTO' })).toEqual({
       codigo: 'PIN_INCORRECTO',

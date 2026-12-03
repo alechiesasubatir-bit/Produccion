@@ -3,12 +3,14 @@ import { useSearchParams } from 'react-router-dom'
 import { useRealtime } from '../lib/useRealtime'
 import { useTanques } from '../pages/ParedTanques'
 import { DetalleTanque } from './DetalleTanque'
+import { useModoPanel } from './modo'
 import { NuevaOrden } from './NuevaOrden'
 import { cargarFlujo, cargarOperarias } from './datosFlujo'
 import { Sinoptico } from './planta/Sinoptico'
 
 // Pestaña «Planta»: el sinóptico de los tanques; al elegir uno se abre su panel encima, a la derecha.
 export function Tanques() {
+  const esEncargada = useModoPanel().modo === 'encargada'
   const tanques = useTanques()
   // la orden activa de cada tanque (operarias, cronómetro, etapas) sale del flujo en vivo
   const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles'])
@@ -65,7 +67,7 @@ export function Tanques() {
           cargadoEn={cargadoEn}
           elegido={elegido}
           onElegir={setElegido}
-          onUsar={setNuevaEn}
+          onUsar={esEncargada ? undefined : setNuevaEn}
         />
       )}
       {fila && (
@@ -73,22 +75,24 @@ export function Tanques() {
           key={fila.tanque_id}
           tanque={fila}
           onCerrar={() => setElegido(null)}
-          onNuevaOrden={(id) => setNuevaEn(id)}
-          onCargarEnvasado={(fabId) => setEnvasarFab(fabId)}
+          onNuevaOrden={esEncargada ? undefined : (id) => setNuevaEn(id)}
+          onCargarEnvasado={esEncargada ? undefined : (fabId) => setEnvasarFab(fabId)}
           onCambio={() => tanques.recargar()}
         />
       )}
-      <NuevaOrden
-        abierta={nuevaEn !== null || envasarFab !== null}
-        tipoInicial={envasarFab ? 'envasado' : 'fabricacion'}
-        tanqueInicial={nuevaEn ?? undefined}
-        fabricacionInicial={envasarFab ?? undefined}
-        onCerrar={cerrarNueva}
-        onCreada={() => {
-          cerrarNueva()
-          tanques.recargar()
-        }}
-      />
+      {!esEncargada && (
+        <NuevaOrden
+          abierta={nuevaEn !== null || envasarFab !== null}
+          tipoInicial={envasarFab ? 'envasado' : 'fabricacion'}
+          tanqueInicial={nuevaEn ?? undefined}
+          fabricacionInicial={envasarFab ?? undefined}
+          onCerrar={cerrarNueva}
+          onCreada={() => {
+            cerrarNueva()
+            tanques.recargar()
+          }}
+        />
+      )}
     </div>
   )
 }

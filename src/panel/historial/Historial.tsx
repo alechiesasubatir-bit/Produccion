@@ -58,7 +58,16 @@ const COLUMNAS: Columna[] = [
   { clave: 'litros', titulo: 'Cant./Litros', celda: cantidad },
   { clave: 'lote', titulo: 'Lote', celda: (f) => f.lote ?? '—' },
   { clave: 'tanque_codigo', titulo: 'Tanque', celda: (f) => f.tanque_codigo ?? '—' },
-  { clave: 'operaria_1_nombre', titulo: 'Operaria(s)', celda: (f) => nombresOperarias(f) || '—' },
+  {
+    clave: 'operaria_1_nombre',
+    titulo: 'Operaria(s)',
+    celda: (f) => (
+      <>
+        {nombresOperarias(f) || '—'}
+        {f.registro && <div className="apagado">{`registró: ${f.registro}`}</div>}
+      </>
+    ),
+  },
   { clave: 'inicio', titulo: 'Inicio', celda: (f) => fechaHora(f.inicio) },
   { clave: 'fin', titulo: 'Fin', celda: (f) => fechaHora(f.fin) },
   { clave: 'min_efectivos', titulo: 'Efectivo', celda: (f) => minutos(f.min_efectivos) },
@@ -77,6 +86,7 @@ const CSV: ColumnaCSV<FilaCSV>[] = [
   { titulo: 'Lote', valor: ({ fila: f }) => f.lote },
   { titulo: 'Tanque', valor: ({ fila: f }) => f.tanque_codigo },
   { titulo: 'Operaria(s)', valor: ({ fila: f }) => nombresOperarias(f) },
+  { titulo: 'Registró', valor: ({ fila: f, repetida }) => (repetida ? null : f.registro) },
   { titulo: 'Inicio', valor: ({ fila: f }) => fechaHora(f.inicio) },
   { titulo: 'Fin', valor: ({ fila: f }) => fechaHora(f.fin) },
   { titulo: 'Minutos efectivos', valor: ({ fila: f, repetida }) => (repetida || f.min_efectivos === null ? null : Math.round(f.min_efectivos)) },

@@ -82,6 +82,7 @@ export function crearFetchDemo(sim: Simulador, onCambio: () => void): typeof fet
           args.p_accion as Accion,
           texto('p_empleado_id'),
           (args.p_cantidades ?? null) as CantidadDeclarada[] | null,
+          texto('p_registra'),
         )
       } else if (ruta === 'rpc/corregir_cantidad') {
         r = sim.corregirCantidad(String(args.p_participacion_id), Number(args.p_cantidad), texto('p_unidad'))
@@ -122,7 +123,7 @@ export function crearFetchDemo(sim: Simulador, onCambio: () => void): typeof fet
       } else if (ruta === 'rpc/crear_fraccionado_documento') {
         r = sim.crearFraccionadoDocumento((args.p_frac ?? {}) as Fila, (args.p_consumibles ?? []) as Fila[])
       } else if (ruta === 'rpc/cargar_consumible') {
-        r = sim.cargarConsumible(String(args.p_id), texto('p_lote'), texto('p_empleado_id'))
+        r = sim.cargarConsumible(String(args.p_id), texto('p_lote'), texto('p_empleado_id'), texto('p_registra'))
       } else if (ruta === 'rpc/pausa_general') {
         r = sim.pausaGeneral((args.p_cantidades ?? null) as Fila[] | null)
       } else if (ruta === 'rpc/arranque_general') {

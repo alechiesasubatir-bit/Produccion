@@ -1,0 +1,142 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { EstadoTanqueFila } from '../pages/ParedTanques'
+import { DetalleTanque } from './DetalleTanque'
+import { ModoPanelProvider, type ModoPanel } from './modo'
+
+const m = vi.hoisted(() => ({
+  accionPorOperaria: vi.fn(),
+  accionPanel: vi.fn(),
+  cargarCandidatas: vi.fn(),
+  participaciones: [] as unknown[],
+}))
+
+vi.mock('../lib/supabase', () => ({ db: {}, supabase: {}, fetchAll: vi.fn() }))
+vi.mock('../lib/acciones', () => ({ accionPorOperaria: m.accionPorOperaria, accionPanel: m.accionPanel }))
+vi.mock('./datosFlujo', () => ({ cargarCandidatas: m.cargarCandidatas }))
+vi.mock('./datosTanque', () => ({
+  cargarRecorrido: () => Promise.resolve([]),
+  cargarFabricacion: () => Promise.resolve(null),
+  cargarParticipaciones: () => Promise.resolve(m.participaciones),
+  cargarOperariasLegacy: () => Promise.resolve([]),
+  cargarMpPorOperaria: () => Promise.resolve(new Map()),
+  cargarEsperadoEnvasado: () => Promise.resolve(null),
+  cargarControles: () => Promise.resolve([]),
+}))
+vi.mock('../lib/useRealtime', () => ({ useCambios: () => {}, useRealtime: vi.fn() }))
+vi.mock('./QrTanque', () => ({ QrTanque: () => null }))
+vi.mock('./TablaMp', () => ({ TablaMp: () => null }))
+vi.mock('./ControlesOrden', () => ({ ControlesOrden: () => null }))
+
+const OK = { ok: true, fabricacionCerrada: false }
+const tanque = (estado: EstadoTanqueFila['estado']): EstadoTanqueFila => ({
+  tanque_id: 't1',
+  codigo: 'T-01',
+  producto_tipo: null,
+  capacidad_l: 2000,
+  orden: 1,
+  estado,
+  fabricacion_id: 'fab1',
+  producto_id: null,
+  producto: 'Lavandina',
+  color: null,
+  litros: 1000,
+  litros_restantes: 500,
+  envasado_id: 'v1',
+  operaria_id: null,
+  inicio: null,
+})
+const part = (empleado_id: string, nombre: string, hasta: string | null = null) => ({ id: `p-${empleado_id}`, empleado_id, nombre, desde: '2026-10-21T10:00:00Z', hasta })
+const encargada: ModoPanel = { modo: 'encargada', encargada: { empleado_id: 'E1', nombre: 'Marta Sol' }, olvidar: vi.fn() }
+
+const montar = (estado: EstadoTanqueFila['estado'], modo: ModoPanel = encargada) =>
+  render(
+    <ModoPanelProvider valor={modo}>
+      <DetalleTanque tanque={tanque(estado)} onCerrar={() => {}} onCambio={() => {}} />
+    </ModoPanelProvider>,
+  )
+const clic = async (nombre: string | RegExp) => act(async () => fireEvent.click(screen.getByRole('button', { name: nombre })))
+
+describe('DetalleTanque: envasado de la encargada', () => {
+  beforeEach(() => {
+    m.accionPorOperaria.mockReset().mockResolvedValue(OK)
+    m.accionPanel.mockReset()
+    m.cargarCandidatas.mockReset().mockResolvedValue([{ empleado_id: 'e6', nombre: 'Ana Rey', ocupadaEn: null }])
+    m.participaciones = [part('e1', 'Vieja Salida', '2026-10-21T09:00:00Z'), part('e2', 'Laura Paz'), part('e5', 'Inés Gil')]
+  })
+
+  it('pausa por la primera operaria activa de la orden (no por accionPanel)', async () => {
+    montar('envasando')
+    await clic('Pausar')
+    expect(m.accionPorOperaria).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', accion: 'pausar', empleadoId: 'e2', registra: 'E1' })
+    expect(m.accionPanel).not.toHaveBeenCalled()
+  })
+
+  it('finaliza declarando la cantidad de las que siguen', async () => {
+    montar('envasando')
+    await clic('Finalizar')
+    const c = screen.getByRole('dialog', { name: '¿Cuánto envasó cada una?' })
+    const campos = within(c).getAllByRole('textbox')
+    expect(campos).toHaveLength(2)
+    fireEvent.change(campos[0], { target: { value: '30' } })
+    fireEvent.change(campos[1], { target: { value: '20' } })
+    await act(async () => fireEvent.click(within(c).getByRole('button', { name: 'Confirmar' })))
+    expect(m.accionPorOperaria).toHaveBeenCalledWith({
+      entidad: 'envasado',
+      id: 'v1',
+      accion: 'finalizar',
+      empleadoId: 'e2',
+      cantidades: [
+        { empleadoId: 'e2', cantidad: 30, unidad: 'L' },
+        { empleadoId: 'e5', cantidad: 20, unidad: 'L' },
+      ],
+      registra: 'E1',
+    })
+  })
+
+  it('reanuda eligiendo quién', async () => {
+    m.participaciones = []
+    montar('env_pausado')
+    await clic('Reanudar')
+    const d = screen.getByRole('dialog', { name: '¿Quién reanuda?' })
+    fireEvent.click(within(d).getByRole('radio', { name: /Ana Rey/ }))
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Confirmar' })))
+    expect(m.accionPorOperaria).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', accion: 'reanudar', empleadoId: 'e6', registra: 'E1' })
+  })
+
+  it('en cola ofrece Asignar operarias en lugar de Iniciar', async () => {
+    montar('cola_env')
+    expect(screen.queryByRole('button', { name: 'Iniciar' })).not.toBeInTheDocument()
+    await clic('Asignar operarias')
+    const d = screen.getByRole('dialog', { name: 'Asignar operarias' })
+    fireEvent.click(within(d).getByRole('checkbox', { name: /Ana Rey/ }))
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Confirmar' })))
+    expect(m.accionPorOperaria).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', accion: 'iniciar', empleadoId: 'e6', registra: 'E1' })
+  })
+
+  it('encargada: finalizar sin operarias avisa y no acciona (sin empleado volvería a «¿Quién sos?»)', async () => {
+    m.participaciones = []
+    montar('envasando')
+    await clic('Finalizar')
+    expect(screen.getByRole('alert')).toHaveTextContent('Asigná operarias primero.')
+    expect(m.accionPanel).not.toHaveBeenCalled()
+    expect(m.accionPorOperaria).not.toHaveBeenCalled()
+    expect(encargada.modo === 'encargada' && encargada.olvidar).not.toHaveBeenCalled()
+  })
+
+  it('el administrador cierra sin operarias por el panel', async () => {
+    m.participaciones = []
+    m.accionPanel.mockResolvedValue(OK)
+    montar('envasando', { modo: 'admin' })
+    await clic('Finalizar')
+    expect(m.accionPanel).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', accion: 'finalizar' })
+  })
+
+  it('el administrador pausa por el panel, sin operaria', async () => {
+    m.accionPanel.mockResolvedValue(OK)
+    montar('envasando', { modo: 'admin' })
+    await clic('Pausar')
+    expect(m.accionPanel).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', accion: 'pausar' })
+    expect(m.accionPorOperaria).not.toHaveBeenCalled()
+  })
+})

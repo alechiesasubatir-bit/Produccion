@@ -57,12 +57,26 @@ function tarea(over: Partial<Tarea> = {}): Tarea {
 
 describe('clasificarTareas', () => {
   it('una tarea donde soy operaria_2 es mía', () => {
-    const t = tarea({ entidad: 'envasado', estado: 'activo', operaria_1: 'E2', operaria_2: 'E1' })
+    const t = tarea({ estado: 'fabricando', operaria_1: 'E2', operaria_2: 'E1' })
     expect(clasificarTareas([t], 'E1').mias).toEqual([t])
   })
 
+  it('ignora envasados y fraccionados en las cuatro listas', () => {
+    const env = tarea({ entidad: 'envasado', estado: 'activo', operaria_1: 'E1', operarias: [op('E1')] })
+    const fra = tarea({ entidad: 'fraccionado', estado: 'cola', listo: true })
+    const otro = tarea({ entidad: 'envasado', estado: 'pausado', operaria_1: 'E2', operarias: [op('E2')] })
+    const r = clasificarTareas([env, fra, otro], 'E1')
+    expect(r).toEqual({ mias: [], enControl: [], enCurso: [], disponibles: [] })
+  })
+
+  it('una fabricante con dos fabricaciones propias las tiene ambas en mias', () => {
+    const a = tarea({ estado: 'fabricando', corriendo: true, operaria_1: 'E1', operarias: [op('E1')] })
+    const b = tarea({ estado: 'pausada', operaria_1: 'E1', operarias: [op('E1')] })
+    expect(clasificarTareas([a, b], 'E1').mias).toHaveLength(2)
+  })
+
   it('una cola que todavía no está lista no es disponible', () => {
-    const t = tarea({ entidad: 'envasado', listo: false })
+    const t = tarea({ listo: false })
     expect(clasificarTareas([t], 'E1').disponibles).toEqual([])
   })
 
@@ -152,7 +166,7 @@ const op = (id: string) => ({ empleado_id: id, nombre: id, desde: '2026-10-21T10
 
 describe('clasificación por participación', () => {
   it('separa mías, en curso ajenas y disponibles', () => {
-    const mia = tarea({ estado: 'activo', entidad: 'envasado', operarias: [op('E1'), op('E2')] })
+    const mia = tarea({ estado: 'fabricando', operarias: [op('E1'), op('E2')] })
     const ajena = tarea({ estado: 'fabricando', operarias: [op('E2')] })
     const cola = tarea({ estado: 'cola' })
     const r = clasificarTareas([mia, ajena, cola], 'E1')

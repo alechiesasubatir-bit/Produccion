@@ -145,7 +145,7 @@ type Consumible = {
 // Pausa general (produccion.pausas_generales) y las órdenes que tomó (produccion.pausa_general_ordenes).
 type PausaGeneral = { id: string; inicio: number; fin: number | null; iniciada_por: string; terminada_por: string | null }
 type PausaOrden = { pausa_id: string; entidad: Entidad; entidad_id: string; estaba: 'en_curso' | 'pausada'; operarias: string[] }
-type Evento = { entidad: Entidad; entidad_id: string; accion: string; at: string; empleado_id: string | null; usuario_id: string | null; datos: Fila }
+type Evento = { entidad: Entidad; entidad_id: string; accion: string; at: string; empleado_id: string | null; usuario_id: string | null; registra_empleado: string | null; datos: Fila }
 type Unidad = 'L' | 'kg'
 // Tramo de una operaria en una orden, como produccion.participaciones.
 type Participacion = {
@@ -177,7 +177,7 @@ export type Simulador = {
   avanzar(minutos: number): void
   consultar(tabla: string): Fila[]
   /** Como la RPC accion(). Sin `empleadoId` es la encargada desde el panel (no exige cantidades). */
-  accion(entidad: Entidad, id: string, accion: Accion, empleadoId?: string | null, cantidades?: CantidadDeclarada[] | null): ResultadoAccion
+  accion(entidad: Entidad, id: string, accion: Accion, empleadoId?: string | null, cantidades?: CantidadDeclarada[] | null, registra?: string | null): ResultadoAccion
   insertar(tabla: string, datos: Fila): void
   /** Como la RPC crear_fabricacion_formula: la fabricación y su checklist de MP, todo o nada. */
   crearFormula(fab: Fila, mp: Fila[]): { ok: true; id: string } | Rechazo
@@ -202,7 +202,7 @@ export type Simulador = {
   /** Como la RPC crear_fraccionado_documento. */
   crearFraccionadoDocumento(frac: Fila, consumibles?: Fila[] | null): { ok: true; id: string } | Rechazo
   /** Como la RPC cargar_consumible (sin empleado carga la encargada desde el panel). */
-  cargarConsumible(id: string, lote: string | null, empleadoId?: string | null): { ok: true } | Rechazo
+  cargarConsumible(id: string, lote: string | null, empleadoId?: string | null, registra?: string | null): { ok: true } | Rechazo
   /** Update directo de un envasado, validado como el trigger envasados_validar_edicion. */
   editarEnvasado(id: string, cambios: Fila): { ok: true } | Rechazo
   /** Como la RPC pausa_general: pausa todo lo que está en marcha y saca a las operarias con su cantidad. */
@@ -254,8 +254,8 @@ export function crearSimulador(opts: {
   const elegir = <T,>(lista: T[]): T => lista[Math.floor(azar() * lista.length)]
   const entre = (a: number, b: number) => a + Math.floor(azar() * (b - a + 1))
   const nuevoId = (p: string) => `${p}${++sec}`
-  const evento = (entidad: Entidad, id: string, accion: string, empleado: string | null = null, datos: Fila = {}, usuario: string | null = null) =>
-    eventos.push({ entidad, entidad_id: id, accion, at: new Date(t).toISOString(), empleado_id: empleado, usuario_id: usuario, datos })
+  const evento = (entidad: Entidad, id: string, accion: string, empleado: string | null = null, datos: Fila = {}, usuario: string | null = null, registra: string | null = null) =>
+    eventos.push({ entidad, entidad_id: id, accion, at: new Date(t).toISOString(), empleado_id: empleado, usuario_id: usuario, registra_empleado: registra, datos })
 
   const producto = (id: string | null) => [...PRODUCTOS, ...PRODUCTOS_FRACCIONADO, GRANEL_DOCUMENTO].find((p) => p.id === id)
   const presentacion = (id: string) => PRESENTACIONES.find((p) => p.id === id)!
@@ -280,9 +280,11 @@ export function crearSimulador(opts: {
   }
   // Quien está en una orden abierta (en marcha o pausada) no está libre para otra.
   const ocupadas = () => new Set(partes.filter((p) => p.hasta === null).map((p) => p.empleado_id))
-  const operariaLibre = (): string | null => {
+  // Las fabricaciones son de las fabricantes; envasado y fraccionado, de las operarias (la encargada no opera órdenes).
+  const operariaLibre = (entidad: Entidad): string | null => {
     const o = ocupadas()
-    const libres = OPERARIAS.filter((x) => !o.has(x.empleado_id))
+    const rol = entidad === 'fabricacion' ? 'fabricante' : 'operaria'
+    const libres = OPERARIAS.filter((x) => x.rol === rol && !o.has(x.empleado_id))
     return libres.length ? elegir(libres).empleado_id : null
   }
   const fabAbierta = (tanqueId: string) => fabs.find((f) => f.tanque_id === tanqueId && ABIERTA_FAB.has(f.estado))
@@ -500,7 +502,7 @@ export function crearSimulador(opts: {
     return { ok: true, id: x.id }
   }
 
-  function cargarConsumible(id: string, lote: string | null, empleadoId: string | null = null): { ok: true } | Rechazo {
+  function cargarConsumible(id: string, lote: string | null, empleadoId: string | null = null, registra: string | null = null): { ok: true } | Rechazo {
     const bloqueo = bloqueoPlanta(empleadoId)
     if (bloqueo) return bloqueo
     if (empleadoId !== null && !OPERARIAS.some((o) => o.empleado_id === empleadoId)) return rech('OPERARIA_INACTIVA')
@@ -514,6 +516,7 @@ export function crearSimulador(opts: {
     c.lote = textoONulo(lote)
     c.cargado_por = empleadoId ?? ('operaria_1' in tarea ? tarea.operaria_1 : tarea.operaria)
     c.cargado_at = new Date(t).toISOString()
+    if (registra) evento(c.entidad, c.entidad_id, 'editar', c.cargado_por, { consumible: c.id }, null, registra)
     return { ok: true }
   }
 
@@ -731,7 +734,7 @@ export function crearSimulador(opts: {
     !!c && typeof c.cantidad === 'number' && c.cantidad > 0 && (c.unidad === 'L' || c.unidad === 'kg')
   const rechazo = (codigo: CodigoError, detalle = ''): ResultadoAccion => ({ ok: false, codigo, detalle })
 
-  function accion(entidad: Entidad, id: string, a: Accion, empleadoId: string | null = null, cantidades: CantidadDeclarada[] | null = null): ResultadoAccion {
+  function accion(entidad: Entidad, id: string, a: Accion, empleadoId: string | null = null, cantidades: CantidadDeclarada[] | null = null, registra: string | null = null): ResultadoAccion {
     const lista: Base[] = entidad === 'fabricacion' ? fabs : entidad === 'envasado' ? envs : fracs
     const planta = empleadoId !== null
     const bloqueo = bloqueoPlanta(empleadoId)
@@ -815,7 +818,7 @@ export function crearSimulador(opts: {
       x.estado = fab ? 'fabricando' : 'activo'
       x.inicio ??= t
       const antes = fab ? (x as Fab).operaria : entidad === 'envasado' ? (x as Env).operaria_1 : (x as Frac).operaria
-      const quien = empleadoId ?? operariaLibre()
+      const quien = empleadoId ?? operariaLibre(entidad)
       if (fab) (x as Fab).operaria ??= quien
       else if (entidad === 'envasado') (x as Env).operaria_1 ??= quien
       else (x as Frac).operaria ??= quien
@@ -856,7 +859,7 @@ export function crearSimulador(opts: {
         : a === 'finalizar' && declarado.size
           ? { cantidades: [...declarado.values()].map((c) => ({ empleado_id: c.empleado_id, cantidad: c.cantidad, unidad: c.unidad })) }
           : {}
-    evento(entidad, id, a, empleadoId, datos)
+    evento(entidad, id, a, empleadoId, datos, null, registra)
     return { ok: true, fabricacion_cerrada: cerrada }
   }
 
@@ -1020,7 +1023,7 @@ export function crearSimulador(opts: {
         if (!CORRIENDO.has(x.estado)) continue
         const en = abiertas(entidad, x.id)
         if (en.length >= 1 && en.length < 3 && azar() < 0.012) {
-          const libre = operariaLibre()
+          const libre = operariaLibre(entidad)
           if (libre) accion(entidad, x.id, 'sumarse', libre)
         } else if (en.length >= 2 && azar() < 0.02) {
           const sale = en[en.length - 1].empleado_id
@@ -1082,11 +1085,11 @@ export function crearSimulador(opts: {
     const enCola = fabs.filter((f) => f.estado === 'cola')
     for (const f of enCola) {
       if (enCola.filter((x) => x.estado === 'cola').length > 1 || azar() < 0.01) {
-        if (azar() < 0.1 && operariaLibre()) accion('fabricacion', f.id, 'iniciar')
+        if (azar() < 0.1 && operariaLibre('fabricacion')) accion('fabricacion', f.id, 'iniciar')
       }
     }
-    for (const e of envs) if (e.estado === 'cola' && e.fabricacion_id && azar() < 0.3 && operariaLibre()) accion('envasado', e.id, 'iniciar')
-    for (const x of fracs) if (x.estado === 'cola' && azar() < 0.15 && operariaLibre()) accion('fraccionado', x.id, 'iniciar')
+    for (const e of envs) if (e.estado === 'cola' && e.fabricacion_id && azar() < 0.3 && operariaLibre('envasado')) accion('envasado', e.id, 'iniciar')
+    for (const x of fracs) if (x.estado === 'cola' && azar() < 0.15 && operariaLibre('fraccionado')) accion('fraccionado', x.id, 'iniciar')
     // la operaria va completando el checklist de MP (lote + pesado), de a una
     // (sin MP pendientes no se consume azar: las fabricaciones a mano siguen igual que antes)
     for (const f of fabs) {
@@ -1325,6 +1328,11 @@ export function crearSimulador(opts: {
         min_efectivos: x.inicio === null ? null : x.efectivos,
       }
     }
+    // Quién registró: el primer evento de la orden con registra_empleado.
+    const registro = (entidad: Entidad, id: string) => {
+      const e = eventos.find((y) => y.entidad === entidad && y.entidad_id === id && y.registra_empleado)
+      return e?.registra_empleado ? nombreOperaria(e.registra_empleado) : null
+    }
     const filas: Fila[] = historico.map((h) => ({ ...h }))
     for (const f of fabs) {
       const p = producto(f.producto_id)
@@ -1335,7 +1343,7 @@ export function crearSimulador(opts: {
         inicio: iso(f.inicio), fin: iso(f.fin), created_at: iso(f.creado), ...tiempos(f), dia: dia(f.fin ?? f.inicio ?? f.creado),
         participaciones: participacionesDe('fabricacion', f.id), etiqueta: null,
         controles: controlesDe(f.id).map(({ id: _id, fabricacion_id: _f, firmado_por: _p, firmado_empleado: _e, ...c }) => c),
-        lote_doc: null, consumibles: [], origen: f.origen,
+        lote_doc: null, consumibles: [], origen: f.origen, registro: registro('fabricacion', f.id),
       })
     }
     for (const e of envs) {
@@ -1349,7 +1357,7 @@ export function crearSimulador(opts: {
         operaria_2: e.operaria_2, operaria_2_nombre: e.operaria_2 ? nombreOperaria(e.operaria_2) : null,
         inicio: iso(e.inicio), fin: iso(e.fin), created_at: iso(e.creado), ...tiempos(e), dia: dia(e.fin ?? e.inicio ?? e.creado),
         participaciones: participacionesDe('envasado', e.id), etiqueta: nombreEtiqueta(e.etiqueta_id), controles: [],
-        lote_doc: e.lote, consumibles: consumiblesHistorial('envasado', e.id), origen: null,
+        lote_doc: e.lote, consumibles: consumiblesHistorial('envasado', e.id), origen: null, registro: registro('envasado', e.id),
       })
     }
     for (const x of fracs) {
@@ -1361,7 +1369,7 @@ export function crearSimulador(opts: {
         operaria_1: x.operaria, operaria_1_nombre: x.operaria ? nombreOperaria(x.operaria) : null, operaria_2: null, operaria_2_nombre: null,
         inicio: iso(x.inicio), fin: iso(x.fin), created_at: iso(x.creado), ...tiempos(x), dia: dia(x.fin ?? x.inicio ?? x.creado),
         participaciones: participacionesDe('fraccionado', x.id), etiqueta: nombreEtiqueta(x.etiqueta_id), controles: [],
-        lote_doc: x.lote, consumibles: consumiblesHistorial('fraccionado', x.id), origen: null,
+        lote_doc: x.lote, consumibles: consumiblesHistorial('fraccionado', x.id), origen: null, registro: registro('fraccionado', x.id),
       })
     }
     return filas

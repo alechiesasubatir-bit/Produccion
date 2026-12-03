@@ -31,7 +31,8 @@ export function ColumnaTanque({
   cargadoEn: number
   elegido: boolean
   onElegir: () => void
-  onUsar: () => void
+  /** Sin esto no hay «Usar T-xx» (la encargada no crea órdenes). */
+  onUsar?: () => void
 }) {
   const clave = `tanque-${t.tanque_id}`
   // salta la ficha de datos (no el dibujo con su tramo de cañería, que tiene que quedar alineado)
@@ -87,7 +88,7 @@ export function ColumnaTanque({
           {etapas && <Etapas etapas={etapas} />}
         </span>
       </button>
-      {libre && (
+      {libre && onUsar && (
         <button type="button" className="boton boton-sec col-tanque-usar" onClick={onUsar}>
           Usar {t.codigo}
         </button>

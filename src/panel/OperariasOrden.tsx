@@ -6,6 +6,7 @@ import { corregirCantidad } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
 import { horaMontevideo } from '../lib/hora'
 import { useCambios } from '../lib/useRealtime'
+import { useModoPanel } from './modo'
 import {
   cargarEsperadoEnvasado,
   cargarMpPorOperaria,
@@ -71,6 +72,8 @@ export function OperariasOrden({
   presentacionLitros?: number
   cantidad?: number
 }) {
+  // Corregir cantidades es solo del administrador: la encargada ve la lista sin editar.
+  const soloLectura = useModoPanel().modo === 'encargada'
   const [filas, setFilas] = useState<ParticipacionFila[] | null>(null)
   const [mp, setMp] = useState<Map<string, number>>(new Map())
   const [legacy, setLegacy] = useState<string[]>([])
@@ -208,7 +211,7 @@ export function OperariasOrden({
                               {`${texto(p.cantidad_corregida!, p.unidad)} · corregido por ${p.corregida_por_nombre ?? 'Encargada'}${p.corregida_at ? ` ${hora(p.corregida_at)}` : ''}`}
                             </span>
                           )}{' '}
-                          {cerrada && (
+                          {cerrada && !soloLectura && (
                             <button type="button" className="boton-mini" onClick={() => setEditando(p.id)}>
                               {cantidadEfectiva(p) === null ? 'Cargar' : 'Corregir'}
                             </button>

@@ -21,8 +21,8 @@ function sesionFalsa() {
 }
 
 export const operarias = [
-  { empleado_id: 'E1', nombre: 'Laura Paz', foto_url: null, categoria: 'A', color_avatar: '#db2777', activo: true },
-  { empleado_id: 'E2', nombre: 'Rosa Díaz', foto_url: null, categoria: 'A', color_avatar: '#0284c7', activo: true },
+  { empleado_id: 'E1', nombre: 'Laura Paz', foto_url: null, categoria: 'A', color_avatar: '#db2777', activo: true, rol: 'fabricante' },
+  { empleado_id: 'E2', nombre: 'Rosa Díaz', foto_url: null, categoria: 'A', color_avatar: '#0284c7', activo: true, rol: 'fabricante' },
 ]
 
 export type MpMock = { codigo: string; descripcion: string; cantidad: number }
@@ -48,7 +48,7 @@ type FilaMp = MpMock & { id: string; fabricacion_id: string; orden: number; lote
 export async function simularSupabase(
   page: Page,
   rol: 'planta' | 'panel' = 'planta',
-  // `equipo`: hay un envasado en curso de Rosa Díaz (para sumarse y salir). `tanqueListo`: el tanque T-01 espera envasado.
+  // `equipo`: hay una fabricación en curso de Rosa Díaz (para sumarse y salir). `tanqueListo`: el tanque T-01 espera envasado.
   // `enControl`: F1 ya terminó de fabricarse y espera el control para liberación.
   opciones: { mp?: MpMock[]; equipo?: boolean; tanqueListo?: boolean; enControl?: boolean } = {},
 ) {
@@ -85,14 +85,13 @@ export async function simularSupabase(
   if (opciones.enControl) {
     Object.assign(tarea, { estado: 'en_control', operaria_1: 'E2', inicio: '2026-10-21T09:05:00Z', min_efectivos: 60, control_intento: 1 })
   }
-  // Envasado en curso de otra operaria (solo con `opciones.equipo`).
+  // Fabricación en curso de otra fabricante (solo con `opciones.equipo`): la tablet no maneja envasados.
   const envasadoEquipo = {
     ...tarea,
-    entidad: 'envasado',
-    id: 'V1',
-    estado: 'activo',
-    presentacion: '5L',
-    cantidad: 20,
+    id: 'F2',
+    estado: 'fabricando',
+    tanque_codigo: 'T-02',
+    litros: 800,
     operaria_1: 'E2',
     inicio: '2026-10-21T09:30:00Z',
     min_efectivos: 12,
@@ -100,7 +99,6 @@ export async function simularSupabase(
     created_at: '2026-10-21T09:10:00Z',
     mp_total: 0,
     mp_completas: 0,
-    etiqueta: 'Etiqueta Demo A',
     operarias: [{ empleado_id: 'E2', nombre: 'Rosa Díaz', desde: '2026-10-21T09:30:00Z' }] as OperariaEnOrden[],
   }
   // Lo que la tablet mandó a accion() (para verificar sumarse/salir y las cantidades declaradas).
@@ -235,9 +233,6 @@ export async function simularSupabase(
           envasadoEquipo.operarias.push({ empleado_id: p_empleado_id as string, nombre, desde: new Date().toISOString() })
         }
         if (p_accion === 'salir') {
-          // como accion(): al salir hay que declarar cuánto se envasó
-          const c = llamada.p_cantidades?.find((x) => x.empleado_id === p_empleado_id)
-          if (!c || !(c.cantidad > 0)) return r.fulfill({ json: { ok: false, codigo: 'CANTIDAD_REQUERIDA', detalle: null } })
           envasadoEquipo.operarias = envasadoEquipo.operarias.filter((o) => o.empleado_id !== p_empleado_id)
         }
         return r.fulfill({ json: { ok: true, fabricacion_cerrada: false } })

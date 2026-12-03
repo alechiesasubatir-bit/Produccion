@@ -4,10 +4,11 @@ import { mensajeError } from '../../lib/errores'
 import { useEnLinea } from '../../lib/useEnLinea'
 import { listarUsuarios, setRol, type UsuarioFila } from './datosPersonas'
 
-const ROLES: { valor: '' | 'planta' | 'panel'; texto: string }[] = [
+const ROLES: { valor: '' | 'planta' | 'encargada' | 'panel'; texto: string }[] = [
   { valor: '', texto: 'Sin acceso' },
   { valor: 'planta', texto: 'Planta (tablet)' },
-  { valor: 'panel', texto: 'Panel (encargada)' },
+  { valor: 'encargada', texto: 'Encargada (tablet)' },
+  { valor: 'panel', texto: 'Panel (administración)' },
 ]
 
 export function Usuarios() {
@@ -22,7 +23,7 @@ export function Usuarios() {
   useEffect(cargar, [cargar])
 
   const cambiar = async (u: UsuarioFila, valor: string) => {
-    const r = await setRol(u.id, valor === '' ? null : (valor as 'panel' | 'planta'))
+    const r = await setRol(u.id, valor === '' ? null : (valor as 'panel' | 'planta' | 'encargada'))
     setAviso(r.error ? mensajeError(r.error).texto : null)
     cargar()
   }

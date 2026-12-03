@@ -34,13 +34,13 @@ export function QuienTrabaja({
   onElegir: (o: OperariaFila) => void
 }) {
   const sinMovimiento = useReducedMotion()
-  const ordenadas = [...operarias].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+  const ordenadas = operarias.filter((o) => o.rol === 'fabricante').sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 
   return (
     <section className="quien">
       <h1 className="titulo-planta">¿Quién trabaja?</h1>
       {ordenadas.length === 0 ? (
-        <p className="vacio">No hay operarias habilitadas. Avisá a la encargada.</p>
+        <p className="vacio">Nadie está marcado como fabricante. Pedile a un administrador que lo marque en Configuración → Operarias.</p>
       ) : (
         <div className="quien-grilla">
           {ordenadas.map((o, i) => {

@@ -284,4 +284,25 @@ describe('fetch de la demo (contrato PostgREST sobre el simulador)', () => {
     expect((await db.from('pausas_generales').select('id, inicio').is('fin', null)).data).toEqual([])
     expect(sim.consultar('v_flujo')[0]).toMatchObject({ estado: 'fabricando', operarias: [expect.objectContaining({ empleado_id: 'do2' })] })
   })
+
+  it('accion y cargar_consumible aceptan p_registra y el historial lo muestra', async () => {
+    const { db, sim } = cliente()
+    sim.insertar('fabricaciones', { tanque_id: 'dt1', producto_id: 'dp1', litros: 100, lote: 'L-5' })
+    const fab = sim.consultar('v_flujo')[0].id as string
+    const r = await db.rpc('accion', { p_entidad: 'fabricacion', p_id: fab, p_accion: 'iniciar', p_empleado_id: 'do1', p_registra: 'do14' } as never)
+    expect(r.data).toMatchObject({ ok: true })
+    expect((await db.from('v_historial').select('registro').eq('id', fab)).data).toEqual([expect.objectContaining({ registro: 'Jimena Vega' })])
+    const alta = await db.rpc('crear_envasado_documento', {
+      p_env: { fabricacion_id: null, granel_id: 'dp15', presentacion_id: 'dr7', cantidad: 600, lote: '99002', codigo: '900302', descripcion: 'X', litros_granel: 900, etiqueta_id: null },
+      p_consumibles: [{ codigo: '900202', descripcion: 'Botella', cantidad: 600 }],
+    } as never)
+    const env = (alta.data as { id: string }).id
+    const g = await db.rpc('crear_granel_stock', { p_tanque_id: 'dt2', p_producto_id: 'dp15', p_litros: 900, p_lote: null } as never)
+    await db.from('envasados').update({ fabricacion_id: (g.data as { id: string }).id } as never).eq('id', env)
+    expect(sim.accion('envasado', env, 'iniciar', 'do5').ok).toBe(true)
+    const cid = ((await db.from('consumibles').select('id').eq('entidad_id', env)).data as { id: string }[])[0].id
+    const ok = await db.rpc('cargar_consumible', { p_id: cid, p_lote: 'B-2', p_empleado_id: 'do5', p_registra: 'do14' } as never)
+    expect(ok.data).toEqual({ ok: true })
+    expect((await db.from('v_historial').select('registro').eq('id', env)).data).toEqual([expect.objectContaining({ registro: 'Jimena Vega' })])
+  })
 })

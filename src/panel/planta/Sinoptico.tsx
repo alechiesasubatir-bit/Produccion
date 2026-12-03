@@ -22,7 +22,7 @@ export function Sinoptico({
   cargadoEn: number
   elegido: string | null
   onElegir: (id: string) => void
-  onUsar: (id: string) => void
+  onUsar?: (id: string) => void
 }) {
   const capacidades = tanques.map((t) => Number(t.capacidad_l))
   const min = Math.min(...capacidades)
@@ -53,7 +53,7 @@ export function Sinoptico({
                 cargadoEn={cargadoEn}
                 elegido={elegido === t.tanque_id}
                 onElegir={() => onElegir(t.tanque_id)}
-                onUsar={() => onUsar(t.tanque_id)}
+                onUsar={onUsar && (() => onUsar(t.tanque_id))}
               />
             )
           })}

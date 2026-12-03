@@ -4,6 +4,7 @@ import { textoEventoOperaria } from '../domain/recorrido'
 import { nivelTanque } from '../domain/tanque'
 import { confirmacionPanel, etiquetaPanel } from '../domain/tareas'
 import { accionPanel } from '../lib/acciones'
+import type { OperariaEnOrden } from '../domain/participaciones'
 import { mensajeError } from '../lib/errores'
 import type { EstadoTanqueFila } from '../pages/ParedTanques'
 import { Chip } from '../ui/Chip'
@@ -11,8 +12,10 @@ import { Tanque } from '../ui/Tanque'
 import { TablaMp } from './TablaMp'
 import { ControlesOrden } from './ControlesOrden'
 import { DialogoControl } from './DialogoControl'
+import { useGestionOperarias } from './GestionOperarias'
 import { EditarEnvasado } from './EditarEnvasado'
-import { cargarControles, cargarFabricacion, cargarRecorrido, type DatosFabricacion, type EventoRecorrido } from './datosTanque'
+import { cargarControles, cargarFabricacion, cargarParticipaciones, cargarRecorrido, type DatosFabricacion, type EventoRecorrido } from './datosTanque'
+import { useModoPanel } from './modo'
 import { OperariasOrden } from './OperariasOrden'
 import { QrTanque } from './QrTanque'
 
@@ -44,6 +47,7 @@ function Acciones({
   id,
   estado,
   titulo,
+  productoTipo,
   onHecho,
   onCargarEnvasado,
   onEditar,
@@ -52,23 +56,50 @@ function Acciones({
   id: string
   estado: string
   titulo: string
+  productoTipo: EstadoTanqueFila['producto_tipo']
   onHecho: (error: string | null) => void
   onCargarEnvasado?: () => void
   onEditar?: () => void
 }) {
   const [confirmando, setConfirmando] = useState<Accion | null>(null)
-  const acciones = accionesPosibles(entidad, estado, 'panel')
+  const modo = useModoPanel()
+  const acciones = accionesPosibles(entidad, estado, modo.modo === 'encargada' ? 'encargada' : 'panel')
+  if (modo.modo === 'encargada') onCargarEnvasado = onEditar = undefined
   const lista = entidad === 'fabricacion' && estado === 'para_envasar' && !!onCargarEnvasado
+  // Envasado y fraccionado van por una operaria concreta (la base se lo exige a la encargada).
+  const esOperaria = entidad !== 'fabricacion'
+  const esEncargada = modo.modo === 'encargada'
+  const gestion = useGestionOperarias({
+    orden: { entidad: entidad === 'fraccionado' ? 'fraccionado' : 'envasado', id, estado, producto_tipo: productoTipo },
+    activas: async (): Promise<OperariaEnOrden[]> =>
+      (await cargarParticipaciones(entidad, id))
+        .filter((p) => p.hasta === null)
+        .map((p) => ({ empleado_id: p.empleado_id, nombre: p.nombre, desde: p.desde })),
+    onCambio: () => onHecho(null),
+    // Sin operarias, solo el administrador cierra por el panel: la encargada sin empleado recibiría
+    // NO_AUTORIZADO y volvería a «¿Quién sos?».
+    sinOperarias: () => (esEncargada ? onHecho('Asigná operarias primero.') : void accionar('finalizar')),
+  })
   if (acciones.length === 0 && !lista) return null
 
+  const accionar = async (a: Accion) => {
+    const r = await accionPanel({ entidad, id, accion: a, ...(modo.modo === 'encargada' && { registra: modo.encargada.empleado_id }) })
+    // Sin firma válida: que vuelva a elegir quién es.
+    if (!r.ok && r.codigo === 'NO_AUTORIZADO' && modo.modo === 'encargada') return modo.olvidar()
+    onHecho(r.ok ? null : r.texto)
+  }
+
   const tocar = async (a: Accion) => {
+    if (esOperaria && (a === 'finalizar' || (esEncargada && (a === 'pausar' || a === 'reanudar')))) {
+      setConfirmando(null)
+      return gestion.ejecutar(a as 'pausar' | 'reanudar' | 'finalizar')
+    }
     if (CONFIRMAR.includes(a) && confirmando !== a) {
       setConfirmando(a)
       return
     }
     setConfirmando(null)
-    const r = await accionPanel({ entidad, id, accion: a })
-    onHecho(r.ok ? null : r.texto)
+    return accionar(a)
   }
 
   return (
@@ -84,7 +115,14 @@ function Acciones({
           Editar
         </button>
       )}
-      {acciones.map((a) => (
+      {esOperaria && estado === 'cola' && (
+        <button type="button" className="boton-mini principal" onClick={() => void gestion.ejecutar('asignar')}>
+          Asignar operarias
+        </button>
+      )}
+      {acciones
+        .filter((a) => !(esOperaria && a === 'iniciar'))
+        .map((a) => (
         <button
           key={a}
           type="button"
@@ -94,6 +132,12 @@ function Acciones({
           {confirmando === a ? confirmacionPanel(entidad, estado, a) : etiquetaPanel(entidad, estado, a)}
         </button>
       ))}
+      {gestion.aviso && (
+        <p className="aviso-panel" role="alert">
+          {gestion.aviso}
+        </p>
+      )}
+      {gestion.dialogos}
     </div>
   )
 }
@@ -106,8 +150,9 @@ export function DetalleTanque({
   onCambio,
 }: {
   tanque: EstadoTanqueFila
-  onNuevaOrden: (tanqueId: string) => void
-  onCargarEnvasado: (fabricacionId: string) => void
+  /** Sin esto no hay «Nueva orden» ni «Cargar envasado» (la encargada no crea órdenes). */
+  onNuevaOrden?: (tanqueId: string) => void
+  onCargarEnvasado?: (fabricacionId: string) => void
   onCerrar: () => void
   onCambio: () => void
 }) {
@@ -119,6 +164,7 @@ export function DetalleTanque({
   const [intento, setIntento] = useState(1)
   const cerrarControl = useCallback(() => setControlando(false), [])
   const estados = estadosDe(tanque)
+  const esEncargada = useModoPanel().modo === 'encargada'
 
   useEffect(() => {
     setAviso(null)
@@ -217,13 +263,15 @@ export function DetalleTanque({
       )}
 
       {tanque.estado === 'libre' ? (
-        <button type="button" className="boton" onClick={() => onNuevaOrden(tanque.tanque_id)}>
-          Nueva orden en este tanque
-        </button>
+        onNuevaOrden && (
+          <button type="button" className="boton" onClick={() => onNuevaOrden(tanque.tanque_id)}>
+            Nueva orden en este tanque
+          </button>
+        )
       ) : (
         <section className="detalle-seccion">
           <h3>Acciones</h3>
-          {tanque.estado === 'en_control' && tanque.fabricacion_id && (
+          {tanque.estado === 'en_control' && tanque.fabricacion_id && !esEncargada && (
             <div className="detalle-acciones">
               <span className="detalle-etiqueta">Control</span>
               <button type="button" className="boton-mini principal" onClick={() => setControlando(true)}>
@@ -231,24 +279,25 @@ export function DetalleTanque({
               </button>
             </div>
           )}
-          {estados.fabricacion && tanque.fabricacion_id && (
+          {estados.fabricacion && tanque.fabricacion_id && !esEncargada && (
             <Acciones
               entidad="fabricacion"
               id={tanque.fabricacion_id}
               estado={estados.fabricacion}
               titulo="Fabricación"
+              productoTipo={tanque.producto_tipo}
               onHecho={hecho}
-              onCargarEnvasado={() => onCargarEnvasado(tanque.fabricacion_id!)}
+              onCargarEnvasado={onCargarEnvasado && (() => onCargarEnvasado(tanque.fabricacion_id!))}
             />
           )}
           {estados.envasado && tanque.envasado_id && (
-            <Acciones entidad="envasado" id={tanque.envasado_id} estado={estados.envasado} titulo="Envasado" onHecho={hecho} onEditar={() => setEditandoEnv(true)} />
+            <Acciones entidad="envasado" id={tanque.envasado_id} estado={estados.envasado} titulo="Envasado" productoTipo={tanque.producto_tipo} onHecho={hecho} onEditar={() => setEditandoEnv(true)} />
           )}
         </section>
       )}
 
       {/* Plegada tras «Ver MP (N)» y sin lugar si no hay MP: el panel tiene que entrar en pantalla. */}
-      {tanque.fabricacion_id && <TablaMp fabricacionId={tanque.fabricacion_id} estado={estados.fabricacion} plegable />}
+      {tanque.fabricacion_id && !esEncargada && <TablaMp fabricacionId={tanque.fabricacion_id} estado={estados.fabricacion} plegable />}
 
       {tanque.fabricacion_id && (
         <div className="detalle-plegables">
@@ -263,10 +312,12 @@ export function DetalleTanque({
               </>
             )}
           </details>
-          <details className="detalle-seccion detalle-operarias detalle-control">
-            <summary>Control</summary>
-            <ControlesOrden fabricacionId={tanque.fabricacion_id} />
-          </details>
+          {!esEncargada && (
+            <details className="detalle-seccion detalle-operarias detalle-control">
+              <summary>Control</summary>
+              <ControlesOrden fabricacionId={tanque.fabricacion_id} />
+            </details>
+          )}
         </div>
       )}
 

@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { separarAlertas, type Alerta } from '../../domain/alertas'
+import { etiquetaTipo, separarAlertas, type Alerta } from '../../domain/alertas'
 import { mensajeError } from '../../lib/errores'
 import { useEnLinea } from '../../lib/useEnLinea'
 import { marcarLeida, posponerAlerta } from './datosAlertas'
+import { useModoPanel } from '../modo'
 import { guardarSonido, sonarAlerta, sonidoActivado } from './sonido'
 
 const POSPONER: Array<[number, string]> = [
@@ -19,8 +20,10 @@ function hace(iso: string): string {
   return h < 24 ? `hace ${h} h` : `hace ${Math.round(h / 24)} d`
 }
 
-export function Alertas({ todas, recargar }: { todas: Alerta[]; recargar: () => void }) {
+export function Alertas({ todas, recargar, base = '/panel' }: { todas: Alerta[]; recargar: () => void; base?: string }) {
   const navegar = useNavigate()
+  // La encargada solo mira: las alertas no se marcan ni se posponen desde su tablet.
+  const soloLectura = useModoPanel().modo === 'encargada'
   const enLinea = useEnLinea()
   const [aviso, setAviso] = useState<string | null>(null)
   const [sonido, setSonido] = useState(sonidoActivado)
@@ -60,17 +63,31 @@ export function Alertas({ todas, recargar }: { todas: Alerta[]; recargar: () => 
         {activas.map((a) => (
           <article key={a.id} className={`alerta alerta-${a.tipo}`}>
             <div className="alerta-texto">
+              <span className="apagado">{etiquetaTipo(a.tipo)}</span>
               <strong>{a.texto}</strong>
               <span className="apagado">{hace(a.creada)}</span>
             </div>
             <div className="alerta-acciones">
-              <button type="button" className="boton-mini" onClick={() => navegar('/panel')}>
-                Ver en el flujo
-              </button>
-              <button type="button" className="boton-mini" disabled={!enLinea} onClick={() => void hacer(marcarLeida(a.id))}>
-                Marcar leída
-              </button>
-              {POSPONER.map(([h, texto]) => (
+              {a.tipo === 'sin_operaria' && a.entidad && a.entidad_id ? (
+                <button
+                  type="button"
+                  className="boton-mini"
+                  onClick={() => navegar(`${base}?orden=${a.entidad}:${encodeURIComponent(a.entidad_id!)}`)}
+                >
+                  Asignar
+                </button>
+              ) : (
+                <button type="button" className="boton-mini" onClick={() => navegar(base)}>
+                  Ver en el flujo
+                </button>
+              )}
+              {soloLectura && a.tipo === 'falta_envasado' && <span className="apagado">Avisá a un administrador</span>}
+              {!soloLectura && (
+                <button type="button" className="boton-mini" disabled={!enLinea} onClick={() => void hacer(marcarLeida(a.id))}>
+                  Marcar leída
+                </button>
+              )}
+              {!soloLectura && POSPONER.map(([h, texto]) => (
                 <button
                   key={h}
                   type="button"

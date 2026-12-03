@@ -13,3 +13,15 @@ export function separarAlertas(alertas: Alerta[], ahora: Date) {
     leidas: alertas.filter((a) => a.leida).sort(porFecha),
   }
 }
+
+const ETIQUETAS: Record<string, string> = {
+  exceso_9h: 'Más de 9 horas',
+  desvio_estandar: 'Desvío del estándar',
+  pausa_larga: 'Pausa larga',
+  falta_envasado: 'Falta envasado',
+  sin_operaria: 'Sin operaria',
+  sin_control: 'Sin control',
+}
+
+/** Etiqueta legible del tipo de alerta. */
+export const etiquetaTipo = (tipo: string): string => ETIQUETAS[tipo] ?? tipo

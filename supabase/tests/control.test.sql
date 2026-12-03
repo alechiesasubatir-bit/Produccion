@@ -32,10 +32,13 @@ insert into _tap (l) select throws_ok(
 
 -- 3. no se envasa hasta aprobar
 set local role authenticated;
+-- el envasado lo inicia la encargada por la operaria (026)
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 insert into _tap (l) select is(
   produccion.accion('envasado', '00000000-0000-0000-0000-0000000000b2', 'iniciar',
-    '00000000-0000-0000-0000-0000000000e1')->>'codigo',
+    '00000000-0000-0000-0000-0000000000e2', null, null, '00000000-0000-0000-0000-0000000000e4')->>'codigo',
   'TANQUE_NO_LISTO', 'envasado sobre fabricación en_control: TANQUE_NO_LISTO');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 
 -- 4. la tablet no cancela en control; el panel sí (más abajo)
 insert into _tap (l) select is(
@@ -109,9 +112,9 @@ insert into _tap (l) select ok(
 
 -- 9. registrar_control y listar_liberadoras
 insert into auth.users (id, email, aud, role) values
-  ('00000000-0000-0000-0000-0000000000a4', 'test-admin@prodcontrol.test',    'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-0000000000a6', 'test-admin@prodcontrol.test',    'authenticated', 'authenticated'),
   ('00000000-0000-0000-0000-0000000000a5', 'test-inactivo@prodcontrol.test', 'authenticated', 'authenticated');
-update public.perfiles set rol = 'admin', nombre = 'Ana Admin' where id = '00000000-0000-0000-0000-0000000000a4';
+update public.perfiles set rol = 'admin', nombre = 'Ana Admin' where id = '00000000-0000-0000-0000-0000000000a6';
 update public.perfiles set rol_produccion = 'panel', activo = false, nombre = 'Zoe Inactiva' where id = '00000000-0000-0000-0000-0000000000a5';
 update public.perfiles set nombre = 'Marta Panel' where id = '00000000-0000-0000-0000-0000000000a1';
 insert into produccion.tanques (id, codigo, capacidad_l, orden) values ('00000000-0000-0000-0000-0000000000c2', 'T-TEST2', 2000, 2);
@@ -178,7 +181,7 @@ insert into _tap (l) select is(
   'en_control', 'refinalizar deja la fabricación otra vez en_control');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 insert into _tap (l) select is(
-  (produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7.2, 1.02, true, null, true, null, '', 'aprobado', '00000000-0000-0000-0000-0000000000a4')->>'intento')::int,
+  (produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7.2, 1.02, true, null, true, null, '', 'aprobado', '00000000-0000-0000-0000-0000000000a6')->>'intento')::int,
   2, 'panel aprueba: intento 2');
 reset role;
 insert into _tap (l) select is(

@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 
 const TIC_MS = 250
 
+// Sin toques ni teclas durante este tiempo la tablet vuelve a preguntar quién es (planta y encargadas).
+export const INACTIVIDAD_MS = 30_000
+
 // Cuenta el tiempo sin toques ni teclas; al llegar a `ms` llama a `alExpirar` (una vez).
 // Devuelve la fracción restante (1 → recién tocado, 0 → expirado) para dibujar el anillo.
 export function useInactividad(activo: boolean, ms: number, alExpirar: () => void): number {

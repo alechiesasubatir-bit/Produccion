@@ -1,16 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { Tarea } from '../domain/tareas'
-import { QuienTrabaja, type OperariaFila } from './QuienTrabaja'
+import { filaOperaria } from '../test/fabricas'
+import { QuienTrabaja } from './QuienTrabaja'
 
-const op = (empleado_id: string, nombre: string): OperariaFila => ({
-  empleado_id,
-  nombre,
-  foto_url: null,
-  categoria: 'A',
-  color_avatar: '#db2777',
-  activo: true,
-})
+const op = (empleado_id: string, nombre: string) => filaOperaria(empleado_id, nombre, { rol: 'fabricante' })
 
 const corriendo = { operarias: [], operaria_1: 'E1', operaria_2: null, corriendo: true, estado: 'fabricando' } as unknown as Tarea
 
@@ -34,5 +28,21 @@ describe('QuienTrabaja', () => {
   it('marca a quien está trabajando', () => {
     render(<QuienTrabaja operarias={operarias} tareas={[corriendo]} onElegir={() => {}} />)
     expect(screen.getByRole('button', { name: /Laura Paz/ }).querySelector('.punto-trabajando')).not.toBeNull()
+  })
+
+  it('lista solo a las fabricantes', () => {
+    const mezcla = [op('E1', 'Laura Paz'), filaOperaria('E2', 'Rosa Díaz'), filaOperaria('E3', 'Ana Gil', { rol: 'encargada' })]
+    render(<QuienTrabaja operarias={mezcla} tareas={[]} onElegir={() => {}} />)
+    const nombres = screen.getAllByRole('button').map((b) => b.textContent)
+    expect(nombres).toHaveLength(1)
+    expect(nombres[0]).toContain('Laura Paz')
+  })
+
+  it('sin ninguna fabricante explica cómo marcarla', () => {
+    render(<QuienTrabaja operarias={[filaOperaria('E2', 'Rosa Díaz')]} tareas={[]} onElegir={() => {}} />)
+    expect(
+      screen.getByText('Nadie está marcado como fabricante. Pedile a un administrador que lo marque en Configuración → Operarias.'),
+    ).toBeInTheDocument()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 })

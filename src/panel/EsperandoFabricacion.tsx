@@ -3,6 +3,7 @@ import { esperandoFabricacion, type FilaFlujo } from '../domain/flujo'
 import { confirmacionPanel, etiquetaPanel } from '../domain/tareas'
 import { accionPanel } from '../lib/acciones'
 import { EditarEnvasado } from './EditarEnvasado'
+import { useModoPanel } from './modo'
 
 // Envasados del documento sin fabricación: no están en la línea de proceso; se agrupan por granel.
 export function EsperandoFabricacion({
@@ -14,6 +15,8 @@ export function EsperandoFabricacion({
   habilitado: boolean
   onCambio: () => void
 }) {
+  // La encargada no asigna tanque, edita ni cancela órdenes: la sección entera es del administrador.
+  const esEncargada = useModoPanel().modo === 'encargada'
   const grupos = useMemo(() => {
     const por = new Map<string, FilaFlujo[]>()
     for (const f of filas.filter(esperandoFabricacion)) {
@@ -36,7 +39,7 @@ export function EsperandoFabricacion({
     setAviso(r.ok ? null : r.texto)
     onCambio()
   }
-  if (grupos.length === 0) return null
+  if (grupos.length === 0 || esEncargada) return null
   return (
     <section className="esperando" aria-label="Esperando fabricación">
       <h2>Esperando fabricación</h2>

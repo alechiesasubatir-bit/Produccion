@@ -14,7 +14,7 @@ insert into produccion.fabricaciones (id, tanque_id, producto_id, litros, estado
   ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000d1', 10, 'para_envasar', '00000000-0000-0000-0000-0000000000e1'),
   ('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000c2', '00000000-0000-0000-0000-0000000000d1', 500, 'cola', null);
 insert into produccion.envasados (id, fabricacion_id, presentacion_id, cantidad, estado, operaria_1) values
-  ('00000000-0000-0000-0000-0000000000aa', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000f1', 3, 'activo', '00000000-0000-0000-0000-0000000000e1'),
+  ('00000000-0000-0000-0000-0000000000aa', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000f1', 3, 'activo', '00000000-0000-0000-0000-0000000000e2'),
   ('00000000-0000-0000-0000-0000000000ab', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000f1', 2, 'cola', null);
 
 set local role authenticated;
@@ -43,9 +43,12 @@ insert into _tap (l) select is(
   'operaria dada de baja');
 
 -- 5. terminar un envasado no cierra la fabricación si quedan hermanos pendientes
+-- el envasado lo registra la encargada por la operaria (026)
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 select set_config('t.r', produccion.accion('envasado', '00000000-0000-0000-0000-0000000000aa', 'finalizar',
-  '00000000-0000-0000-0000-0000000000e1', null,
-  '[{"empleado_id":"00000000-0000-0000-0000-0000000000e1","cantidad":15,"unidad":"L"}]')::text, true);
+  '00000000-0000-0000-0000-0000000000e2', null,
+  '[{"empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":15,"unidad":"L"}]'::jsonb, '00000000-0000-0000-0000-0000000000e4')::text, true);
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 insert into _tap (l) select is(
   (current_setting('t.r')::jsonb->>'fabricacion_cerrada') || '/' ||
   (select estado from produccion.fabricaciones where id = '00000000-0000-0000-0000-0000000000b1'),

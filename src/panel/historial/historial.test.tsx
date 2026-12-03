@@ -211,4 +211,11 @@ describe('Historial', () => {
     expect(m.cargar).toHaveBeenLastCalledWith({ desde: '2026-10-15', hasta: '2026-10-15' })
     expect(screen.getByRole('table')).toBeInTheDocument()
   })
+
+  it('muestra quién registró por la operaria', async () => {
+    m.cargar.mockResolvedValue([filaH({ producto: 'Lavandina', registro: 'Marta Sol', dia: '2026-10-15' }), filaH({ producto: 'Cloro', dia: '2026-10-15' })])
+    await montar()
+    expect(screen.getAllByText('registró: Marta Sol')).toHaveLength(1)
+    expect(screen.queryByText(/registró: null/)).not.toBeInTheDocument()
+  })
 })

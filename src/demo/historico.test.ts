@@ -54,4 +54,11 @@ describe('histórico de la demo (meses anteriores para KPIs y Productividad)', (
     expect(antes(sin)).toEqual([])
     expect(antes(con).length).toBeGreaterThan(500)
   })
+
+  it('las fabricaciones del histórico son de fabricantes y lo demás de operarias', () => {
+    const roles = new Map((crearSimulador({ inicio: HASTA, semilla: 1 }).consultar('v_operarias') as { empleado_id: string; rol: string }[]).map((o) => [o.empleado_id, o.rol]))
+    for (const x of filas()) {
+      for (const p of x.participaciones) expect(roles.get(p.empleado_id)).toBe(x.entidad === 'fabricacion' ? 'fabricante' : 'operaria')
+    }
+  })
 })
