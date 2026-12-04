@@ -8,7 +8,7 @@ import { tanqueDe } from '../domain/ordenes'
 import { CrearProducto } from './CrearProducto'
 import { extraerFragmentos } from './leerPdf'
 import { buscarGranel, pedirProducto, type ArchivoInicial, type OtroTipo } from './SubirFormula'
-import { usarDocumento } from './usarDocumento'
+import { useDocumentoOriginal } from './useDocumentoOriginal'
 
 type Tipo = 'envasado' | 'fraccionado'
 type Abierta = DatosOrden['fabricacionesAbiertas'][number]
@@ -149,7 +149,7 @@ export function SubirEnvasado({
   const [usados, setUsados] = useState<Record<string, number>>({})
   const enCurso = useRef(new Set<number>())
   // El PDF original se guarda una sola vez, con la primera orden que se crea de él (034).
-  const documento = usarDocumento('envasado')
+  const documento = useDocumentoOriginal('envasado')
   const cabecera = useRef({ lote: '', fecha: '' })
   // Tarjetas ya creadas, al instante (el estado de React llega un render después).
   const hechas = useRef(new Set<number>())

@@ -7,7 +7,7 @@ import { useEnLinea } from '../lib/useEnLinea'
 import { CrearProducto } from './CrearProducto'
 import { CasillaPrioridad } from './CasillaPrioridad'
 import { crearFabricacionFormula, type DatosOrden } from './datosOrden'
-import { usarDocumento } from './usarDocumento'
+import { useDocumentoOriginal } from './useDocumentoOriginal'
 import { extraerFragmentos } from './leerPdf'
 
 type Tarjeta = {
@@ -129,7 +129,7 @@ export function SubirFormula({
   const avisado = useRef(false)
   const inicialLeido = useRef(false)
   // El PDF original se guarda una sola vez, con la primera fabricación que se crea de él (034).
-  const documento = usarDocumento('formula')
+  const documento = useDocumentoOriginal('formula')
 
   const todasCreadas = tarjetas.length > 0 && tarjetas.every((t) => t.estado === 'creada')
   useEffect(() => {

@@ -6,7 +6,7 @@ type Guardado = Resultado<{ documentoId: string | null }>
 
 // El PDF original de una carga se guarda una sola vez (034), con la primera orden que se crea de él;
 // las demás reusan el mismo documento. Si falla, la próxima creación lo vuelve a intentar.
-export function usarDocumento(tipo: 'formula' | 'envasado') {
+export function useDocumentoOriginal(tipo: 'formula' | 'envasado') {
   const archivo = useRef<Blob | null>(null)
   const subida = useRef<Promise<Guardado> | null>(null)
   return {
