@@ -25,6 +25,7 @@ export type CodigoError =
   | 'MOTIVO_REQUERIDO'
   | 'ETIQUETA_INACTIVA'
   | 'SIN_TANQUE'
+  | 'CAPACIDAD_EXCEDIDA'
   | 'GRANEL_DISTINTO'
   | 'NO_EDITABLE'
   | 'TANQUE_EN_USO'
@@ -63,7 +64,9 @@ const TEXTOS: Record<CodigoError, (detalle: string | null) => string> = {
   MOTIVO_REQUERIDO: (d) => (d ? `Falta explicar por qué es 0 lo de ${d}.` : 'Falta explicar por qué la cantidad es 0.'),
   CANTIDAD_REQUERIDA: (d) => (d ? `Falta la cantidad de ${d}.` : 'Falta declarar cuánto se envasó.'),
   ETIQUETA_INACTIVA: () => 'Esa etiqueta está desactivada.',
-  SIN_TANQUE: () => 'Este envasado no tiene tanque asignado.',
+  SIN_TANQUE: () => 'Esta orden todavía no tiene tanque: asignale uno primero.',
+  // detalle de asignar_tanque(): la capacidad del tanque en litros
+  CAPACIDAD_EXCEDIDA: (d) => (d ? `No entra: ese tanque es de ${d} L.` : 'No entra en ese tanque.'),
   GRANEL_DISTINTO: () => 'Ese tanque tiene otro granel.',
   NO_EDITABLE: () => 'Este envasado ya terminó: no se puede modificar.',
   TANQUE_EN_USO: () => 'El envasado ya empezó: para cambiar de tanque cancelalo y creá uno nuevo.',

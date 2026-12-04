@@ -107,6 +107,8 @@ export function crearFetchDemo(sim: Simulador, onCambio: () => void): typeof fet
           resultado: texto('p_resultado'),
           firmante: texto('p_firmante'),
         })
+      } else if (ruta === 'rpc/asignar_tanque') {
+        r = sim.asignarTanque(String(args.p_fab_id), args.p_tanque_id ? String(args.p_tanque_id) : null)
       } else if (ruta === 'rpc/listar_liberadoras') {
         return responder(sim.liberadoras())
       } else if (ruta === 'rpc/listar_usuarios') {

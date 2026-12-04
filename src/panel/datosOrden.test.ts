@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { cargarDatosOrden, cargarLotesDocumento, cargarProductosPorCodigo } from './datosOrden'
+import { cargarDatosOrden, cargarLotesDocumento, cargarProductosPorCodigo, crearOrden } from './datosOrden'
 
 type Llamada = { tabla: string; cols?: string; filtros: Array<[string, ...unknown[]]> }
 const llamadas: Llamada[] = []
@@ -13,6 +13,7 @@ vi.mock('../lib/supabase', async () => {
     const q: Record<string, unknown> = {}
     for (const op of ['not', 'neq', 'eq', 'in', 'order']) q[op] = (...a: unknown[]) => (l.filtros.push([op, ...a]), q)
     q.select = (cols: string) => ((l.cols = cols), q)
+    q.insert = (fila: unknown) => (l.filtros.push(['insert', fila]), Promise.resolve({ error: null }))
     q.range = () => Promise.resolve({ data: respuestas[tabla]?.(l) ?? [], error: null })
     q.maybeSingle = () => Promise.resolve({ data: null, error: null })
     q.then = (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) =>
@@ -39,7 +40,7 @@ describe('cargarDatosOrden', () => {
     const d = await cargarDatosOrden()
     const abiertas = llamadas.find((l) => l.tabla === 'fabricaciones' && l.cols !== 'lote')!
     expect(abiertas.filtros).toContainEqual(['in', 'estado', ['cola', 'fabricando', 'pausada', 'en_control', 'para_envasar']])
-    expect(d.fabricacionesAbiertas).toEqual([{ id: 'a', producto_id: 'p', tanque_id: 't', lote: 'L1', litros: 100, sinAsignar: 100 }])
+    expect(d.fabricacionesAbiertas).toEqual([{ id: 'a', producto_id: 'p', tanque_id: 't', lote: 'L1', litros: 100, estado: 'fabricando', sinAsignar: 100 }])
     expect(d.lotesAbiertos).toEqual(['L1', 'L2'])
     expect(llamadas.some((l) => l.tabla === 'fraccionados')).toBe(false)
     expect(llamadas.filter((l) => l.tabla === 'envasados').every((l) => l.cols?.startsWith('fabricacion_id'))).toBe(true)
@@ -85,5 +86,17 @@ describe('cargarProductosPorCodigo', () => {
   it('sin códigos no consulta', async () => {
     expect((await cargarProductosPorCodigo([])).size).toBe(0)
     expect(llamadas).toHaveLength(0)
+  })
+})
+
+describe('crearOrden', () => {
+  it('una fabricación «sin tanque» se guarda con tanque_id null (029)', async () => {
+    await crearOrden('fabricacion', { tanque_id: 'sin-tanque', producto_id: 'p', litros: 500, lote: '', operaria_id: null })
+    const ins = llamadas.find((l) => l.tabla === 'fabricaciones')!.filtros.find((f) => f[0] === 'insert')!
+    expect(ins[1]).toMatchObject({ tanque_id: null, litros: 500 })
+  })
+  it('con tanque elegido lo deja como está', async () => {
+    await crearOrden('fabricacion', { tanque_id: 't1', producto_id: 'p', litros: 500, lote: '', operaria_id: null })
+    expect(llamadas.find((l) => l.tabla === 'fabricaciones')!.filtros[0][1]).toMatchObject({ tanque_id: 't1' })
   })
 })

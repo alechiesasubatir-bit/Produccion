@@ -13,12 +13,21 @@ const m = vi.hoisted(() => ({
   filas: [] as unknown[],
   accionPanel: vi.fn(),
   registrarControl: vi.fn(),
+  asignarTanque: vi.fn(),
   recargar: vi.fn(),
   canales: {} as Record<string, string[]>,
 }))
 
 vi.mock('../lib/supabase', () => ({ db: {}, fetchAll: vi.fn() }))
-vi.mock('../lib/acciones', () => ({ accionPanel: m.accionPanel, registrarControl: m.registrarControl }))
+vi.mock('../lib/acciones', () => ({ accionPanel: m.accionPanel, registrarControl: m.registrarControl, asignarTanque: m.asignarTanque }))
+vi.mock('./datosAsignarTanque', () => ({
+  cargarTanques: () =>
+    Promise.resolve([
+      { tanque_id: 't1', codigo: 'T-01', capacidad_l: 2000, estado: 'fabricando' },
+      { tanque_id: 't4', codigo: 'T-04', capacidad_l: 2000, estado: 'libre' },
+      { tanque_id: 't9', codigo: 'T-09', capacidad_l: 500, estado: 'libre' },
+    ]),
+}))
 vi.mock('../lib/useRealtime', () => ({
   useCambios: () => {},
   useRealtime: (tabla: string, _cargar: unknown, canales: string[]) => ({
@@ -100,6 +109,49 @@ describe('Flujo', () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
   })
   afterEach(() => vi.unstubAllGlobals())
+
+  it('fabricación en cola sin tanque: «Sin tanque», sin Iniciar, y Asignar tanque elige uno libre que alcance', async () => {
+    m.asignarTanque.mockReset().mockResolvedValue({ ok: true })
+    m.recargar.mockReset()
+    m.filas = [fila({ estado: 'cola', tanque_codigo: null, litros: 1000 })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const tarjeta = screen.getByRole('article', { name: /Lavandina/ })
+    expect(within(tarjeta).getByText('Sin tanque')).toBeInTheDocument()
+    const detalle = await abrir(tarjeta)
+    expect(within(detalle).queryByRole('button', { name: 'Iniciar' })).toBeNull()
+    expect(within(detalle).getByText(/Asignale un tanque/)).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(detalle).getByRole('button', { name: 'Asignar tanque' })))
+    const dialogo = screen.getByRole('dialog', { name: 'Asignar tanque' })
+    // el ocupado y el chico aparecen deshabilitados, con el motivo
+    expect(within(dialogo).getByRole('radio', { name: /T-01.*ocupado/ })).toBeDisabled()
+    expect(within(dialogo).getByRole('radio', { name: /T-09.*no entra/ })).toBeDisabled()
+    fireEvent.click(within(dialogo).getByRole('radio', { name: /T-04/ }))
+    await act(async () => fireEvent.click(within(dialogo).getByRole('button', { name: 'Asignar T-04' })))
+    expect(m.asignarTanque).toHaveBeenCalledWith(m.filas[0] && (m.filas[0] as FilaFlujo).id, 't4')
+    expect(screen.queryByRole('dialog', { name: 'Asignar tanque' })).toBeNull()
+    expect(m.recargar).toHaveBeenCalled()
+  })
+
+  it('fabricación en cola con tanque: Cambiar tanque ofrece dejarla sin tanque; el error queda en el diálogo', async () => {
+    m.asignarTanque.mockReset().mockResolvedValue({ ok: false, codigo: 'TANQUE_OCUPADO', texto: 'Ese tanque ya tiene una orden abierta.' })
+    m.filas = [fila({ estado: 'cola', tanque_codigo: 'T-02' })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const detalle = await abrir(screen.getByRole('article', { name: /Lavandina/ }))
+    expect(within(detalle).getByRole('button', { name: 'Iniciar' })).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(detalle).getByRole('button', { name: 'Cambiar tanque' })))
+    const dialogo = screen.getByRole('dialog', { name: 'Cambiar tanque' })
+    fireEvent.click(within(dialogo).getByRole('radio', { name: /Sin tanque/ }))
+    await act(async () => fireEvent.click(within(dialogo).getByRole('button', { name: 'Dejar sin tanque' })))
+    expect(m.asignarTanque).toHaveBeenCalledWith((m.filas[0] as FilaFlujo).id, null)
+    expect(within(dialogo).getByRole('alert')).toHaveTextContent('Ese tanque ya tiene una orden abierta.')
+  })
+
+  it('una fabricación ya iniciada no ofrece cambiar el tanque', async () => {
+    m.filas = [fila({ estado: 'fabricando', corriendo: true, inicio: '2026-10-21T10:00:00Z' })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const detalle = await abrir(screen.getByRole('article', { name: /Lavandina/ }))
+    expect(within(detalle).queryByRole('button', { name: /tanque/i })).toBeNull()
+  })
 
   it('escucha los cambios de participaciones para ver el equipo al día', () => {
     m.filas = []

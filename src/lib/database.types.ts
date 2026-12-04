@@ -117,7 +117,8 @@ export type Database = {
       fabricaciones: Tabla<
         {
           id: Uuid
-          tanque_id: Uuid
+          /** null: en cola, el tanque se asigna después (029). */
+          tanque_id: Uuid | null
           producto_id: Uuid
           litros: number
           lote: string | null
@@ -564,6 +565,10 @@ export type Database = {
           p_empleado_id?: Uuid
           p_pin?: string
         }
+        Returns: Json
+      }
+      asignar_tanque: {
+        Args: { p_fab_id: Uuid; p_tanque_id: Uuid | null }
         Returns: Json
       }
       crear_granel_stock: {

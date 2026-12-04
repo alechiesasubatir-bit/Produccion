@@ -40,6 +40,21 @@ describe('simulador de la demo', () => {
     expect(s.ahora() - INICIO).toBe(30 * 60_000)
   })
 
+  it('una fabricación en cola sin tanque no llega a la tablet ni se inicia hasta que se le asigna uno (029)', () => {
+    const s = crearSimulador({ inicio: INICIO, semilla: 11, calentar: 0, autonomo: false })
+    s.insertar('fabricaciones', { tanque_id: null, producto_id: 'dp1', litros: 400, lote: 'L-SIN' })
+    const id = flujo(s).find((f) => f.lote === 'L-SIN')!.id
+    expect(flujo(s).find((f) => f.id === id)).toMatchObject({ estado: 'cola', tanque_codigo: null })
+    expect((s.consultar('v_tareas') as { id: string }[]).some((t) => t.id === id)).toBe(false)
+    expect(s.accion('fabricacion', id, 'iniciar')).toMatchObject({ ok: false, codigo: 'SIN_TANQUE' })
+    const libre = tanques(s).find((t) => t.estado === 'libre')!
+    expect(s.asignarTanque(id, libre.tanque_id)).toEqual({ ok: true })
+    expect(flujo(s).find((f) => f.id === id)?.tanque_codigo).toBe(libre.codigo)
+    expect((s.consultar('v_tareas') as { id: string }[]).some((t) => t.id === id)).toBe(true)
+    expect(s.accion('fabricacion', id, 'iniciar')).toMatchObject({ ok: true })
+    expect(s.asignarTanque(id, null)).toMatchObject({ ok: false, codigo: 'TRANSICION_INVALIDA' })
+  })
+
   it('una fabricación recorre cola → fabricando → para envasar → envasado → finalizada y libera el tanque', () => {
     const s = crearSimulador({ inicio: INICIO, semilla: 11, calentar: 0, autonomo: false })
     s.insertar('fabricaciones', { tanque_id: 'dt1', producto_id: 'dp1', litros: 400, lote: 'L-1' })

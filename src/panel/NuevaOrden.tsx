@@ -1,6 +1,8 @@
 import { unidadDeProducto } from '../domain/unidades'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
+  SIN_TANQUE,
+  tanqueDe,
   validarEnvasado,
   validarFabricacion,
   validarFraccionado,
@@ -125,6 +127,11 @@ export function NuevaOrden({
   const aEnvasar = tanques.filter((t) => PARA_ENVASAR.includes(t.estado) && t.fabricacion_id)
   const tanqueFab = tanques.find((t) => t.tanque_id === fab.tanque_id)
   const tanqueEnv = aEnvasar.find((t) => t.fabricacion_id === env.fabricacion_id)
+  // Fabricaciones que todavía no están para envasar (en cola, aun sin tanque, o en proceso): el envasado
+  // queda ligado y espera a que termine (029).
+  const enProceso = (datos?.fabricacionesAbiertas ?? []).filter((f) => f.estado !== 'para_envasar')
+  const fabEnv = enProceso.find((f) => f.id === env.fabricacion_id)
+  const nombreProducto = (id: string) => datos?.productos.find((p) => p.id === id)?.nombre ?? '?'
   const presentacion = datos?.presentaciones.find((p) => p.id === env.presentacion_id)
   // Lo que queda en el tanque menos lo ya pedido en envasados abiertos.
   const sinAsignar = (fabricacionId: string | null, restantes: number | null) =>
@@ -142,7 +149,7 @@ export function NuevaOrden({
     tanqueLibre: tanqueFab?.estado === 'libre',
   })
   const { errores: erroresEnv, advertencia } = validarEnvasado(env, {
-    litrosRestantes: tanqueEnv ? sinAsignar(tanqueEnv.fabricacion_id, tanqueEnv.litros_restantes) : null,
+    litrosRestantes: tanqueEnv ? sinAsignar(tanqueEnv.fabricacion_id, tanqueEnv.litros_restantes) : (fabEnv?.sinAsignar ?? null),
     litrosEquiv: presentacion?.litros_equiv ?? null,
   })
   const erroresFrac = validarFraccionado(frac)
@@ -268,6 +275,7 @@ export function NuevaOrden({
                     }}
                   >
                     <option value="">— Elegí un tanque libre —</option>
+                    <option value={SIN_TANQUE}>Sin tanque: queda en cola y se asigna después</option>
                     {libres.map((t) => (
                       <option key={t.tanque_id} value={t.tanque_id}>
                         {t.codigo} · {t.capacidad_l} L
@@ -275,6 +283,9 @@ export function NuevaOrden({
                     ))}
                   </select>
                 </Campo>
+                {fab.tanque_id === SIN_TANQUE && (
+                  <p className="proyeccion">La tablet no la muestra hasta que le asignes un tanque desde el Flujo.</p>
+                )}
                 <Campo id="o-producto" etiqueta="Producto" error={err('producto_id')}>
                   <select
                     id="o-producto"
@@ -332,7 +343,7 @@ export function NuevaOrden({
 
             {tipo === 'envasado' && (
               <>
-                <Campo id="o-fab" etiqueta="Tanque a envasar" error={err('fabricacion_id')}>
+                <Campo id="o-fab" etiqueta="Fabricación a envasar" error={err('fabricacion_id')}>
                   <select
                     id="o-fab"
                     value={env.fabricacion_id}
@@ -341,12 +352,26 @@ export function NuevaOrden({
                       tocar('fabricacion_id')
                     }}
                   >
-                    <option value="">— Elegí un tanque —</option>
-                    {aEnvasar.map((t) => (
-                      <option key={t.fabricacion_id} value={t.fabricacion_id ?? ''}>
-                        {t.codigo} · {t.producto} · quedan {sinAsignar(t.fabricacion_id, t.litros_restantes) ?? '?'} L sin asignar
-                      </option>
-                    ))}
+                    <option value="">— Elegí una fabricación —</option>
+                    {aEnvasar.length > 0 && (
+                      <optgroup label="Listas para envasar">
+                        {aEnvasar.map((t) => (
+                          <option key={t.fabricacion_id} value={t.fabricacion_id ?? ''}>
+                            {t.codigo} · {t.producto} · quedan {sinAsignar(t.fabricacion_id, t.litros_restantes) ?? '?'} L sin asignar
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {enProceso.length > 0 && (
+                      <optgroup label="En cola o en proceso">
+                        {enProceso.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {tanqueDe(datos, f.tanque_id)} · {nombreProducto(f.producto_id)}
+                            {f.lote ? ` · Lote ${f.lote}` : ''} · quedan {f.sinAsignar} L sin asignar
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                   </select>
                 </Campo>
                 <Campo id="o-pres" etiqueta="Presentación" error={err('presentacion_id')}>

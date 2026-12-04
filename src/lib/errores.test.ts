@@ -123,7 +123,7 @@ describe('mensajeError: operarias múltiples', () => {
 
 describe('mensajeError: envasado por documento (trigger y RPC)', () => {
   it.each([
-    ['SIN_TANQUE', 'Este envasado no tiene tanque asignado.'],
+    ['SIN_TANQUE', 'Esta orden todavía no tiene tanque: asignale uno primero.'],
     ['GRANEL_DISTINTO', 'Ese tanque tiene otro granel.'],
     ['NO_EDITABLE', 'Este envasado ya terminó: no se puede modificar.'],
     ['TANQUE_EN_USO', 'El envasado ya empezó: para cambiar de tanque cancelalo y creá uno nuevo.'],

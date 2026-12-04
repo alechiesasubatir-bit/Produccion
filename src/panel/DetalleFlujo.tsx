@@ -38,6 +38,7 @@ export function DetalleFlujo({
   onControlar,
   onCargarEnvasado,
   onEditar,
+  onAsignarTanque,
   onCerrar,
 }: {
   fila: FilaFlujo
@@ -53,6 +54,8 @@ export function DetalleFlujo({
   onControlar?: () => void
   onCargarEnvasado?: () => void
   onEditar?: () => void
+  /** Fabricación en cola: elegir, cambiar o sacar el tanque (solo el administrador, 029). */
+  onAsignarTanque?: () => void
   onCerrar: () => void
 }) {
   const [confirmando, setConfirmando] = useState<Accion | null>(null)
@@ -61,7 +64,9 @@ export function DetalleFlujo({
   const esEncargada = modo.modo === 'encargada'
   const acciones = accionesPosibles(fila.entidad, fila.estado, esEncargada ? 'encargada' : 'panel')
   const esFab = fila.entidad === 'fabricacion'
-  if (esEncargada) onControlar = onCargarEnvasado = onEditar = undefined
+  if (esEncargada) onControlar = onCargarEnvasado = onEditar = onAsignarTanque = undefined
+  // Sin tanque no se inicia: primero se le asigna uno (la base responde SIN_TANQUE igual).
+  const sinTanque = esFab && !fila.tanque_codigo
   const lista = esFab && fila.estado === 'para_envasar' && !!onCargarEnvasado
   const titulo = tituloTarea(fila)
   const etapasFila = etapasDe(fila.entidad, fila.estado)
@@ -76,7 +81,7 @@ export function DetalleFlujo({
     onCambio,
   })
   const enMarcha = esOperaria && (fila.estado === 'activo' || fila.estado === 'pausado')
-  const botonesPropios = acciones.filter((a) => !(esOperaria && a === 'iniciar'))
+  const botonesPropios = acciones.filter((a) => !(esOperaria && a === 'iniciar') && !(sinTanque && a === 'iniciar'))
   // Quien no es encargada pausa y reanuda por el panel (sin operaria); finalizar con operarias pide sus cantidades.
   const porOperaria = (a: Accion) =>
     esOperaria && (a === 'finalizar' ? activas.length > 0 || esEncargada : esEncargada && (a === 'pausar' || a === 'reanudar'))
@@ -95,7 +100,7 @@ export function DetalleFlujo({
     onAccion(a)
   }
 
-  const hayAcciones = acciones.length > 0 || enMarcha || !!onControlar || lista || !!onEditar
+  const hayAcciones = acciones.length > 0 || enMarcha || !!onControlar || lista || !!onEditar || !!onAsignarTanque
 
   return (
     <Modal
@@ -179,7 +184,17 @@ export function DetalleFlujo({
       {hayAcciones && (
         <section className="detalle-seccion" aria-label="Acciones">
           <h3>Acciones</h3>
+          {sinTanque && (
+            <p className="df-sin-tanque">
+              {onAsignarTanque ? 'Asignale un tanque para que la tablet la muestre y se pueda iniciar.' : 'Sin tanque: el administrador se lo asigna.'}
+            </p>
+          )}
           <div className="detalle-acciones">
+            {onAsignarTanque && (
+              <button type="button" className={`boton-mini${sinTanque ? ' principal' : ''}`} disabled={!habilitado} onClick={onAsignarTanque}>
+                {sinTanque ? 'Asignar tanque' : 'Cambiar tanque'}
+              </button>
+            )}
             {onControlar && (
               <button type="button" className="boton-mini principal" disabled={!habilitado} onClick={onControlar}>
                 Parámetros de liberación

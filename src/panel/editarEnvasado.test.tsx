@@ -20,9 +20,9 @@ const datos = {
     { id: 'pr2', nombre: '1L', litros_equiv: 1 },
   ],
   fabricacionesAbiertas: [
-    { id: 'fab1', producto_id: 'p1', tanque_id: 't1', lote: 'L1', litros: 1000, sinAsignar: 800 },
-    { id: 'fab2', producto_id: 'p1', tanque_id: 't2', lote: null, litros: 500, sinAsignar: 500 },
-    { id: 'fab3', producto_id: 'p2', tanque_id: 't3', lote: null, litros: 500, sinAsignar: 500 },
+    { id: 'fab1', producto_id: 'p1', tanque_id: 't1', lote: 'L1', litros: 1000, estado: 'para_envasar', sinAsignar: 800 },
+    { id: 'fab2', producto_id: 'p1', tanque_id: 't2', lote: null, litros: 500, estado: 'para_envasar', sinAsignar: 500 },
+    { id: 'fab3', producto_id: 'p2', tanque_id: 't3', lote: null, litros: 500, estado: 'para_envasar', sinAsignar: 500 },
   ],
 } as unknown as DatosOrden
 

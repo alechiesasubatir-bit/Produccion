@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { cargarDatosOrden, cargarEnvasadoEdicion, editarEnvasado, type DatosOrden, type EnvasadoEditable } from './datosOrden'
+import { tanqueDe } from '../domain/ordenes'
 import { Modal } from './Modal'
 
 // Edita un envasado ya creado. El tanque solo se cambia mientras está en cola;
@@ -46,7 +47,6 @@ export function EditarEnvasado({
   const granel = env ? (abiertas.find((f) => f.id === env.fabricacion_id)?.producto_id ?? env.granel_id) : null
   const opciones = abiertas.filter((f) => !granel || f.producto_id === granel)
   const tanqueHabilitado = !!env && (soloTanque || env.estado === 'cola')
-  const codigo = (tanqueId: string) => datos?.tanques.find((t) => t.tanque_id === tanqueId)?.codigo ?? 'Tanque'
 
   const guardar = async (e: FormEvent) => {
     e.preventDefault()
@@ -96,7 +96,7 @@ export function EditarEnvasado({
           <option value="">{env?.fabricacion_id ? 'Sin cambios' : 'Elegí un tanque'}</option>
           {opciones.map((f) => (
             <option key={f.id} value={f.id}>
-              {`${codigo(f.tanque_id)}${f.lote ? ` · Lote ${f.lote}` : ''} · ${f.sinAsignar} L libres`}
+              {`${tanqueDe(datos, f.tanque_id)}${f.lote ? ` · Lote ${f.lote}` : ''} · ${f.sinAsignar} L libres`}
             </option>
           ))}
         </select>

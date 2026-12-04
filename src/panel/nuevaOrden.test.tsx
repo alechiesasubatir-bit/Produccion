@@ -48,6 +48,33 @@ async function abrir(props: Partial<Parameters<typeof NuevaOrden>[0]> = {}) {
 const campo = (etiqueta: string) => screen.getByLabelText(etiqueta)
 const cambiar = (etiqueta: string, valor: string) => fireEvent.change(campo(etiqueta), { target: { value: valor } })
 
+describe('NuevaOrden · cola sin tanque (029)', () => {
+  it('la fabricación puede quedar sin tanque: no pide capacidad y se crea con ese valor', async () => {
+    m.crearOrden.mockReset().mockResolvedValue({ error: null })
+    await abrir()
+    cambiar('Tanque', 'sin-tanque')
+    cambiar('Producto', 'p1')
+    cambiar('Litros', '9000')
+    expect(screen.queryByText(/Máximo/)).toBeNull()
+    expect(screen.getByText(/La tablet no la muestra hasta que le asignes un tanque/)).toBeInTheDocument()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
+    expect(m.crearOrden).toHaveBeenCalledWith('fabricacion', expect.objectContaining({ tanque_id: 'sin-tanque', litros: 9000 }))
+  })
+
+  it('el envasado se puede ligar a una fabricación en cola sin tanque', async () => {
+    datos.fabricacionesAbiertas = [{ id: 'fabC', producto_id: 'p1', tanque_id: null, lote: 'L-9', litros: 800, estado: 'cola', sinAsignar: 800 }]
+    await abrir({ tipoInicial: 'envasado' })
+    const grupo = within(campo('Fabricación a envasar')).getByRole('group', { name: 'En cola o en proceso' })
+    expect(within(grupo).getByRole('option', { name: /Sin tanque · Lavandina · Lote L-9 · quedan 800 L sin asignar/ })).toBeInTheDocument()
+    cambiar('Fabricación a envasar', 'fabC')
+    cambiar('Presentación', 'pr1')
+    cambiar('Cantidad', '200')
+    // 200 × 5 L = 1000 L > 800 L: avisa pero deja crear
+    expect(screen.getByText(/Quedan 800 L sin asignar en la fabricación y esta orden usa 1000 L/)).toBeInTheDocument()
+    datos.fabricacionesAbiertas = []
+  })
+})
+
 describe('NuevaOrden · fabricación', () => {
   it('no deja pasar la capacidad del tanque', async () => {
     await abrir()
@@ -168,11 +195,11 @@ describe('NuevaOrden · proyección', () => {
 describe('NuevaOrden · envasado', () => {
   it('avisa si usa más de lo que queda sin asignar (descuenta envasados en cola) pero deja crear', async () => {
     await abrir({ tipoInicial: 'envasado' })
-    expect(within(campo('Tanque a envasar')).getByRole('option', { name: /T-03/ })).toHaveTextContent('quedan 100 L sin asignar')
-    cambiar('Tanque a envasar', 'fab3')
+    expect(within(campo('Fabricación a envasar')).getByRole('option', { name: /T-03/ })).toHaveTextContent('quedan 100 L sin asignar')
+    cambiar('Fabricación a envasar', 'fab3')
     cambiar('Presentación', 'pr1')
     cambiar('Cantidad', '40')
-    expect(screen.getByRole('status')).toHaveTextContent('Quedan 100 L sin asignar en el tanque y esta orden usa 200 L.')
+    expect(screen.getByRole('status')).toHaveTextContent('Quedan 100 L sin asignar en la fabricación y esta orden usa 200 L.')
     expect(screen.getByRole('button', { name: 'Crear orden' })).toBeEnabled()
   })
 })
@@ -181,12 +208,12 @@ describe('NuevaOrden · abierta desde un tanque listo', () => {
   it('Cargar envasado la abre en Envasado con ese tanque ya elegido', async () => {
     await abrir({ tipoInicial: 'envasado', fabricacionInicial: 'fab3' })
     expect(screen.getByRole('button', { name: 'Envasado' })).toHaveAttribute('aria-pressed', 'true')
-    expect(campo('Tanque a envasar')).toHaveValue('fab3')
+    expect(campo('Fabricación a envasar')).toHaveValue('fab3')
   })
 })
 
 describe('NuevaOrden · etiquetado Sí/No', () => {
-  for (const [tipo, extra] of [['envasado', 'Tanque a envasar'], ['fraccionado', 'Tipo']] as const) {
+  for (const [tipo, extra] of [['envasado', 'Fabricación a envasar'], ['fraccionado', 'Tipo']] as const) {
     it(`${tipo}: No por defecto, Sí pide etiqueta activa`, async () => {
       await abrir({ tipoInicial: tipo })
       const grupo = screen.getByRole('group', { name: 'Etiquetado' })
@@ -204,7 +231,7 @@ describe('NuevaOrden · etiquetado Sí/No', () => {
   it('envasado con etiqueta inserta etiqueta_id y no etiquetar', async () => {
     m.crearOrden.mockResolvedValue({ error: null })
     await abrir({ tipoInicial: 'envasado' })
-    cambiar('Tanque a envasar', 'fab3')
+    cambiar('Fabricación a envasar', 'fab3')
     cambiar('Presentación', 'pr1')
     cambiar('Cantidad', '10')
     fireEvent.click(screen.getByRole('radio', { name: 'Sí' }))

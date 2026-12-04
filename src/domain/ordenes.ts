@@ -1,5 +1,6 @@
 // Datos insertables de cada orden (columnas con grant de insert para el panel, migración 005).
 export type NuevaFabricacion = {
+  /** '' = sin elegir todavía; SIN_TANQUE = queda en cola y el tanque se asigna después (029). */
   tanque_id: string
   producto_id: string
   litros: number
@@ -69,16 +70,27 @@ const entero = (n: number) => Number.isInteger(n) && n > 0
 
 const litros = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
 
+/** Valor del selector de tanque para «queda en cola, el tanque se elige después» (029). */
+export const SIN_TANQUE = 'sin-tanque'
+
+/** Lo que se guarda en fabricaciones.tanque_id. */
+export const tanqueParaGuardar = (id: string): string | null => (id === SIN_TANQUE || id === '' ? null : id)
+
+/** Código del tanque de una fabricación abierta, o «Sin tanque» si sigue en cola sin uno (029). */
+export const tanqueDe = (datos: { tanques: { tanque_id: string; codigo: string }[] } | null | undefined, tanqueId: string | null): string =>
+  (tanqueId && datos?.tanques.find((t) => t.tanque_id === tanqueId)?.codigo) || 'Sin tanque'
+
 export function validarFabricacion(
   d: NuevaFabricacion,
   ctx: { capacidad: number | null; tanqueLibre: boolean },
 ): Errores<NuevaFabricacion> {
   const e: Errores<NuevaFabricacion> = {}
-  if (!d.tanque_id) e.tanque_id = 'Elegí un tanque.'
-  else if (!ctx.tanqueLibre) e.tanque_id = 'Ese tanque no está libre.'
+  const sinTanque = d.tanque_id === SIN_TANQUE
+  if (!d.tanque_id) e.tanque_id = 'Elegí un tanque o dejala sin tanque.'
+  else if (!sinTanque && !ctx.tanqueLibre) e.tanque_id = 'Ese tanque no está libre.'
   if (!d.producto_id) e.producto_id = 'Elegí un producto.'
   if (!(d.litros > 0)) e.litros = 'Tiene que ser mayor a 0.'
-  else if (ctx.capacidad !== null && d.litros > ctx.capacidad) e.litros = `Máximo ${litros(ctx.capacidad)} L.`
+  else if (!sinTanque && ctx.capacidad !== null && d.litros > ctx.capacidad) e.litros = `Máximo ${litros(ctx.capacidad)} L.`
   return e
 }
 
@@ -104,7 +116,7 @@ export function validarEnvasado(
   ctx: { litrosRestantes: number | null; litrosEquiv: number | null },
 ): { errores: Errores<NuevoEnvasado>; advertencia: string | null } {
   const e: Errores<NuevoEnvasado> = {}
-  if (!d.fabricacion_id) e.fabricacion_id = 'Elegí el tanque a envasar.'
+  if (!d.fabricacion_id) e.fabricacion_id = 'Elegí la fabricación a envasar.'
   if (!d.presentacion_id) e.presentacion_id = 'Elegí una presentación.'
   if (!entero(d.cantidad)) e.cantidad = ENTERO
   if (d.operaria_2 && d.operaria_2 === d.operaria_1) e.operaria_2 = 'Elegí otra operaria.'
@@ -113,12 +125,12 @@ export function validarEnvasado(
   return { errores: e, advertencia: advertenciaSinAsignar(d.cantidad, ctx.litrosEquiv, ctx.litrosRestantes) }
 }
 
-/** Aviso (no bloquea) si el envasado usa más litros de los que quedan sin asignar en el tanque. */
+/** Aviso (no bloquea) si el envasado usa más litros de los que quedan sin asignar en la fabricación. */
 export function advertenciaSinAsignar(cantidad: number, litrosEquiv: number | null, litrosRestantes: number | null): string | null {
   if (!entero(cantidad) || litrosRestantes === null || litrosEquiv === null) return null
   const usa = cantidad * litrosEquiv
   return usa > litrosRestantes
-    ? `Quedan ${litros(litrosRestantes)} L sin asignar en el tanque y esta orden usa ${litros(usa)} L.`
+    ? `Quedan ${litros(litrosRestantes)} L sin asignar en la fabricación y esta orden usa ${litros(usa)} L.`
     : null
 }
 

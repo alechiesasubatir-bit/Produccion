@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { validarEnvasado, validarEnvasadoDocumento, validarFabricacion, validarFabricacionFormula, validarFraccionado } from './ordenes'
+import { SIN_TANQUE, tanqueDe, tanqueParaGuardar } from './ordenes'
 
 const fab = { tanque_id: 't1', producto_id: 'p1', litros: 1000, lote: '', operaria_id: null }
 
@@ -25,7 +26,7 @@ const env = { fabricacion_id: 'f1', presentacion_id: 'pr1', cantidad: 100, etiqu
 describe('validarEnvasado', () => {
   it('avisa si usa más litros de los que quedan, sin bloquear', () => {
     const r = validarEnvasado(env, { litrosRestantes: 300, litrosEquiv: 5 })
-    expect(r.advertencia).toBe('Quedan 300 L sin asignar en el tanque y esta orden usa 500 L.')
+    expect(r.advertencia).toBe('Quedan 300 L sin asignar en la fabricación y esta orden usa 500 L.')
     expect(r.errores).toEqual({})
   })
   it('cantidad entera mayor a 0', () => {
@@ -110,5 +111,21 @@ describe('validarEnvasadoDocumento', () => {
     expect(e.presentacion_id).toBe('Elegí una presentación.')
     expect(e.cantidad).toBeTruthy()
     expect(validarEnvasadoDocumento({ ...ok, cantidad: 1.5 }).cantidad).toBeTruthy()
+  })
+})
+
+describe('fabricación sin tanque (029)', () => {
+  const fab = { tanque_id: SIN_TANQUE, producto_id: 'p', litros: 9000, lote: '', operaria_id: null }
+  it('no pide tanque libre ni capacidad', () => {
+    expect(validarFabricacion(fab, { capacidad: null, tanqueLibre: false })).toEqual({})
+  })
+  it('sin elegir nada sigue pidiendo una opción', () => {
+    expect(validarFabricacion({ ...fab, tanque_id: '' }, { capacidad: null, tanqueLibre: false }).tanque_id).toBe('Elegí un tanque o dejala sin tanque.')
+  })
+  it('se guarda como null y se nombra «Sin tanque»', () => {
+    expect(tanqueParaGuardar(SIN_TANQUE)).toBeNull()
+    expect(tanqueParaGuardar('t1')).toBe('t1')
+    expect(tanqueDe({ tanques: [{ tanque_id: 't1', codigo: 'T-01' }] }, null)).toBe('Sin tanque')
+    expect(tanqueDe({ tanques: [{ tanque_id: 't1', codigo: 'T-01' }] }, 't1')).toBe('T-01')
   })
 })

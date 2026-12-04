@@ -9,6 +9,7 @@ import type {
   NuevoFraccionado,
   NuevoFraccionadoDocumento,
 } from '../domain/ordenes'
+import { tanqueParaGuardar } from '../domain/ordenes'
 import type { Estandar } from '../domain/kpis'
 import type { Resultado } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
@@ -38,7 +39,16 @@ export type DatosOrden = {
   /** Lotes de fabricaciones no canceladas (para no crear dos veces la misma fórmula). */
   lotesAbiertos: string[]
   /** Fabricaciones que todavía pueden recibir un envasado, con los litros aún sin asignar. */
-  fabricacionesAbiertas: { id: string; producto_id: string; tanque_id: string; lote: string | null; litros: number; sinAsignar: number }[]
+  fabricacionesAbiertas: {
+    id: string
+    producto_id: string
+    /** null: fabricación en cola que todavía no tiene tanque (029). */
+    tanque_id: string | null
+    lote: string | null
+    litros: number
+    estado: string
+    sinAsignar: number
+  }[]
 }
 
 async function filas<T>(consulta: PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
@@ -122,8 +132,8 @@ export async function cargarDatosOrden(): Promise<DatosOrden> {
       db.from('envasados').select('fabricacion_id, cantidad, presentaciones(litros_equiv)').in('estado', ['cola', 'activo', 'pausado']),
     ),
     cargarEstandares(),
-    filas<{ id: string; lote: string | null; producto_id: string; tanque_id: string; litros: number; estado: string }>(
-      db.from('fabricaciones').select('id, lote, producto_id, tanque_id, litros, estado').in('estado', ABIERTAS),
+    filas<{ id: string; lote: string | null; producto_id: string; tanque_id: string | null; litros: number; estado: string }>(
+      db.from('fabricaciones').select('id, lote, producto_id, tanque_id, litros, estado').in('estado', ABIERTAS).order('created_at'),
     ),
     fetchAll<{ lote: string | null }>((from, to) =>
       db.from('fabricaciones').select('lote').not('lote', 'is', null).neq('estado', 'cancelada').order('id').range(from, to),
@@ -142,6 +152,7 @@ export async function cargarDatosOrden(): Promise<DatosOrden> {
       tanque_id: f.tanque_id,
       lote: f.lote,
       litros: f.litros,
+      estado: f.estado,
       sinAsignar: Math.max(0, f.litros - (asignados[f.id] ?? 0)),
     }))
   return { tanques, productos, presentaciones, etiquetas, operarias, asignados, estandares, lotesAbiertos, fabricacionesAbiertas }
@@ -153,7 +164,8 @@ export async function crearOrden(
   tipo: keyof typeof TABLA,
   datos: NuevaFabricacion | Omit<NuevoEnvasado, 'etiquetar'> | Omit<NuevoFraccionado, 'etiquetar'>,
 ): Promise<{ error: unknown }> {
-  const { error } = await db.from(TABLA[tipo]).insert(datos as never)
+  const fila = tipo === 'fabricacion' ? { ...datos, tanque_id: tanqueParaGuardar((datos as NuevaFabricacion).tanque_id) } : datos
+  const { error } = await db.from(TABLA[tipo]).insert(fila as never)
   return { error }
 }
 
@@ -163,7 +175,7 @@ export async function crearFabricacionFormula(fab: NuevaFabricacionFormula, mp: 
   try {
     const { data, error } = await db.rpc('crear_fabricacion_formula', {
       p_fab: {
-        tanque_id: fab.tanque_id,
+        tanque_id: tanqueParaGuardar(fab.tanque_id),
         producto_id: fab.producto_id,
         litros: fab.litros,
         lote: fab.lote,

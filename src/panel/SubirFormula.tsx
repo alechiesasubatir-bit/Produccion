@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { coincidir } from '../domain/escaneo'
 import { tipoDeHoja } from '../domain/envasadoPdf'
 import { leerFormulas, type Formula } from '../domain/formulaPdf'
-import { validarFabricacionFormula, type NuevaFabricacionFormula } from '../domain/ordenes'
+import { validarFabricacionFormula, type NuevaFabricacionFormula, SIN_TANQUE } from '../domain/ordenes'
 import { useEnLinea } from '../lib/useEnLinea'
 import { CrearProducto } from './CrearProducto'
 import { crearFabricacionFormula, type DatosOrden } from './datosOrden'
@@ -340,6 +340,7 @@ export function SubirFormula({
                 <label htmlFor={`${id}-tanque`}>Tanque</label>
                 <select id={`${id}-tanque`} value={t.fab.tanque_id} onChange={(ev) => cambiar(i, { tanque_id: ev.target.value })}>
                   <option value="">— Elegí un tanque libre —</option>
+                  <option value={SIN_TANQUE}>Sin tanque: queda en cola y se asigna después</option>
                   {opcionesTanque.map((tq) => (
                     <option key={tq.tanque_id} value={tq.tanque_id}>
                       {tq.codigo} · {tq.capacidad_l} L

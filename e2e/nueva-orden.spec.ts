@@ -77,7 +77,7 @@ test('Envasado con etiquetado Sí: elige una etiqueta y se guarda en el envasado
   await page.getByRole('button', { name: '+ Nueva orden' }).click()
   const d = page.getByRole('dialog', { name: 'Nueva orden' })
   await d.getByRole('button', { name: 'Envasado', exact: true }).click()
-  await d.getByLabel('Tanque a envasar').selectOption('F1')
+  await d.getByLabel('Fabricación a envasar').selectOption('F1')
   await d.getByLabel('Presentación').selectOption('pr1')
   await d.getByLabel('Cantidad').fill('20')
 

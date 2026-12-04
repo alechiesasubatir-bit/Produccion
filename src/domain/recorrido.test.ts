@@ -57,3 +57,12 @@ describe('textoEventoOperaria', () => {
     expect(textoEventoOperaria(ev({ accion: 'pausar' }))).toBeNull()
   })
 })
+
+describe('asignar tanque (029)', () => {
+  const ev = (datos: object, usuario: string | null = 'Ale') => ({ at: '2026-12-04T10:00:00Z', accion: 'editar', quien: 'Encargada', entidad: 'fabricacion', usuario, datos })
+  it('asignó, cambió y sacó', () => {
+    expect(textoEventoOperaria(ev({ tanque: { antes: null, despues: 'T-04' } }))).toBe('Ale asignó el tanque T-04')
+    expect(textoEventoOperaria(ev({ tanque: { antes: 'T-04', despues: 'T-07' } }))).toBe('Ale cambió el tanque de T-04 a T-07')
+    expect(textoEventoOperaria(ev({ tanque: { antes: 'T-07', despues: null } }, null))).toBe('El administrador sacó el tanque T-07')
+  })
+})

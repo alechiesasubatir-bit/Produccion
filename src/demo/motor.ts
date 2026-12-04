@@ -60,6 +60,7 @@ export function crearMotor(opts: { semilla?: number } = {}): Motor {
       editarEnvasado: (id, cambios) => sim.editarEnvasado(id, cambios),
       pausaGeneral: (cant) => sim.pausaGeneral(cant),
       arranqueGeneral: (ordenes) => sim.arranqueGeneral(ordenes),
+      asignarTanque: (fab, tq) => sim.asignarTanque(fab, tq),
     },
     ahora: () => sim.ahora(),
     velocidad: () => velocidad,

@@ -25,7 +25,8 @@ async function llamar(
     | 'set_vencimiento_orden'
     | 'registrar_control'
     | 'pausa_general'
-    | 'arranque_general',
+    | 'arranque_general'
+    | 'asignar_tanque',
   args: Record<string, unknown>,
 ): Promise<Respuesta | Resultado> {
   try {
@@ -188,6 +189,12 @@ export async function registrarControl(p: {
   })
   if (r && 'codigo' in r) return r
   return { ok: true, intento: Number((r as { intento?: number } | null)?.intento ?? 0) }
+}
+
+// Le pone, cambia o saca (null) el tanque a una fabricación en cola. Solo el administrador (029).
+export async function asignarTanque(fabricacionId: string, tanqueId: string | null): Promise<Resultado> {
+  const r = await llamar('asignar_tanque', { p_fab_id: fabricacionId, p_tanque_id: tanqueId })
+  return r && 'codigo' in r ? r : { ok: true }
 }
 
 // Pausa General: pausa todas las órdenes en marcha; las cantidades son las de las operarias que salen.

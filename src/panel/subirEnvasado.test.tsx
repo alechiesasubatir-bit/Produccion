@@ -41,7 +41,7 @@ const base: DatosOrden = {
   lotesAbiertos: [],
   fabricacionesAbiertas: [],
 }
-const abierta = (id: string, tanque = 't3') => ({ id, producto_id: 'pl', tanque_id: tanque, lote: 'L1', litros: 900, sinAsignar: 900 })
+const abierta = (id: string, tanque = 't3') => ({ id, producto_id: 'pl', tanque_id: tanque, lote: 'L1', litros: 900, estado: 'para_envasar', sinAsignar: 900 })
 
 async function subir(opts: { datos?: DatosOrden; tipo?: 'envasado' | 'fraccionado'; fr?: unknown } = {}) {
   const { datos = base, tipo = 'envasado', fr = envasado } = opts
@@ -211,7 +211,7 @@ describe('SubirEnvasado', () => {
     // 1000 L de stock menos 600 × 1,5 L de la primera tarjeta
     expect(within(campo(t2, 'Tanque')).getByRole('option', { name: /T-02/ })).toHaveTextContent('quedan 100 L sin asignar')
     cambiar(t2, 'Tanque', 'g1')
-    expect(within(t2).getByText(/Quedan 100 L sin asignar en el tanque y esta orden usa 500 L\./)).toBeInTheDocument()
+    expect(within(t2).getByText(/Quedan 100 L sin asignar en la fabricación y esta orden usa 500 L\./)).toBeInTheDocument()
   })
 
   it('lo envasado se descuenta también de una fabricación abierta', async () => {
@@ -268,7 +268,7 @@ describe('SubirEnvasado', () => {
 
   it('avisa si los litros exceden lo que queda sin asignar', async () => {
     await subir({ datos: { ...base, fabricacionesAbiertas: [{ ...abierta('f1'), sinAsignar: 100 }] } })
-    expect(within(tarjetas()[0]).getByText(/Quedan 100 L sin asignar en el tanque y esta orden usa 900 L\./)).toBeInTheDocument()
+    expect(within(tarjetas()[0]).getByText(/Quedan 100 L sin asignar en la fabricación y esta orden usa 900 L\./)).toBeInTheDocument()
   })
 
   it('fraccionado: sin tanque, crea el fraccionado', async () => {

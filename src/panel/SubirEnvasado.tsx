@@ -4,6 +4,7 @@ import { leerEnvasados, presentacionDe, sinPresentacion, tipoDeHoja, type Bloque
 import { advertenciaSinAsignar, validarEnvasadoDocumento, type NuevoEnvasadoDocumento } from '../domain/ordenes'
 import { useEnLinea } from '../lib/useEnLinea'
 import { aprenderCodigo, cargarLotesDocumento, cargarProductosPorCodigo, crearEnvasadoDocumento, crearFraccionadoDocumento, crearGranelStock, type DatosOrden } from './datosOrden'
+import { tanqueDe } from '../domain/ordenes'
 import { CrearProducto } from './CrearProducto'
 import { extraerFragmentos } from './leerPdf'
 import { buscarGranel, pedirProducto, type ArchivoInicial, type OtroTipo } from './SubirFormula'
@@ -286,7 +287,7 @@ export function SubirEnvasado({
             actualizar(i, { granelCreado: granel, stock: { ...t.stock, litros } })
             setCreadas((c) => [
               ...c,
-              { id: granel as string, producto_id: t.producto_id, tanque_id: t.stock.tanque_id, lote: t.stock.lote.trim() || null, litros, sinAsignar: litros },
+              { id: granel as string, producto_id: t.producto_id, tanque_id: t.stock.tanque_id, lote: t.stock.lote.trim() || null, litros, estado: 'para_envasar', sinAsignar: litros },
             ])
           }
           fabricacionId = granel
@@ -533,7 +534,7 @@ export function SubirEnvasado({
                       <option value="">Esperando fabricación</option>
                       {abiertas.map((f) => (
                         <option key={f.id} value={f.id}>
-                          {datos.tanques.find((x) => x.tanque_id === f.tanque_id)?.codigo ?? '—'} · lote {f.lote ?? '—'} · quedan{' '}
+                          {tanqueDe(datos, f.tanque_id)} · lote {f.lote ?? '—'} · quedan{' '}
                           {numero(sinAsignar(f))} L sin asignar
                         </option>
                       ))}

@@ -45,7 +45,7 @@ type Base = {
   reanudarEn: number | null
 }
 type Fab = Base & {
-  tanque_id: string
+  tanque_id: string | null // null: en cola, el tanque se asigna después (029)
   producto_id: string
   litros: number
   lote: string | null
@@ -197,6 +197,8 @@ export type Simulador = {
   usuarios(): Fila[]
   /** Como la RPC registrar_control: aprobado → para_envasar; rechazado → fabricando. */
   registrarControl(d: DatosControl): { ok: true; intento: number } | Rechazo
+  /** Como la RPC asignar_tanque (029). */
+  asignarTanque(fabId: string, tanqueId: string | null): { ok: true } | Rechazo
   /** Como la RPC listar_liberadoras. */
   liberadoras(): { id: string; nombre: string }[]
   /** Como la RPC crear_granel_stock: granel que no se fabricó en la app, el tanque queda para envasar. */
@@ -267,6 +269,7 @@ export function crearSimulador(opts: {
   const presOpc = (id: string | null) => (id === null ? undefined : PRESENTACIONES.find((p) => p.id === id))
   const equivDe = (id: string | null) => presOpc(id)?.litros_equiv ?? 1
   const tanque = (id: string) => TANQUES.find((x) => x.id === id)!
+  const codigoTanque = (id: string | null) => (id ? tanque(id).codigo : null)
   const fabDe = (id: string) => fabs.find((f) => f.id === id)!
   const fabDeEnv = (e: Env) => (e.fabricacion_id ? fabDe(e.fabricacion_id) : null)
   const vidaUtil = (productoId: string | null) => (productoId ? (VIDA_UTIL_DEMO[productoId] ?? null) : null)
@@ -311,8 +314,8 @@ export function crearSimulador(opts: {
   function insertar(tabla: string, d: Fila) {
     const base = { estado: 'cola', creado: t, inicio: null, fin: null, efectivos: 0, reanudarEn: null }
     if (tabla === 'fabricaciones') {
-      const tanqueId = String(d.tanque_id)
-      if (fabAbierta(tanqueId)) throw new Error('duplicate key value violates unique constraint "fabricaciones_tanque_abierta_uk"')
+      const tanqueId = d.tanque_id ? String(d.tanque_id) : null
+      if (tanqueId && fabAbierta(tanqueId)) throw new Error('duplicate key value violates unique constraint "fabricaciones_tanque_abierta_uk"')
       const f: Fab = {
         ...base,
         id: nuevoId('df'),
@@ -381,7 +384,7 @@ export function crearSimulador(opts: {
     if (lote && fabs.some((f) => f.lote === lote && f.estado !== 'cancelada')) {
       return { ok: false, codigo: 'LOTE_DUPLICADO', detalle: lote }
     }
-    const tanqueId = String(d.tanque_id ?? '')
+    const tanqueId = d.tanque_id ? String(d.tanque_id) : null
     const productoId = String(d.producto_id ?? '')
     const litros = Number(d.litros)
     const filas = lista.map((m, i) => ({
@@ -391,14 +394,14 @@ export function crearSimulador(opts: {
       cantidad: Number(m.cantidad),
     }))
     if (
-      !TANQUES.some((x) => x.id === tanqueId) ||
+      (tanqueId !== null && !TANQUES.some((x) => x.id === tanqueId)) ||
       !PRODUCTOS.some((p) => p.id === productoId) ||
       !(litros > 0) ||
       filas.some((m) => !m.codigo || !m.descripcion || !(m.cantidad > 0))
     ) {
       return { ok: false, codigo: 'DATOS_INVALIDOS', detalle: null }
     }
-    if (fabAbierta(tanqueId)) return { ok: false, codigo: 'TANQUE_OCUPADO', detalle: null }
+    if (tanqueId && fabAbierta(tanqueId)) return { ok: false, codigo: 'TANQUE_OCUPADO', detalle: null }
     insertar('fabricaciones', { ...d, lote })
     const f = fabs[fabs.length - 1]
     for (const m of filas) {
@@ -549,13 +552,32 @@ export function crearSimulador(opts: {
     return { ok: true }
   }
 
+  // Como la RPC asignar_tanque (029): solo en cola, a un tanque libre que alcance, o null para sacarlo.
+  function asignarTanque(fabId: string, tanqueId: string | null): { ok: true } | Rechazo {
+    const f = fabs.find((x) => x.id === fabId)
+    if (!f) return rech('NO_ENCONTRADO')
+    if (f.estado !== 'cola') return rech('TRANSICION_INVALIDA')
+    if (tanqueId !== null) {
+      const tq = TANQUES.find((x) => x.id === tanqueId)
+      if (!tq) return rech('DATOS_INVALIDOS')
+      if (f.litros > tq.capacidad_l) return { ok: false, codigo: 'CAPACIDAD_EXCEDIDA', detalle: String(tq.capacidad_l) }
+      const otra = fabAbierta(tanqueId)
+      if (otra && otra.id !== f.id) return { ok: false, codigo: 'TANQUE_OCUPADO', detalle: tq.codigo }
+    }
+    if (tanqueId === f.tanque_id) return { ok: true }
+    const antes = codigoTanque(f.tanque_id)
+    f.tanque_id = tanqueId
+    evento('fabricacion', f.id, 'editar', null, { tanque: { antes, despues: codigoTanque(tanqueId) } }, ENCARGADA.id)
+    return { ok: true }
+  }
+
   // ---------- pausa general ----------
   const ordenesDe = (entidad: Entidad): Base[] => (entidad === 'fabricacion' ? fabs : entidad === 'envasado' ? envs : fracs)
   // Nombre de la orden en los detalles de error, como los concat_ws de la RPC.
   function nombreOrden(entidad: Entidad, x: Base): string {
     if (entidad === 'fabricacion') {
       const f = x as Fab
-      return [producto(f.producto_id)?.nombre, tanque(f.tanque_id).codigo].filter(Boolean).join(' ')
+      return [producto(f.producto_id)?.nombre, codigoTanque(f.tanque_id)].filter(Boolean).join(' ')
     }
     if (entidad === 'envasado') {
       const e = x as Env
@@ -749,6 +771,8 @@ export function crearSimulador(opts: {
     if (!x) return rechazo('NO_ENCONTRADO', id)
     // un envasado en cola que espera fabricación no se inicia ni admite operarias (en otro estado manda la transición)
     if (entidad === 'envasado' && (a === 'iniciar' || a === 'sumarse') && x.estado === 'cola' && (x as Env).fabricacion_id === null) return rechazo('SIN_TANQUE')
+    // una fabricación en cola sin tanque no se inicia (029)
+    if (entidad === 'fabricacion' && a === 'iniciar' && (x as Fab).tanque_id === null) return rechazo('SIN_TANQUE')
     const fab = entidad === 'fabricacion'
     const enCurso = fab ? x.estado === 'fabricando' || x.estado === 'pausada' : x.estado === 'activo' || x.estado === 'pausado'
     const valida = a === 'sumarse' || a === 'salir' ? enCurso : accionesPosibles(entidad, x.estado, 'panel').includes(a)
@@ -1178,7 +1202,7 @@ export function crearSimulador(opts: {
       const p = producto(f.producto_id)
       filas.push({
         entidad: 'fabricacion', id: f.id, estado: f.estado, producto: p?.nombre ?? null, color: p?.color ?? null, producto_tipo: p?.tipo ?? null,
-        tanque_codigo: tanque(f.tanque_id).codigo, presentacion: null, cantidad: null, peso_presentacion: null, litros: f.litros, lote: f.lote,
+        tanque_codigo: codigoTanque(f.tanque_id), presentacion: null, cantidad: null, peso_presentacion: null, litros: f.litros, lote: f.lote,
         descripcion: null, operaria_1: f.operaria, operaria_2: null, listo: true, inicio: iso(f.inicio),
         min_efectivos: f.inicio === null ? null : f.efectivos, corriendo: f.estado === 'fabricando',
         created_at: iso(f.creado), fin: iso(f.fin), fabricacion_id: null, litros_restantes: restante(f),
@@ -1193,7 +1217,7 @@ export function crearSimulador(opts: {
       const pr = presentacion(e.presentacion_id)
       filas.push({
         entidad: 'envasado', id: e.id, estado: e.estado, producto: p?.nombre ?? null, color: p?.color ?? null, producto_tipo: p?.tipo ?? null,
-        tanque_codigo: f ? tanque(f.tanque_id).codigo : null, presentacion: pr.nombre, cantidad: e.cantidad, peso_presentacion: pr.litros_equiv,
+        tanque_codigo: f ? codigoTanque(f.tanque_id) : null, presentacion: pr.nombre, cantidad: e.cantidad, peso_presentacion: pr.litros_equiv,
         litros: f ? e.cantidad * pr.litros_equiv : e.litros_granel,
         lote: f?.lote ?? null, descripcion: e.descripcion, operaria_1: e.operaria_1, operaria_2: e.operaria_2, listo: f?.estado === 'para_envasar',
         inicio: iso(e.inicio), min_efectivos: e.inicio === null ? null : e.efectivos, corriendo: e.estado === 'activo',
@@ -1248,12 +1272,13 @@ export function crearSimulador(opts: {
   function vTareas(): Fila[] {
     const filas: Fila[] = []
     for (const f of fabs) {
-      if (!TAREA_FAB.has(f.estado)) continue
+      // sin tanque la tablet no la ve (029)
+      if (!TAREA_FAB.has(f.estado) || f.tanque_id === null) continue
       const p = producto(f.producto_id)
       const mp = mpDe(f.id)
       filas.push({
         entidad: 'fabricacion', id: f.id, estado: f.estado, producto: p?.nombre ?? null, color: p?.color ?? null, producto_tipo: p?.tipo ?? null,
-        tanque_codigo: tanque(f.tanque_id).codigo, presentacion: null, cantidad: null, litros: f.litros, lote: f.lote,
+        tanque_codigo: codigoTanque(f.tanque_id), presentacion: null, cantidad: null, litros: f.litros, lote: f.lote,
         descripcion: null, operaria_1: f.operaria, operaria_2: null, listo: true, inicio: iso(f.inicio),
         min_efectivos: f.inicio === null ? null : f.efectivos, corriendo: f.estado === 'fabricando', created_at: iso(f.creado),
         mp_total: mp.length, mp_completas: mp.filter(mpCompleta).length,
@@ -1264,12 +1289,12 @@ export function crearSimulador(opts: {
     for (const e of envs) {
       // sin tanque no es tarea de planta
       const f = fabDeEnv(e)
-      if (!ABIERTA_TAREA.has(e.estado) || !f) continue
+      if (!ABIERTA_TAREA.has(e.estado) || !f || f.tanque_id === null) continue
       const p = producto(f.producto_id)
       const cons = consumiblesDe('envasado', e.id)
       filas.push({
         entidad: 'envasado', id: e.id, estado: e.estado, producto: p?.nombre ?? null, color: p?.color ?? null, producto_tipo: p?.tipo ?? null,
-        tanque_codigo: tanque(f.tanque_id).codigo, presentacion: presentacion(e.presentacion_id).nombre, cantidad: e.cantidad,
+        tanque_codigo: codigoTanque(f.tanque_id), presentacion: presentacion(e.presentacion_id).nombre, cantidad: e.cantidad,
         litros: f.litros, lote: f.lote, descripcion: e.descripcion, operaria_1: e.operaria_1, operaria_2: e.operaria_2,
         listo: f.estado === 'para_envasar', inicio: iso(e.inicio), min_efectivos: e.inicio === null ? null : e.efectivos,
         corriendo: e.estado === 'activo', created_at: iso(e.creado), mp_total: 0, mp_completas: 0,
@@ -1346,7 +1371,7 @@ export function crearSimulador(opts: {
     for (const f of fabs) {
       const p = producto(f.producto_id)
       filas.push({
-        entidad: 'fabricacion', id: f.id, estado: f.estado, producto: p?.nombre ?? null, color: p?.color ?? null, producto_tipo: p?.tipo ?? null, tanque_codigo: tanque(f.tanque_id).codigo,
+        entidad: 'fabricacion', id: f.id, estado: f.estado, producto: p?.nombre ?? null, color: p?.color ?? null, producto_tipo: p?.tipo ?? null, tanque_codigo: codigoTanque(f.tanque_id),
         presentacion: null, cantidad: null, litros: f.litros, litros_equiv: null, lote: f.lote, descripcion: null,
         operaria_1: f.operaria, operaria_1_nombre: f.operaria ? nombreOperaria(f.operaria) : null, operaria_2: null, operaria_2_nombre: null,
         inicio: iso(f.inicio), fin: iso(f.fin), created_at: iso(f.creado), ...tiempos(f), dia: dia(f.fin ?? f.inicio ?? f.creado),
@@ -1360,7 +1385,7 @@ export function crearSimulador(opts: {
       const p = producto(granelDe(e))
       const pr = presentacion(e.presentacion_id)
       filas.push({
-        entidad: 'envasado', id: e.id, estado: e.estado, producto: p?.nombre ?? null, color: p?.color ?? null, producto_tipo: p?.tipo ?? null, tanque_codigo: f ? tanque(f.tanque_id).codigo : null,
+        entidad: 'envasado', id: e.id, estado: e.estado, producto: p?.nombre ?? null, color: p?.color ?? null, producto_tipo: p?.tipo ?? null, tanque_codigo: f ? codigoTanque(f.tanque_id) : null,
         presentacion: pr.nombre, cantidad: e.cantidad, litros: e.cantidad * pr.litros_equiv, litros_equiv: pr.litros_equiv, lote: f?.lote ?? null, descripcion: e.descripcion,
         operaria_1: e.operaria_1, operaria_1_nombre: e.operaria_1 ? nombreOperaria(e.operaria_1) : null,
         operaria_2: e.operaria_2, operaria_2_nombre: e.operaria_2 ? nombreOperaria(e.operaria_2) : null,
@@ -1480,6 +1505,6 @@ export function crearSimulador(opts: {
     registrarControl,
     liberadoras: () => [{ id: ENCARGADA.id, nombre: ENCARGADA.nombre }],
     crearGranelStock, crearEnvasadoDocumento, crearFraccionadoDocumento, cargarConsumible, editarEnvasado,
-    pausaGeneral, arranqueGeneral,
+    pausaGeneral, arranqueGeneral, asignarTanque,
   }
 }

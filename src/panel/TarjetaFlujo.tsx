@@ -9,6 +9,7 @@ import { Chip } from '../ui/Chip'
 import { Etapas } from '../ui/Etapas'
 import { Tanque } from '../ui/Tanque'
 import { useSalto } from '../ui/useSalto'
+import { AsignarTanque } from './AsignarTanque'
 import { DetalleFlujo } from './DetalleFlujo'
 import { DialogoControl } from './DialogoControl'
 import { estadoMini, nivelMini, nombresOperarias } from './flujoMini'
@@ -76,6 +77,7 @@ export function TarjetaFlujo({
 }) {
   const [detalle, setDetalle] = useState(abrirAlMontar)
   const [controlando, setControlando] = useState(false)
+  const [asignandoTanque, setAsignandoTanque] = useState(false)
   const cerrarControl = useCallback(() => setControlando(false), [])
   const disparador = useRef<HTMLButtonElement>(null)
   // salto cuando la orden cambia de estado en vivo
@@ -85,6 +87,9 @@ export function TarjetaFlujo({
   const titulo = tituloTarea(fila)
   const etapas = etapasDe(fila.entidad, fila.estado)
   const enControl = fila.entidad === 'fabricacion' && fila.estado === 'en_control'
+  const sinTanque = fila.entidad === 'fabricacion' && !fila.tanque_codigo
+  // En cola el administrador le pone, cambia o saca el tanque (029).
+  const tanqueAsignable = fila.entidad === 'fabricacion' && fila.estado === 'cola'
   const editable = !!onEditar && fila.entidad === 'envasado' && fila.estado !== 'finalizado' && fila.estado !== 'cancelado'
   // Fabricación esperando envasado: cuánto ya se envasó del tanque.
   const envasadoPct =
@@ -106,6 +111,7 @@ export function TarjetaFlujo({
           <span className="tf-meta">
             <Chip estado={fila.entidad === 'fraccionado' && fila.estado === 'activo' ? 'fraccionado' : fila.estado} clave={clave} />
             {fila.tanque_codigo && <span className="mono">{fila.tanque_codigo}</span>}
+            {sinTanque && <span className="tf-sin-tanque">Sin tanque</span>}
           </span>
         </span>
         <Cronometro tarea={fila} cargadoEn={cargadoEn} />
@@ -160,7 +166,18 @@ export function TarjetaFlujo({
           onControlar={enControl ? yDespues(() => setControlando(true)) : undefined}
           onCargarEnvasado={yDespues(onCargarEnvasado)}
           onEditar={editable ? yDespues(onEditar) : undefined}
+          onAsignarTanque={tanqueAsignable ? yDespues(() => setAsignandoTanque(true)) : undefined}
           onCerrar={() => setDetalle(false)}
+        />
+      )}
+      {asignandoTanque && (
+        <AsignarTanque
+          fila={fila}
+          onCerrar={() => setAsignandoTanque(false)}
+          onHecho={() => {
+            setAsignandoTanque(false)
+            onCambio?.()
+          }}
         />
       )}
       {controlando && (
