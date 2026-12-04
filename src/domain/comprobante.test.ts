@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import bactipro from './__fixtures__/bactipro.json'
 import envasado from './__fixtures__/envasado-limpiador.json'
 import type { Fragmento } from './formulaPdf'
+import { leerEnvasados } from './envasadoPdf'
 import { partirLineas, planComprobante, type DatosComprobante, type Escritura, type OrdenComprobante } from './comprobante'
 
 const frFormula = bactipro as Fragmento[]
@@ -149,5 +150,80 @@ describe('observaciones largas', () => {
 
   it('partirLineas respeta las palabras', () => {
     expect(partirLineas('uno dos tres cuatro', 9)).toEqual(['uno dos', 'tres', 'cuatro'])
+  })
+})
+
+describe('revisión final', () => {
+  // dos fórmulas en el mismo PDF: la hoja repetida en la página 2 con otro lote
+  const dosPaginas: Fragmento[] = [...frFormula, ...frFormula.map((f) => ({ ...f, pagina: 2, str: f.str === '17702' ? '17703' : f.str }))]
+
+  it('#1 dos fabricaciones en un PDF: cada una se escribe en su página, sin pisarse', () => {
+    const d: DatosComprobante = {
+      ...formula(),
+      ordenes: [
+        orden(),
+        orden({
+          id: 'f2', bloque: 1, lote: '17703', tanque: 'T-02', participaciones: [{ nombre: 'Ana Ruiz', cantidad: null, unidad: null }],
+          control: { ...orden().control!, ph: 6.5, firmante: 'Rosa Díaz' },
+        }),
+      ],
+    }
+    const { escrituras } = planComprobante(dosPaginas, d, GENERADO)
+    expect(en(escrituras, '7,2')).toMatchObject({ pagina: 1 })
+    expect(en(escrituras, '6,5')).toMatchObject({ pagina: 2 })
+    expect(en(escrituras, 'T-02')).toMatchObject({ pagina: 2 })
+    expect(en(escrituras, 'Ana Ruiz')).toMatchObject({ pagina: 2 })
+    expect(en(escrituras, 'Laura Paz · Eva Rey')).toMatchObject({ pagina: 1 })
+    expect(escrituras.filter((e) => e.texto === '7,2' || e.texto === '6,5')).toHaveLength(2)
+  })
+
+  it('#2 sin columna «Pesado» ni renglón para la MP: el dato va a Observaciones', () => {
+    const sinPesado = frFormula.filter((f) => f.str !== 'Pesado')
+    const p = planComprobante(sinPesado, formula({ mp: [...orden().mp, { codigo: '999999', lote: 'L-EXTRA', sinLote: false, pesado: true }] }), GENERADO)
+    const texto = [...p.observaciones, ...p.anexo].join(' | ')
+    expect(texto).toContain('MP 900101: pesado')
+    expect(texto).toContain('MP 999999: lote L-EXTRA, pesado')
+  })
+
+  it('#3 un original sin «Observaciones»: lo que no tiene lugar va a la hoja anexa', () => {
+    const sinObs = frFormula.filter((f) => f.str !== 'Observaciones')
+    const p = planComprobante(sinObs, formula(), GENERADO)
+    expect(p.anexo.join(' | ')).toContain('Viscosidad: 1200')
+  })
+
+  it('#4 lo que no entra en Observaciones no se pierde: sigue en la hoja anexa', () => {
+    const rechazos = Array.from({ length: 30 }, (_, i) => ({ motivo: `motivo ${i}`, fecha: '2026-10-21T18:00:00Z' }))
+    const p = planComprobante(frFormula, formula({ rechazos }), GENERADO)
+    expect(p.observaciones.at(-1)).toMatch(/…$/)
+    expect(p.anexo.join(' | ')).toContain('motivo 29')
+  })
+})
+
+describe('revisión final · pie', () => {
+  it('#11 si el original no se pudo leer, el pie sigue diciendo quién lo cargó', () => {
+    const d: DatosComprobante = { ...formula(), tipo: 'sin_pdf' }
+    expect(planComprobante(null, d, GENERADO).pie).toBe('Cargado por Alejandro el 21/10/2026 · Comprobante generado el 22/10/2026 10:05')
+  })
+})
+
+describe('revisión final · índices', () => {
+  it('#5 cada lote cae en el bloque del producto que leyó el alta (misma lectura que leerEnvasados)', () => {
+    // sin la cantidad del primer producto, el alta lee otros bloques: el comprobante tiene que seguir esa misma lectura
+    const roto = frEnvasado.filter((f) => !(f.str === '600.000' && Math.round(f.y) === 642))
+    const r = leerEnvasados(roto)
+    if (!r.ok) throw new Error('el fixture tendría que seguir leyéndose')
+    const leidos = r.documentos.flatMap((d) => d.bloques)
+    const ordenes = leidos.map((_, b) =>
+      orden({ entidad: 'envasado', id: `e${b}`, bloque: b, producto: `P${b}`, loteGranel: `G-${b}`, mp: [], control: null, rechazos: [], participaciones: [] }),
+    )
+    const p = planComprobante(roto, { tipo: 'envasado', lote: '99001', fecha: '2026-11-09', cargadoPor: null, cargadoAt: null, ordenes }, GENERADO)
+    const productos = roto.filter((f) => /^\d+\.\d+$/.test(f.str)).map((f) => ({ y: f.y, codigo: roto.find((c) => Math.abs(c.y - f.y) < 2 && Math.abs(c.x - 51) < 5)!.str }))
+    expect(p.escrituras.filter((x) => /^G-\d$/.test(x.texto)).length).toBeGreaterThan(0)
+    for (const e of p.escrituras.filter((x) => /^G-\d$/.test(x.texto))) {
+      const k = Number(e.texto.slice(2))
+      // el producto que cierra el bloque de ese renglón de granel es el que leyó el alta para la orden k
+      const cierre = productos.filter((x) => x.y < e.y).sort((a, b) => b.y - a.y)[0]
+      expect(cierre.codigo).toBe(leidos[k].producto.codigo)
+    }
   })
 })

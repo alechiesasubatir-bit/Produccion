@@ -16,6 +16,7 @@ import { useEnLinea } from '../lib/useEnLinea'
 import { cargarDatosOrden, crearOrden, type DatosOrden } from './datosOrden'
 import { CasillaPrioridad } from './CasillaPrioridad'
 import { SubirEnvasado } from './SubirEnvasado'
+import { useDocumentoOriginal } from './useDocumentoOriginal'
 import { SubirFormula, type ArchivoInicial } from './SubirFormula'
 
 export type TipoOrden = 'fabricacion' | 'envasado' | 'fraccionado'
@@ -104,6 +105,8 @@ export function NuevaOrden({
   const [creada, setCreada] = useState<{ id: string; titulo: string } | null>(null)
   // Fabricación a la que va el envasado que se carga después de crearla (PDF o a mano).
   const [fabPreferida, setFabPreferida] = useState<string | undefined>(undefined)
+  // un PDF de envasado cargado en Envasado y en Fraccionado es un solo documento (034)
+  const docEnvasado = useDocumentoOriginal('envasado')
 
   useEffect(() => {
     if (!abierta) return
@@ -290,6 +293,7 @@ export function NuevaOrden({
               onOtroTipo={cambiarPestana}
               inicial={pendiente ?? undefined}
               fabricacionPreferida={tipo === 'envasado' ? fabPreferida : undefined}
+              documento={docEnvasado}
             />
           )
         ) : creada ? (

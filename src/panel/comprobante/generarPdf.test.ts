@@ -36,7 +36,7 @@ describe('generarPdfComprobante', () => {
         { pagina: 1, x: 346, y: 721, texto: 'L-ESENCIA', tamano: 9 },
         { pagina: 1, x: 125, y: 618, texto: 'T-16', tamano: 9 },
       ],
-      observaciones: [], pie: 'PIE DE PRUEBA', estado: { terminadas: 1, total: 1 },
+      observaciones: [], anexo: [], pie: 'PIE DE PRUEBA', estado: { terminadas: 1, total: 1 },
     }
     const salida = await generarPdfComprobante(original, plan, datos)
     const fr = await textos(salida)
@@ -51,15 +51,40 @@ describe('generarPdfComprobante', () => {
   })
 
   it('sin original arma la página con el formato del modelo y el pie', async () => {
-    const plan: PlanComprobante = { escrituras: [], observaciones: ['Viscosidad: 1200'], pie: 'Cargado a mano · Comprobante generado el 22/10/2026 10:05', estado: { terminadas: 1, total: 1 } }
+    const plan: PlanComprobante = { escrituras: [], observaciones: ['Viscosidad: 1200'], anexo: [], pie: 'Cargado a mano · Comprobante generado el 22/10/2026 10:05', estado: { terminadas: 1, total: 1 } }
     const texto = (await textos(await generarPdfComprobante(null, plan, datos))).map((f) => f.str).join('\n')
     for (const s of ['Datos del Comprobante', 'LOTE Nº', 'L-9', 'FECHA VENCIMIENTO', '10/11/2028', 'Código', 'Pesado', '900101', 'L-ES', 'Cloro', 'T-02', 'Observaciones', 'Viscosidad: 1200', 'Elaborado', 'Laura Paz', 'CONTROL PARA LIBERACION', 'Cargado a mano']) {
       expect(texto).toContain(s)
     }
   })
 
+  it('#3/#4 la hoja anexa: con original se agrega al final con lo que no tuvo lugar', async () => {
+    const plan: PlanComprobante = { escrituras: [], observaciones: [], anexo: ['Viscosidad: 1200', 'Rechazo 21/10 15:00: color'], pie: 'p', estado: { terminadas: 1, total: 1 } }
+    const pdf = await generarPdfComprobante(new Uint8Array(readFileSync('e2e/fixtures/BACTIPRO.pdf')), plan, datos)
+    const texto = (await textos(pdf)).map((f) => f.str)
+    expect(texto).toContain('Observaciones (continuación)')
+    expect(texto).toContain('Viscosidad: 1200')
+  })
+
+  it('#4 la plantilla pasa de página: con 60 MP no se pierde nada', async () => {
+    const muchas = { ...datos, ordenes: [{ ...datos.ordenes[0], mp: Array.from({ length: 60 }, (_, i) => ({ codigo: `9${String(i).padStart(5, '0')}`, lote: null, sinLote: false, pesado: false })) }] }
+    const plan: PlanComprobante = { escrituras: [], observaciones: Array.from({ length: 20 }, (_, i) => `obs ${i}`), anexo: [], pie: 'p', estado: { terminadas: 1, total: 1 } }
+    const texto = (await textos(await generarPdfComprobante(null, plan, muchas))).map((f) => f.str)
+    expect(texto).toContain('900059')
+    expect(texto).toContain('obs 19')
+    expect(texto).toContain('CONTROL PARA LIBERACION')
+  })
+
+  it('#10 la plantilla no inventa «No OK» cuando no se evaluó', async () => {
+    const c = { ph: null, densidad: null, viscosidad: null, perfumeOk: null, perfumeComentario: null, visualOk: null, visualComentario: null, observaciones: null, firmante: 'Marta', fecha: '2026-11-10T15:00:00Z' }
+    const conControl = { ...datos, ordenes: [{ ...datos.ordenes[0], control: c }] }
+    const plan: PlanComprobante = { escrituras: [], observaciones: [], anexo: [], pie: 'p', estado: { terminadas: 1, total: 1 } }
+    const texto = (await textos(await generarPdfComprobante(null, plan, conControl))).map((f) => f.str)
+    expect(texto).not.toContain('No OK')
+  })
+
   it('un carácter que la fuente no tiene no rompe el PDF', async () => {
-    const plan: PlanComprobante = { escrituras: [{ pagina: 1, x: 50, y: 50, texto: 'Ñandú ✓ 漢', tamano: 9 }], observaciones: [], pie: 'p', estado: { terminadas: 1, total: 1 } }
+    const plan: PlanComprobante = { escrituras: [{ pagina: 1, x: 50, y: 50, texto: 'Ñandú ✓ 漢', tamano: 9 }], observaciones: [], anexo: [], pie: 'p', estado: { terminadas: 1, total: 1 } }
     const fr = await textos(await generarPdfComprobante(new Uint8Array(readFileSync('e2e/fixtures/BACTIPRO.pdf')), plan, datos))
     expect(fr.some((f) => f.str.startsWith('Ñandú'))).toBe(true)
   })

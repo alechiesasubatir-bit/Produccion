@@ -9,6 +9,7 @@ const WIN_ANSI = /[^\x20-\x7E\xA0-\xFF‘’“”–—…•€]/g
 const seguro = (s: string) => s.replace(WIN_ANSI, '?')
 
 const diaMes = (ymd: string | null) => (ymd ? `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}` : '')
+const okNo = (v: boolean | null) => (v === null ? '—' : v ? 'OK' : 'No OK')
 const num = (n: number | null | undefined) =>
   n == null ? '' : new Intl.NumberFormat('es-UY', { maximumFractionDigits: 3, useGrouping: false }).format(n)
 
@@ -25,15 +26,36 @@ export async function generarPdfComprobante(original: Uint8Array | null, plan: P
       const pag = paginas[e.pagina - 1]
       if (pag) pag.drawText(seguro(e.texto), { x: e.x, y: e.y, size: e.tamano, font: fuente, color: tinta })
     }
-    for (const pag of paginas) pag.drawText(seguro(plan.pie), { ...PIE, size: PIE.tamano, font: fuente, color: tinta })
+    // lo que no tuvo lugar en el papel: hoja anexa al final (nunca se pierde)
+    if (plan.anexo.length) {
+      let hoja = doc.addPage([595.28, 841.89])
+      let y = 796
+      hoja.drawText('Observaciones (continuación)', { x: 57, y, size: 11, font: negrita, color: tinta })
+      y -= 22
+      for (const l of plan.anexo) {
+        if (y < 60) {
+          hoja = doc.addPage([595.28, 841.89])
+          y = 796
+        }
+        hoja.drawText(seguro(l), { x: 57, y, size: 9, font: fuente, color: tinta })
+        y -= 12
+      }
+    }
+    for (const pag of doc.getPages()) pag.drawText(seguro(plan.pie), { ...PIE, size: PIE.tamano, font: fuente, color: tinta })
     return doc.save()
   }
 
-  // ---------- sin original: el formato del modelo ----------
-  const pag = doc.addPage([595.28, 841.89]) // A4
+  // ---------- sin original: el formato del modelo (pasa de página cuando no entra) ----------
+  let pag = doc.addPage([595.28, 841.89]) // A4
   const t = (texto: string, x: number, y: number, o: { tamano?: number; bold?: boolean } = {}) =>
     pag.drawText(seguro(texto), { x, y, size: o.tamano ?? 9, font: o.bold ? negrita : fuente, color: tinta })
   const linea = (y: number) => pag.drawLine({ start: { x: 45, y }, end: { x: 550, y }, thickness: 0.5, color: rgb(0.8, 0.82, 0.86) })
+  // antes de escribir algo que ocupa `alto`: si no entra, hoja nueva
+  const espacio = (y: number, alto: number) => {
+    if (y - alto >= 50) return y
+    pag = doc.addPage([595.28, 841.89])
+    return 796
+  }
 
   const vencimientos = [...new Set(d.ordenes.map((o) => o.vencimiento).filter(Boolean))] as string[]
   t('Datos del Comprobante', 57, 796)
@@ -57,6 +79,7 @@ export async function generarPdfComprobante(original: Uint8Array | null, plan: P
   linea(y - 6)
   y -= 20
   const renglon = (codigo: string, cantidad: string, descripcion: string, lote: string, pesado: string) => {
+    y = espacio(y, 19)
     t(codigo, cols.codigo, y)
     t(cantidad, cols.cantidad, y)
     t(descripcion.slice(0, 48), cols.descripcion, y)
@@ -70,24 +93,25 @@ export async function generarPdfComprobante(original: Uint8Array | null, plan: P
     renglon('', cantidad, o.producto, o.entidad === 'envasado' ? (o.loteGranel ?? '') : (o.lote ?? ''), '')
   }
 
-  y -= 6
+  y = espacio(y - 6, 30)
   const tanques = [...new Set(d.ordenes.map((o) => o.tanque).filter(Boolean))].join(', ')
   const limpio = d.ordenes.find((o) => o.tanqueLimpio)?.tanqueLimpio
   t('Tanque destinado', 45, y)
   t(tanques, 125, y)
   t('Verificacion de Tanque Limpio', 272, y)
   if (limpio) t(`Sí · ${limpio.nombre}`, 405, y)
-  y -= 24
+  y = espacio(y - 24, 30)
   t('Observaciones', 57, y)
   y -= 14
-  for (const l of plan.observaciones.slice(0, 8)) {
+  for (const l of [...plan.observaciones, ...plan.anexo]) {
+    y = espacio(y, 11)
     t(l, 57, y)
     y -= 11
   }
 
   const fab = d.ordenes.filter((o) => o.entidad === 'fabricacion')
   if (fab.length) {
-    y = Math.min(y - 12, 530)
+    y = espacio(Math.min(y - 12, 530), 190)
     const nombres = [...new Set(fab.flatMap((o) => o.participaciones.map((p) => p.nombre)))].join(' · ')
     t('Elaborado', 57, y)
     y -= 23
@@ -104,9 +128,9 @@ export async function generarPdfComprobante(original: Uint8Array | null, plan: P
     t(num(c?.densidad), 400, y)
     y -= 25
     t('Perfume', 60, y)
-    t(c ? (c.perfumeOk ? 'OK' : 'No OK') : '', 100, y)
+    t(c ? okNo(c.perfumeOk) : '', 100, y)
     t('Visual', 354, y)
-    t(c ? (c.visualOk ? 'OK' : 'No OK') : '', 390, y)
+    t(c ? okNo(c.visualOk) : '', 390, y)
     y -= 26
     t('Controlado', 57, y)
     y -= 17
@@ -115,6 +139,6 @@ export async function generarPdfComprobante(original: Uint8Array | null, plan: P
     t('Fecha:', 261, y)
     if (c) t(new Intl.DateTimeFormat('es-UY', { timeZone: 'America/Montevideo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(c.fecha)).replace(',', ''), 291, y + 2)
   }
-  t(plan.pie, PIE.x, PIE.y, { tamano: PIE.tamano })
+  for (const p2 of doc.getPages()) p2.drawText(seguro(plan.pie), { ...PIE, size: PIE.tamano, font: fuente, color: tinta })
   return doc.save()
 }

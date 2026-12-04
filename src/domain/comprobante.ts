@@ -1,7 +1,8 @@
 // Comprobante de Producción (034): qué dato va en qué lugar del PDF original. Puro: recibe los
 // fragmentos de pdf.js del original y los datos de la orden, devuelve qué escribir y dónde. La
 // posición sale de los rótulos del propio PDF; un rótulo que no está manda su dato a Observaciones.
-import { agruparPorFila, bloquesDePagina, RE_CODIGO, RE_GRANEL, RE_LOTE_HEADER, type Fragmento } from './formulaPdf'
+import { bloquesDe } from './envasadoPdf'
+import { agruparPorFila, bloquesDePagina, leerBloque, leerCabecera, leerRenglones, RE_CODIGO, RE_GRANEL, type Fragmento } from './formulaPdf'
 
 export type Escritura = { pagina: number; x: number; y: number; texto: string; tamano: number }
 export type ControlComprobante = {
@@ -49,6 +50,8 @@ export type PlanComprobante = {
   escrituras: Escritura[]
   /** Las líneas de Observaciones (partidas y recortadas a su espacio). */
   observaciones: string[]
+  /** Lo que no tuvo lugar en el papel (sin rótulo «Observaciones» o porque no entró): va en una hoja anexa. */
+  anexo: string[]
   pie: string
   estado: { terminadas: number; total: number }
 }
@@ -58,6 +61,7 @@ const INTERLINEA = 11
 const MAX_CARACTERES = 95
 const MARGEN_INFERIOR = 40
 const TOLERANCIA_Y = 2
+const ANCHO_PAGINA = 595
 
 // ---------- formato ----------
 const TZ = 'America/Montevideo'
@@ -89,6 +93,7 @@ export function partirLineas(texto: string, maxCaracteres: number): string[] {
 
 // ---------- lectura del original ----------
 type Renglon = { codigo: string; conParentesis: boolean; y: number }
+/** Una orden del PDF: su página, los fragmentos de su comprobante (para los rótulos) y sus renglones. */
 type OrdenPdf = { pagina: number; fragmentos: Fragmento[]; renglones: Renglon[] }
 
 const RE_CANTIDAD = /^\(?[\d,]+\.\d+\)?$/
@@ -107,28 +112,39 @@ function renglonesDe(bloque: Fragmento[]): Renglon[] {
   return renglones
 }
 
-/** Las órdenes del PDF en el mismo orden que leerFormulas / leerEnvasados (documento_bloque). */
+/** Las órdenes del PDF con el MISMO criterio que leerFormulas / leerEnvasados (de ahí sale documento_bloque):
+ * qué bloque cuenta y cuántas órdenes trae lo deciden ellos; acá solo se ubican los renglones. Si la ubicación
+ * no coincide con esa lectura, la orden queda sin renglones (sus datos van a Observaciones). */
 function ordenesDelPdf(fr: Fragmento[], tipo: 'formula' | 'envasado'): OrdenPdf[] {
   const ordenes: OrdenPdf[] = []
   const paginas = [...new Set(fr.map((f) => f.pagina))].sort((a, b) => a - b)
   for (const pagina of paginas) {
     for (const bloque of bloquesDePagina(fr.filter((f) => f.pagina === pagina))) {
-      const renglones = renglonesDe(bloque)
-      if (!renglones.length || !buscar(bloque, RE_LOTE_HEADER)) continue
-      const esFormula = renglones.some((r) => RE_GRANEL.test(r.codigo) && !r.conParentesis)
       if (tipo === 'formula') {
-        if (esFormula) ordenes.push({ pagina, fragmentos: bloque, renglones })
+        if (leerBloque(bloque)) ordenes.push({ pagina, fragmentos: bloque, renglones: renglonesDe(bloque) })
         continue
       }
-      if (esFormula || !renglones.some((r) => !r.conParentesis)) continue
-      // envasado: cada producto terminado (sin paréntesis) cierra una orden con lo que lo precede
+      const pares = leerCabecera(bloque) ? leerRenglones(bloque) : null
+      if (!pares) continue
+      const esFormula = pares.some((p) => RE_GRANEL.test(p.codigo) && !p.conParentesis)
+      if (esFormula || !pares.some((p) => !p.conParentesis)) continue
+      const leidas = bloquesDe(pares)
+      const esperadas = leidas.length
+      // cada producto terminado (sin paréntesis) cierra una orden con lo que lo precede
+      const grupos: Renglon[][] = []
       let grupo: Renglon[] = []
-      for (const r of renglones) {
+      for (const r of renglonesDe(bloque)) {
         grupo.push(r)
         if (!r.conParentesis) {
-          ordenes.push({ pagina, fragmentos: bloque, renglones: grupo })
+          grupos.push(grupo)
           grupo = []
         }
+      }
+      // cada grupo ubicado tiene que cerrar con el mismo producto que leyó el alta; si no, sin renglones
+      for (let k = 0; k < esperadas; k++) {
+        const g = grupos[k]
+        const coincide = grupos.length === esperadas && g && g[g.length - 1].codigo === leidas[k].producto.codigo
+        ordenes.push({ pagina, fragmentos: bloque, renglones: coincide ? g : [] })
       }
     }
   }
@@ -168,143 +184,174 @@ function lineaEnvasado(o: OrdenComprobante): string {
   return partes.filter(Boolean).join(' — ')
 }
 
+const mpTexto = (m: OrdenComprobante['mp'][number], lote: boolean, pesado: boolean) => {
+  const partes = [lote ? (m.sinLote ? 'sin lote' : m.lote ? `lote ${m.lote}` : null) : null, pesado && m.pesado ? 'pesado' : null].filter(Boolean)
+  return partes.length ? `MP ${m.codigo}: ${partes.join(', ')}` : null
+}
+
 const unicos = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))]
 const tanqueLimpioTexto = (t: { nombre: string; at: string }) => `Sí · ${t.nombre} · ${fechaCorta(t.at)} ${hora(t.at)}`
 
-/** Observaciones sin ubicar (para la plantilla sin PDF y como base del original). */
+/** Observaciones sin ubicar (para la plantilla sin PDF). */
 export function textoObservaciones(d: DatosComprobante): string[] {
-  return planInterno(null, d).observacionesTexto
+  return planInterno(null, d).observaciones
 }
 
 // ---------- plan ----------
+type Grupo = { pagina: number; fragmentos: Fragmento[]; ordenes: OrdenComprobante[]; ubicadas: Map<OrdenComprobante, OrdenPdf> }
+
 function planInterno(fr: Fragmento[] | null, d: DatosComprobante) {
   const escrituras: Escritura[] = []
-  const obs: string[] = []
   const tipoPdf = d.tipo === 'sin_pdf' || !fr ? null : d.tipo
   const ordenesPdf = tipoPdf && fr ? ordenesDelPdf(fr, tipoPdf) : []
-  const primera = ordenesPdf[0]
-  const todos = fr ?? []
-  const pagina = primera?.pagina ?? 1
-  const enPagina = todos.filter((f) => f.pagina === pagina)
-  // en puntos enteros: los PDF traen decimales y medio punto no se ve
-  const escribir = (x: number, y: number, texto: string, pag = pagina) =>
-    escrituras.push({ pagina: pag, x: Math.round(x), y: Math.round(y), texto, tamano: TAMANO })
-  // a la derecha de un rótulo (misma línea), o debajo de él
-  const derechaDe = (re: RegExp, texto: string, fragmentos = enPagina): boolean => {
-    const r = buscar(fragmentos, re)
-    if (!r) return false
-    escribir(r.x + ancho(r.str.trim()) + 6, r.y, texto)
-    return true
-  }
-  const sobreLinea = (r: Fragmento | undefined, prefijo: string, texto: string): boolean => {
-    if (!r) return false
-    escribir(r.x + ancho(prefijo) + 4, r.y + 2, texto)
-    return true
-  }
 
-  const columna = (fragmentos: Fragmento[], re: RegExp) => {
-    const codigoHeader = buscar(fragmentos, /^C.digo/i)
-    return fragmentos.find((f) => re.test(f.str.trim()) && codigoHeader && Math.abs(f.y - codigoHeader.y) <= TOLERANCIA_Y)
-  }
-  const ubicada = (o: OrdenComprobante) => (o.bloque !== null && tipoPdf ? ordenesPdf[o.bloque] : undefined)
-
-  // vencimiento (uno para el comprobante; si difieren, cada orden en Observaciones)
-  const vencimientos = unicos(d.ordenes.map((o) => o.vencimiento))
-  const venc = buscar(enPagina, /^VENCIMIENTO/i)
-  if (vencimientos.length === 1) {
-    if (tipoPdf && venc) escribir(venc.x, venc.y - 12, diaMes(vencimientos[0]))
-    else obs.push(`Vencimiento: ${diaMes(vencimientos[0])}`)
-  } else if (vencimientos.length > 1) {
-    for (const o of d.ordenes) if (o.vencimiento) obs.push(`${o.producto}: vence ${diaMes(o.vencimiento)}`)
-  }
-
-  // tabla: lote y pesado de cada renglón
+  // Cada comprobante del PDF (bloque con su «LOTE Nº») se completa con sus propias órdenes y rótulos.
+  const grupos: Grupo[] = []
+  const sueltas: OrdenComprobante[] = []
   for (const o of d.ordenes) {
-    const u = ubicada(o)
-    if (!u) continue
-    const colLote = columna(u.fragmentos, /^Lote$/i)
-    const colPesado = columna(u.fragmentos, /^Pesado$/i)
-    for (const r of u.renglones) {
-      if (RE_GRANEL.test(r.codigo) && !r.conParentesis) {
-        if (colLote && o.lote) escribir(colLote.x, r.y, o.lote, u.pagina)
-      } else if (RE_GRANEL.test(r.codigo)) {
-        if (colLote && o.loteGranel) escribir(colLote.x, r.y, o.loteGranel, u.pagina)
-      } else {
-        const mp = o.mp.find((m) => m.codigo === r.codigo)
-        if (!mp) continue
-        const lote = mp.sinLote ? 'Sin lote' : mp.lote
-        if (colLote && lote) escribir(colLote.x, r.y, lote, u.pagina)
-        if (colPesado && mp.pesado) escribir(colPesado.x, r.y, 'Sí', u.pagina)
+    const u = o.bloque !== null ? ordenesPdf[o.bloque] : undefined
+    if (!u) {
+      sueltas.push(o)
+      continue
+    }
+    let g = grupos.find((x) => x.fragmentos === u.fragmentos)
+    if (!g) grupos.push((g = { pagina: u.pagina, fragmentos: u.fragmentos, ordenes: [], ubicadas: new Map() }))
+    g.ordenes.push(o)
+    g.ubicadas.set(o, u)
+  }
+  // las órdenes sin lugar en el PDF (o sin PDF) se cuentan en el primer comprobante, o solas
+  if (grupos.length === 0) grupos.push({ pagina: 1, fragmentos: [], ordenes: sueltas, ubicadas: new Map() })
+  else grupos[0].ordenes.push(...sueltas)
+
+  const todas: string[] = []
+  const anexo: string[] = []
+  for (const g of grupos) {
+    const obs: string[] = []
+    const fr2 = tipoPdf ? g.fragmentos : []
+    const escribir = (x: number, y: number, texto: string) =>
+      escrituras.push({ pagina: g.pagina, x: Math.round(x), y: Math.round(y), texto, tamano: TAMANO })
+    // a la derecha de un rótulo, si entra en la página; si no, a Observaciones
+    const derechaDe = (re: RegExp, texto: string, fragmentos = fr2): boolean => {
+      const r = buscar(fragmentos, re)
+      if (!r) return false
+      const x = r.x + ancho(r.str.trim()) + 6
+      if (x + ancho(texto) > ANCHO_PAGINA - 20) return false
+      escribir(x, r.y, texto)
+      return true
+    }
+    const sobreLinea = (r: Fragmento | undefined, prefijo: string, texto: string): boolean => {
+      if (!r) return false
+      const x = r.x + ancho(prefijo) + 4
+      if (x + ancho(texto) > ANCHO_PAGINA - 20) return false
+      escribir(x, r.y + 2, texto)
+      return true
+    }
+    const columna = (re: RegExp) => {
+      const codigoHeader = buscar(fr2, /^C.digo/i)
+      return codigoHeader ? fr2.find((f) => re.test(f.str.trim()) && Math.abs(f.y - codigoHeader.y) <= TOLERANCIA_Y) : undefined
+    }
+
+    // vencimiento del comprobante (si sus órdenes difieren, cada una en Observaciones)
+    const vencimientos = unicos(g.ordenes.map((o) => o.vencimiento))
+    const venc = buscar(fr2, /^VENCIMIENTO/i)
+    if (vencimientos.length === 1) {
+      if (venc) escribir(venc.x, venc.y - 12, diaMes(vencimientos[0]))
+      else obs.push(`Vencimiento: ${diaMes(vencimientos[0])}`)
+    } else if (vencimientos.length > 1) {
+      for (const o of g.ordenes) if (o.vencimiento) obs.push(`${o.producto}: vence ${diaMes(o.vencimiento)}`)
+    }
+
+    // tabla: lote y pesado de cada renglón; lo que no tiene columna o renglón, a Observaciones
+    const colLote = columna(/^Lote$/i)
+    const colPesado = columna(/^Pesado$/i)
+    for (const o of g.ordenes) {
+      const renglones = g.ubicadas.get(o)?.renglones ?? []
+      const granel = renglones.find((r) => RE_GRANEL.test(r.codigo) && !r.conParentesis)
+      const granelEnv = renglones.find((r) => RE_GRANEL.test(r.codigo) && r.conParentesis)
+      if (o.entidad === 'fabricacion' && o.lote && tipoPdf) {
+        if (granel && colLote) escribir(colLote.x, granel.y, o.lote)
+      }
+      if (o.entidad === 'envasado' && o.loteGranel) {
+        if (granelEnv && colLote) escribir(colLote.x, granelEnv.y, o.loteGranel)
+        else obs.push(`${o.producto}: granel lote ${o.loteGranel}`)
+      }
+      for (const m of o.mp) {
+        const r = renglones.find((x) => x.codigo === m.codigo && x.conParentesis)
+        const lote = m.sinLote ? 'Sin lote' : m.lote
+        const loteEscrito = !!(r && colLote && lote)
+        const pesadoEscrito = !!(r && colPesado && m.pesado)
+        if (loteEscrito) escribir(colLote!.x, r!.y, lote!)
+        if (pesadoEscrito) escribir(colPesado!.x, r!.y, 'Sí')
+        const resto = mpTexto(m, !loteEscrito, !pesadoEscrito)
+        if (resto) obs.push(resto)
       }
     }
-  }
 
-  // tanque destinado y tanque limpio
-  const tanques = unicos(d.ordenes.map((o) => o.tanque))
-  if (tanques.length && !(tipoPdf && derechaDe(/^Tanque destinado/i, tanques.join(', ')))) obs.push(`Tanque: ${tanques.join(', ')}`)
-  const limpios = unicos(d.ordenes.map((o) => (o.tanqueLimpio ? tanqueLimpioTexto(o.tanqueLimpio) : null)))
-  if (limpios.length && !(tipoPdf && derechaDe(/^Verificaci.n de Tanque Limpio/i, limpios.join(' / ')))) {
-    obs.push(`Tanque limpio: ${limpios.join(' / ')}`)
-  }
+    // tanque destinado y tanque limpio
+    const tanques = unicos(g.ordenes.map((o) => o.tanque))
+    if (tanques.length && !derechaDe(/^Tanque destinado/i, tanques.join(', '))) obs.push(`Tanque: ${tanques.join(', ')}`)
+    const limpios = unicos(g.ordenes.map((o) => (o.tanqueLimpio ? tanqueLimpioTexto(o.tanqueLimpio) : null)))
+    if (limpios.length && !derechaDe(/^Verificaci.n de Tanque Limpio/i, limpios.join(' / '))) obs.push(`Tanque limpio: ${limpios.join(' / ')}`)
 
-  // elaborado y control (fabricación)
-  const fabs = d.ordenes.filter((o) => o.entidad === 'fabricacion')
-  const nombres = unicos(fabs.flatMap((o) => o.participaciones.map((p) => p.nombre)))
-  if (nombres.length && !(tipoPdf && sobreLinea(buscar(enPagina, /^Nombre:/i), 'Nombre:', nombres.join(' · ')))) {
-    obs.push(`Elaboró: ${nombres.join(' · ')}`)
-  }
-  for (const o of d.ordenes) {
-    const c = o.control
-    if (!c) continue
-    const controlado = buscar(enPagina, /^Controlado/i)
-    const debajo = controlado ? enPagina.filter((f) => f.y < controlado.y).sort((a, b) => b.y - a.y) : []
-    const enPdf =
-      tipoPdf &&
-      buscar(enPagina, /^pH$/i) &&
-      controlado &&
-      buscar(debajo, /^Firma:/i)
-    if (enPdf) {
-      if (c.ph !== null) derechaDe(/^pH$/i, num(c.ph))
-      if (c.densidad !== null) derechaDe(/^Densidad$/i, num(c.densidad))
-      derechaDe(/^Perfume$/i, okNo(c.perfumeOk))
-      derechaDe(/^Visual$/i, okNo(c.visualOk))
-      if (c.firmante) sobreLinea(buscar(debajo, /^Firma:/i), 'Firma:', c.firmante)
-      sobreLinea(buscar(debajo, /^Fecha:/i), 'Fecha:', fechaHora(c.fecha))
-    } else obs.push(lineaControl(c))
-  }
-
-  // observaciones propias de cada orden
-  for (const o of d.ordenes) {
-    if (o.entidad === 'fabricacion') obs.push(...extrasDeFabricacion(o))
-    else obs.push(lineaEnvasado(o))
-  }
-
-  // ubicación de Observaciones: desde su rótulo hacia abajo, hasta el rótulo siguiente
-  let lineas = obs.flatMap((t) => partirLineas(t, MAX_CARACTERES))
-  const rotulo = tipoPdf ? buscar(enPagina, /^Observaciones/i) : undefined
-  if (rotulo) {
-    const debajo = enPagina.filter((f) => f.y < rotulo.y - TOLERANCIA_Y).map((f) => f.y)
-    const tope = debajo.length ? Math.max(...debajo) + 12 : MARGEN_INFERIOR
-    const entran = Math.max(1, Math.floor((rotulo.y - 14 - tope) / INTERLINEA) + 1)
-    if (lineas.length > entran) {
-      lineas = lineas.slice(0, entran)
-      const ultima = lineas[entran - 1]
-      lineas[entran - 1] = `${ultima.slice(0, MAX_CARACTERES - 1)}…`
+    // elaborado y control (fabricación)
+    const fabs = g.ordenes.filter((o) => o.entidad === 'fabricacion')
+    const nombres = unicos(fabs.flatMap((o) => o.participaciones.map((p) => p.nombre)))
+    if (nombres.length && !sobreLinea(buscar(fr2, /^Nombre:/i), 'Nombre:', nombres.join(' · '))) obs.push(`Elaboró: ${nombres.join(' · ')}`)
+    // un solo control por comprobante en el papel; si hay más de uno (o no hay rótulos), a Observaciones
+    const controles = g.ordenes.filter((o) => o.control)
+    const controlado = buscar(fr2, /^Controlado/i)
+    const debajo = controlado ? fr2.filter((f) => f.y < controlado.y).sort((a, b) => b.y - a.y) : []
+    const hayRotulos = !!(buscar(fr2, /^pH$/i) && controlado && buscar(debajo, /^Firma:/i))
+    for (const o of controles) {
+      const c = o.control!
+      if (hayRotulos && controles.length === 1) {
+        if (c.ph !== null) derechaDe(/^pH$/i, num(c.ph))
+        if (c.densidad !== null) derechaDe(/^Densidad$/i, num(c.densidad))
+        derechaDe(/^Perfume$/i, okNo(c.perfumeOk))
+        derechaDe(/^Visual$/i, okNo(c.visualOk))
+        if (c.firmante && !sobreLinea(buscar(debajo, /^Firma:/i), 'Firma:', c.firmante)) obs.push(`Controló: ${c.firmante}`)
+        sobreLinea(buscar(debajo, /^Fecha:/i), 'Fecha:', fechaHora(c.fecha))
+      } else obs.push(`${controles.length > 1 ? `${o.producto} — ` : ''}${lineaControl(c)}`)
     }
-    lineas.forEach((l, i) => escribir(rotulo.x, rotulo.y - 14 - i * INTERLINEA, l))
+
+    // observaciones propias de cada orden
+    for (const o of g.ordenes) {
+      if (o.entidad === 'fabricacion') obs.push(...extrasDeFabricacion(o))
+      else obs.push(lineaEnvasado(o))
+    }
+
+    // ubicación: desde «Observaciones» hacia abajo hasta el rótulo siguiente; lo que no entra, a la hoja anexa
+    let lineas = obs.flatMap((t) => partirLineas(t, MAX_CARACTERES))
+    const rotulo = tipoPdf ? buscar(fr2, /^Observaciones/i) : undefined
+    if (tipoPdf && !rotulo) {
+      anexo.push(...lineas)
+      lineas = []
+    } else if (rotulo) {
+      const bajo = fr2.filter((f) => f.y < rotulo.y - TOLERANCIA_Y).map((f) => f.y)
+      const tope = bajo.length ? Math.max(...bajo) + 12 : MARGEN_INFERIOR
+      const entran = Math.max(1, Math.floor((rotulo.y - 14 - tope) / INTERLINEA) + 1)
+      if (lineas.length > entran) {
+        const visibles = lineas.slice(0, entran - 1)
+        visibles.push('Sigue en la hoja anexa…')
+        anexo.push(...lineas.slice(entran - 1))
+        lineas = visibles
+      }
+      lineas.forEach((l, i) => escribir(rotulo.x, rotulo.y - 14 - i * INTERLINEA, l))
+    }
+    todas.push(...lineas)
   }
-  return { escrituras: tipoPdf ? escrituras : [], observaciones: lineas, observacionesTexto: obs }
+  return { escrituras: tipoPdf ? escrituras : [], observaciones: todas, anexo }
 }
 
 export function planComprobante(fr: Fragmento[] | null, d: DatosComprobante, generadoAt: Date): PlanComprobante {
-  const { escrituras, observaciones } = planInterno(fr, d)
-  const carga =
-    d.tipo === 'sin_pdf'
-      ? 'Cargado a mano'
-      : `Cargado${d.cargadoPor ? ` por ${d.cargadoPor}` : ''}${d.cargadoAt ? ` el ${fechaLarga(d.cargadoAt)}` : ''}`
+  const { escrituras, observaciones, anexo } = planInterno(fr, d)
+  const carga = d.cargadoPor || d.cargadoAt
+    ? `Cargado${d.cargadoPor ? ` por ${d.cargadoPor}` : ''}${d.cargadoAt ? ` el ${fechaLarga(d.cargadoAt)}` : ''}`
+    : 'Cargado a mano'
   return {
     escrituras,
     observaciones,
+    anexo,
     pie: `${carga} · Comprobante generado el ${fechaHora(generadoAt.toISOString())}`,
     estado: { terminadas: d.ordenes.filter((o) => o.terminada).length, total: d.ordenes.length },
   }

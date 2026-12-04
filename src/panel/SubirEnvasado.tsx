@@ -118,7 +118,10 @@ export function SubirEnvasado({
   onOtroTipo,
   inicial,
   fabricacionPreferida,
+  documento: documentoCompartido,
 }: {
+  /** Documento original compartido entre pestañas (034). */
+  documento?: ReturnType<typeof useDocumentoOriginal>
   datos: DatosOrden
   tipo: Tipo
   /** Todas las tarjetas quedaron creadas. */
@@ -149,7 +152,9 @@ export function SubirEnvasado({
   const [usados, setUsados] = useState<Record<string, number>>({})
   const enCurso = useRef(new Set<number>())
   // El PDF original se guarda una sola vez, con la primera orden que se crea de él (034).
-  const documento = useDocumentoOriginal('envasado')
+  const propio = useDocumentoOriginal('envasado')
+  // NuevaOrden lo comparte entre Envasado y Fraccionado: un PDF es un solo documento
+  const documento = documentoCompartido ?? propio
   const cabecera = useRef({ lote: '', fecha: '' })
   // Tarjetas ya creadas, al instante (el estado de React llega un render después).
   const hechas = useRef(new Set<number>())

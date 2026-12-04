@@ -160,7 +160,7 @@ export function leerRenglones(bloque: Fragmento[]): Par[] | null {
 }
 
 /** Extrae la fórmula de un bloque de fragmentos (todos los de un mismo LOTE). */
-function leerBloque(bloque: Fragmento[]): Formula | null {
+export function leerBloque(bloque: Fragmento[]): Formula | null {
   const cabecera = leerCabecera(bloque)
   const pares = leerRenglones(bloque)
   if (!cabecera || !pares) return null

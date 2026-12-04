@@ -95,7 +95,7 @@ export function tipoDeHoja(fr: Fragmento[]): 'formula' | 'envasado' | null {
   return null
 }
 
-function bloquesDe(pares: Par[]): BloqueDocumento[] {
+export function bloquesDe(pares: Par[]): BloqueDocumento[] {
   const bloques: BloqueDocumento[] = []
   let granel: BloqueDocumento['granel'] = null
   let consumibles: Consumible[] = []
