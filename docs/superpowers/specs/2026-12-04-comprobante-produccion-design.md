@@ -36,8 +36,9 @@ Fecha: 2026-12-04 · Estado: aprobado en chat por el usuario (partes 1–3); pru
   `lote text`, `fecha date`, `ruta text not null`, `subido_por uuid default auth.uid()`,
   `created_at timestamptz default now()`. RLS: leer panel/encargada; insertar panel.
 - **Vínculo**: `fabricaciones.documento_id`, `envasados.documento_id`, `fraccionados.documento_id`
-  (uuid null, fk). Envasados y fraccionados suman `documento_bloque int` (índice del bloque en el PDF,
-  para ubicar sus renglones). Las RPC de alta desde documento (`crear_fabricacion_formula`,
+  (uuid null, fk) y `documento_bloque int` en las tres: índice de la orden en el orden de lectura del PDF
+  (fórmulas de `leerFormulas`; bloques aplanados de `leerEnvasados`), para ubicar sus renglones. Un PDF de
+  fórmula también puede traer varias fabricaciones. Las RPC de alta desde documento (`crear_fabricacion_formula`,
   `crear_envasado_documento`, `crear_fraccionado_documento`) aceptan `documento_id` y `documento_bloque`
   (parche por ancla, como 022–031).
 - **Alta desde PDF**: primero se sube el archivo y se inserta el `documentos`; recién con su id se crean
