@@ -69,6 +69,18 @@ describe('simulador de la demo', () => {
     expect(cola()[0].lote).toBe('L-NORMAL')
   })
 
+  it('verificar tanque limpio (034): solo una fabricante y en cola; queda en el historial', () => {
+    const s = crearSimulador({ inicio: INICIO, semilla: 11, calentar: 0, autonomo: false })
+    s.insertar('fabricaciones', { tanque_id: 'dt1', producto_id: 'dp1', litros: 400, lote: 'L-LIMPIO' })
+    const id = flujo(s).find((f) => f.lote === 'L-LIMPIO')!.id
+    expect(s.verificarTanqueLimpio(id, 'do5')).toMatchObject({ ok: false, codigo: 'ROL_NO_PERMITIDO' })
+    expect(s.verificarTanqueLimpio(id, 'do1')).toEqual({ ok: true })
+    expect(s.accion('fabricacion', id, 'iniciar', 'do1')).toMatchObject({ ok: true })
+    expect(s.verificarTanqueLimpio(id, 'do1')).toMatchObject({ ok: false, codigo: 'TRANSICION_INVALIDA' })
+    const h = (s.consultar('v_historial') as { id: string; tanque_limpio_nombre: string | null; documento_id: string | null }[]).find((x) => x.id === id)
+    expect(h).toMatchObject({ tanque_limpio_nombre: 'Lucía Méndez', documento_id: null })
+  })
+
   it('una fabricación recorre cola → fabricando → para envasar → envasado → finalizada y libera el tanque', () => {
     const s = crearSimulador({ inicio: INICIO, semilla: 11, calentar: 0, autonomo: false })
     s.insertar('fabricaciones', { tanque_id: 'dt1', producto_id: 'dp1', litros: 400, lote: 'L-1' })

@@ -11,10 +11,13 @@ export function AsignarOperarias({
   onConfirmar,
   onCancelar,
   vacio = 'No hay operarias para elegir.',
+  requisito,
 }: {
   titulo: string
   /** Texto cuando no hay nadie para elegir. */
   vacio?: string
+  /** Casilla que hay que tildar para confirmar (p. ej. el tanque limpio, 034). */
+  requisito?: string
   operarias: Candidata[]
   /** true: varias (casillas, en el orden en que se tocan); false: una sola. */
   multiple: boolean
@@ -22,6 +25,7 @@ export function AsignarOperarias({
   onCancelar: () => void
 }) {
   const [elegidas, setElegidas] = useState<string[]>([])
+  const [cumple, setCumple] = useState(false)
 
   const tocar = (id: string) =>
     setElegidas((es) => (!multiple ? [id] : es.includes(id) ? es.filter((e) => e !== id) : [...es, id]))
@@ -49,11 +53,17 @@ export function AsignarOperarias({
           ))}
         </ul>
       )}
+      {requisito && (
+        <label className="casilla-requisito">
+          <input type="checkbox" checked={cumple} onChange={(e) => setCumple(e.target.checked)} />
+          {requisito}
+        </label>
+      )}
       <div className="modal-pie">
         <button type="button" className="boton boton-sec" onClick={onCancelar}>
           Cancelar
         </button>
-        <button type="button" className="boton" disabled={elegidas.length === 0} onClick={() => onConfirmar(elegidas)}>
+        <button type="button" className="boton" disabled={elegidas.length === 0 || (!!requisito && !cumple)} onClick={() => onConfirmar(elegidas)}>
           Confirmar
         </button>
       </div>

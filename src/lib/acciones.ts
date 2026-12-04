@@ -26,7 +26,8 @@ async function llamar(
     | 'pausa_general'
     | 'arranque_general'
     | 'asignar_tanque'
-    | 'ordenar_cola',
+    | 'ordenar_cola'
+    | 'verificar_tanque_limpio',
   args: Record<string, unknown>,
 ): Promise<Respuesta | Resultado> {
   try {
@@ -178,6 +179,12 @@ export async function registrarControl(p: {
 // Le pone, cambia o saca (null) el tanque a una fabricación en cola. Solo el administrador (029).
 export async function asignarTanque(fabricacionId: string, tanqueId: string | null): Promise<Resultado> {
   const r = await llamar('asignar_tanque', { p_fab_id: fabricacionId, p_tanque_id: tanqueId })
+  return r && 'codigo' in r ? r : { ok: true }
+}
+
+// La fabricante confirma que el tanque está limpio (034): obligatorio para iniciar la fabricación.
+export async function verificarTanqueLimpio(fabricacionId: string, empleadoId: string): Promise<Resultado> {
+  const r = await llamar('verificar_tanque_limpio', { p_fab: fabricacionId, p_empleado: empleadoId })
   return r && 'codigo' in r ? r : { ok: true }
 }
 

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ejecutarAccion } from '../lib/acciones'
+import { ejecutarAccion, verificarTanqueLimpio } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
 import { AsignarOperarias } from './AsignarOperarias'
 import type { Candidata } from './asignar'
@@ -10,9 +10,12 @@ import { cargarFabricantes } from './datosFlujo'
 // (solo fabricantes activas); la acción va a nombre de esa persona.
 export function useIniciarFabricacion({
   id,
+  tanque = null,
   onHecho,
 }: {
   id: string
+  /** Código del tanque, para la casilla de tanque limpio al iniciar (034). */
+  tanque?: string | null
   /** null = iniciada; texto = por qué no. */
   onHecho: (error: string | null) => void
 }): { pedir: (accion?: 'iniciar' | 'reanudar') => Promise<void>; dialogo: ReactNode } {
@@ -31,6 +34,11 @@ export function useIniciarFabricacion({
   const confirmar = async (ids: string[]) => {
     setCandidatas(null)
     if (!ids[0]) return
+    // al iniciar, primero se registra que esa fabricante verificó el tanque limpio (034)
+    if (accion === 'iniciar') {
+      const v = await verificarTanqueLimpio(id, ids[0])
+      if (!v.ok) return onHecho(v.texto)
+    }
     const r = await ejecutarAccion({ entidad: 'fabricacion', id, accion, empleadoId: ids[0] })
     onHecho(r.ok ? null : r.texto)
   }
@@ -41,6 +49,7 @@ export function useIniciarFabricacion({
       operarias={candidatas}
       multiple={false}
       vacio="No hay fabricantes activas: marcalas en Configuración → Operarias."
+      requisito={accion === 'iniciar' ? `Verificó que el tanque ${tanque ?? ''} está limpio`.replace('  ', ' ') : undefined}
       onConfirmar={(ids) => void confirmar(ids)}
       onCancelar={() => setCandidatas(null)}
     />

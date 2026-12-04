@@ -58,6 +58,8 @@ type Fab = Base & {
   minExtra: number // minutos extra de fabricación por controles rechazados
   prioritaria: boolean // «Prioridad alta» al crearla: entra primera en la cola (030)
   ordenCola: number | null // posición en la cola, como fabricaciones.orden_cola
+  tanqueLimpioPor: string | null // quién verificó el tanque limpio (034)
+  tanqueLimpioAt: number | null
 }
 // Control para liberación, como produccion.controles.
 type Control = {
@@ -202,6 +204,8 @@ export type Simulador = {
   registrarControl(d: DatosControl): { ok: true; intento: number } | Rechazo
   /** Como la RPC asignar_tanque (029). */
   asignarTanque(fabId: string, tanqueId: string | null): { ok: true } | Rechazo
+  /** Como la RPC verificar_tanque_limpio (034). La demo no bloquea iniciar sin verificar (como en 022, no replica esa regla). */
+  verificarTanqueLimpio(fabId: string, empleadoId: string): { ok: true } | Rechazo
   /** Como la RPC ordenar_cola (030): todas las fabricaciones en cola, en el orden nuevo. */
   ordenarCola(ids: string[]): { ok: true } | Rechazo
   /** Como la RPC listar_liberadoras. */
@@ -336,6 +340,8 @@ export function crearSimulador(opts: {
         minExtra: 0,
         prioritaria: d.prioritaria === true,
         ordenCola: null,
+        tanqueLimpioPor: null,
+        tanqueLimpioAt: null,
       }
       // como el trigger orden_cola_al_crear: la prioritaria primera, el resto al final
       const posiciones = fabs.filter((x) => x.estado === 'cola' && x.ordenCola !== null).map((x) => x.ordenCola as number)
@@ -474,7 +480,7 @@ export function crearSimulador(opts: {
       estado: 'para_envasar', creado: t, inicio: t, fin: t, efectivos: 0, reanudarEn: null,
       id: nuevoId('df'), tanque_id: tq.id, producto_id: d.producto_id, litros: Number(d.litros), lote: textoONulo(d.lote), origen: 'stock',
       operaria: null, envasado: 0, vencimiento: null, fecha_formula: null, controlEn: null, minExtra: 0,
-      prioritaria: false, ordenCola: null,
+      prioritaria: false, ordenCola: null, tanqueLimpioPor: null, tanqueLimpioAt: null,
     }
     fabs.push(f)
     evento('fabricacion', f.id, 'crear')
@@ -584,6 +590,19 @@ export function crearSimulador(opts: {
     const antes = codigoTanque(f.tanque_id)
     f.tanque_id = tanqueId
     evento('fabricacion', f.id, 'editar', null, { tanque: { antes, despues: codigoTanque(tanqueId) } }, ENCARGADA.id)
+    return { ok: true }
+  }
+
+  // Como la RPC verificar_tanque_limpio (034): solo en cola y por una fabricante activa.
+  function verificarTanqueLimpio(fabId: string, empleadoId: string): { ok: true } | Rechazo {
+    const f = fabs.find((x) => x.id === fabId)
+    if (!f) return rech('NO_ENCONTRADO')
+    if (f.estado !== 'cola') return rech('TRANSICION_INVALIDA')
+    const o = OPERARIAS.find((x) => x.empleado_id === empleadoId)
+    if (!o) return rech('OPERARIA_INACTIVA')
+    if (o.rol !== 'fabricante') return rech('ROL_NO_PERMITIDO')
+    f.tanqueLimpioPor = empleadoId
+    f.tanqueLimpioAt = t
     return { ok: true }
   }
 
@@ -888,6 +907,11 @@ export function crearSimulador(opts: {
       else (x as Frac).operaria ??= quien
       quienInicia = empleadoId ?? antes ?? quien
       vencimientoAlIniciar(entidad, x, empleadoId)
+      // la demo no exige la verificación, pero el comprobante la muestra: si nadie la cargó, la hace quien inicia
+      if (fab && (x as Fab).tanqueLimpioAt === null) {
+        ;(x as Fab).tanqueLimpioAt = t
+        ;(x as Fab).tanqueLimpioPor = quienInicia
+      }
     } else if (a === 'pausar') {
       x.estado = fab ? 'pausada' : 'pausado'
       x.reanudarEn = t + entre(6, 18) * MIN
@@ -1427,6 +1451,8 @@ export function crearSimulador(opts: {
         participaciones: participacionesDe('fabricacion', f.id), etiqueta: null,
         controles: controlesDe(f.id).map(({ id: _id, fabricacion_id: _f, firmado_por: _p, firmado_empleado: _e, ...c }) => c),
         lote_doc: null, consumibles: [], origen: f.origen, registro: registro('fabricacion', f.id),
+        documento_id: null, documento_bloque: null,
+        tanque_limpio_nombre: f.tanqueLimpioPor ? nombreOperaria(f.tanqueLimpioPor) : null, tanque_limpio_at: iso(f.tanqueLimpioAt),
       })
     }
     for (const e of envs) {
@@ -1441,6 +1467,7 @@ export function crearSimulador(opts: {
         inicio: iso(e.inicio), fin: iso(e.fin), created_at: iso(e.creado), ...tiempos(e), dia: dia(e.fin ?? e.inicio ?? e.creado),
         participaciones: participacionesDe('envasado', e.id), etiqueta: nombreEtiqueta(e.etiqueta_id), controles: [],
         lote_doc: e.lote, consumibles: consumiblesHistorial('envasado', e.id), origen: null, registro: registro('envasado', e.id),
+        documento_id: null, documento_bloque: null, tanque_limpio_nombre: null, tanque_limpio_at: null,
       })
     }
     for (const x of fracs) {
@@ -1453,6 +1480,7 @@ export function crearSimulador(opts: {
         inicio: iso(x.inicio), fin: iso(x.fin), created_at: iso(x.creado), ...tiempos(x), dia: dia(x.fin ?? x.inicio ?? x.creado),
         participaciones: participacionesDe('fraccionado', x.id), etiqueta: nombreEtiqueta(x.etiqueta_id), controles: [],
         lote_doc: x.lote, consumibles: consumiblesHistorial('fraccionado', x.id), origen: null, registro: registro('fraccionado', x.id),
+        documento_id: null, documento_bloque: null, tanque_limpio_nombre: null, tanque_limpio_at: null,
       })
     }
     return filas
@@ -1555,6 +1583,6 @@ export function crearSimulador(opts: {
     registrarControl,
     liberadoras: () => [{ id: ENCARGADA.id, nombre: ENCARGADA.nombre }],
     crearGranelStock, crearEnvasadoDocumento, crearFraccionadoDocumento, cargarConsumible, editarEnvasado,
-    pausaGeneral, arranqueGeneral, asignarTanque, ordenarCola,
+    pausaGeneral, arranqueGeneral, asignarTanque, ordenarCola, verificarTanqueLimpio,
   }
 }

@@ -85,6 +85,7 @@ export function DetalleFlujo({
   const [avisoInicio, setAvisoInicio] = useState<string | null>(null)
   const iniciar = useIniciarFabricacion({
     id: fila.id,
+    tanque: fila.tanque_codigo,
     onHecho: (error) => {
       setAvisoInicio(error)
       onCambio()

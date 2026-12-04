@@ -723,3 +723,35 @@
   font-size: 22px;
   font-weight: 600;
 }
+
+/* Antes de iniciar (034): casilla grande de tanque limpio y la fecha, si falta */
+.casilla-planta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 2px solid var(--linea-2);
+  border-radius: 12px;
+  font-size: 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.casilla-planta:has(input:checked) {
+  border-color: var(--verde-arranque-600);
+  background: var(--verde-suave);
+}
+
+.casilla-planta input {
+  width: 28px;
+  height: 28px;
+  accent-color: var(--verde-arranque-600);
+}
+
+.campo-planta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}

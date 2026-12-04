@@ -3,7 +3,7 @@ import type { Accion } from '../domain/acciones'
 import type { Cantidad, OperariaEnOrden } from '../domain/participaciones'
 import { clasificarTareas, pideCantidad, pideVencimiento, preguntaCantidad, tituloTarea, unidadDeclarada, type Tarea } from '../domain/tareas'
 import { datosControl, type FormControl } from '../domain/control'
-import { registrarControl, setVencimientoOrden } from '../lib/acciones'
+import { registrarControl, setVencimientoOrden, verificarTanqueLimpio } from '../lib/acciones'
 import { FormularioControl } from '../ui/FormularioControl'
 import { mensajeError } from '../lib/errores'
 import type { OperariaFila } from './QuienTrabaja'
@@ -22,9 +22,9 @@ type Paso =
   | { tipo: 'control'; t: Tarea; firmante: string }
   | { tipo: 'vencimiento'; t: Tarea }
 
-// Orden sin vencimiento y producto sin plazo: la operaria lo carga antes de iniciarla (accion() no la
-// deja iniciar sin él desde la tablet).
-function PedirVencimiento({
+// Antes de iniciar una fabricación: la fabricante verifica que el tanque está limpio (034, obligatorio) y,
+// si la orden no tiene vencimiento ni el producto plazo, carga la fecha (accion() no la deja iniciar sin ellos).
+function AntesDeIniciar({
   t,
   empleadoId,
   onListo,
@@ -35,24 +35,46 @@ function PedirVencimiento({
   onListo: () => void
   onCancelar: () => void
 }) {
+  const conFecha = pideVencimiento(t)
+  const conTanque = t.entidad === 'fabricacion'
   const [fecha, setFecha] = useState('')
+  const [limpio, setLimpio] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+  const listo = (!conTanque || limpio) && (!conFecha || !!fecha)
   const guardar = async () => {
-    if (!fecha || guardando) return
+    if (!listo || guardando) return
     setGuardando(true)
-    const r = await setVencimientoOrden({ entidad: t.entidad, id: t.id, fecha, empleadoId })
+    if (conFecha) {
+      const v = await setVencimientoOrden({ entidad: t.entidad, id: t.id, fecha, empleadoId })
+      if (!v.ok) {
+        setGuardando(false)
+        return setError(v.texto)
+      }
+    }
+    const r = conTanque ? await verificarTanqueLimpio(t.id, empleadoId) : { ok: true as const }
     setGuardando(false)
     if (!r.ok) return setError(r.texto)
     onListo()
   }
   return (
-    <div className="declarar" role="dialog" aria-label="Fecha de vencimiento">
-      <p className="declarar-titulo">Para iniciar {tituloTarea(t)}, cargá la fecha de vencimiento</p>
-      <input type="date" aria-label="Fecha de vencimiento" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+    <div className="declarar" role="dialog" aria-label="Antes de iniciar">
+      <p className="declarar-titulo">Antes de iniciar {tituloTarea(t)}</p>
+      {conTanque && (
+        <label className="casilla-planta">
+          <input type="checkbox" checked={limpio} onChange={(e) => setLimpio(e.target.checked)} />
+          Verifiqué que el tanque {t.tanque_codigo} está limpio
+        </label>
+      )}
+      {conFecha && (
+        <label className="campo-planta">
+          Fecha de vencimiento
+          <input type="date" aria-label="Fecha de vencimiento" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        </label>
+      )}
       {error && <p className="aviso-planta" role="alert">{error}</p>}
-      <button type="button" className="boton" disabled={!fecha || guardando} onClick={() => void guardar()}>
-        Guardar e iniciar
+      <button type="button" className="boton" disabled={!listo || guardando} onClick={() => void guardar()}>
+        Iniciar
       </button>
       <button type="button" className="boton boton-sec" onClick={onCancelar}>
         Volver
@@ -122,7 +144,8 @@ export function MisTareas({
   }
 
   const accionar = (t: Tarea, a: Accion) => {
-    if (a === 'iniciar' && pideVencimiento(t)) return setPaso({ tipo: 'vencimiento', t })
+    // fabricación: antes de iniciar se verifica el tanque limpio (y la fecha, si falta)
+    if (a === 'iniciar' && (t.entidad === 'fabricacion' || pideVencimiento(t))) return setPaso({ tipo: 'vencimiento', t })
     if (a === 'sumarse') return setPaso({ tipo: 'confirmar', t, accion: a, texto: `¿Sumarte a ${tituloTarea(t)}?` })
     if ((a === 'salir' || a === 'finalizar') && pideCantidad(t.entidad, a)) return setPaso({ tipo: 'cantidad', t, accion: a })
     if (a === 'salir') {
@@ -264,7 +287,7 @@ export function MisTareas({
         />
       )}
       {paso?.tipo === 'vencimiento' && (
-        <PedirVencimiento
+        <AntesDeIniciar
           t={paso.t}
           empleadoId={empleadoId}
           onListo={() => {

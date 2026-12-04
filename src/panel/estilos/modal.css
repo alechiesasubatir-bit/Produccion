@@ -308,3 +308,21 @@
   color: var(--verde-arranque-700);
   font-weight: 600;
 }
+
+/* Casilla obligatoria dentro de un diálogo de elegir persona (tanque limpio, 034) */
+.casilla-requisito {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.casilla-requisito:has(input:checked) {
+  border-color: var(--verde-arranque-600);
+  background: var(--verde-suave);
+}

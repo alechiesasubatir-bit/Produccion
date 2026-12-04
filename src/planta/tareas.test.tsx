@@ -5,9 +5,9 @@ import { Confirmacion } from './Confirmacion'
 import { MisTareas } from './MisTareas'
 import { TarjetaTarea } from './TarjetaTarea'
 
-const m = vi.hoisted(() => ({ setVencimientoOrden: vi.fn() }))
+const m = vi.hoisted(() => ({ setVencimientoOrden: vi.fn(), verificarTanqueLimpio: vi.fn() }))
 vi.mock('../lib/supabase', () => ({ db: {} }))
-vi.mock('../lib/acciones', () => ({ setVencimientoOrden: m.setVencimientoOrden, guardarMp: vi.fn() }))
+vi.mock('../lib/acciones', () => ({ setVencimientoOrden: m.setVencimientoOrden, verificarTanqueLimpio: m.verificarTanqueLimpio, guardarMp: vi.fn() }))
 
 let n = 0
 function tarea(over: Partial<Tarea> = {}): Tarea {
@@ -79,74 +79,56 @@ describe('MisTareas', () => {
   })
 })
 
-describe('vencimiento al iniciar', () => {
-  afterEach(() => m.setVencimientoOrden.mockReset())
-
-  it('fabricación sin vencimiento: lo pide, lo guarda y recién ahí inicia', async () => {
-    m.setVencimientoOrden.mockResolvedValue({ ok: true })
-    const onAccion = vi.fn()
-    const t = tarea()
-    render(<MisTareas {...base} tareas={[t]} onAccion={onAccion} />)
-    fireEvent.click(screen.getByRole('button', { name: /Tomar/ }))
-    expect(onAccion).not.toHaveBeenCalled()
-    const d = screen.getByRole('dialog', { name: 'Fecha de vencimiento' })
-    const guardar = within(d).getByRole('button', { name: 'Guardar e iniciar' })
-    expect(guardar).toBeDisabled()
-    fireEvent.change(within(d).getByLabelText('Fecha de vencimiento'), { target: { value: '2027-12-02' } })
-    await act(async () => fireEvent.click(guardar))
-    expect(m.setVencimientoOrden).toHaveBeenCalledWith({ entidad: 'fabricacion', id: t.id, fecha: '2027-12-02', empleadoId: 'E1' })
-    expect(onAccion).toHaveBeenCalledWith(t, 'iniciar')
-    expect(screen.queryByRole('dialog')).toBeNull()
+describe('antes de iniciar: tanque limpio (034) y vencimiento', () => {
+  afterEach(() => {
+    m.setVencimientoOrden.mockReset()
+    m.verificarTanqueLimpio.mockReset()
   })
+  const tanqueLimpio = (d: HTMLElement) => within(d).getByRole('checkbox', { name: 'Verifiqué que el tanque T-01 está limpio' })
 
-  it('si no se puede guardar el vencimiento, no inicia y muestra el error', async () => {
-    m.setVencimientoOrden.mockResolvedValue({ ok: false, codigo: 'RED', texto: 'Sin conexión. Revisá el WiFi.' })
-    const onAccion = vi.fn()
-    render(<MisTareas {...base} tareas={[tarea()]} onAccion={onAccion} />)
-    fireEvent.click(screen.getByRole('button', { name: /Tomar/ }))
-    const d = screen.getByRole('dialog', { name: 'Fecha de vencimiento' })
-    fireEvent.change(within(d).getByLabelText('Fecha de vencimiento'), { target: { value: '2027-12-02' } })
-    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Guardar e iniciar' })))
-    expect(onAccion).not.toHaveBeenCalled()
-    expect(within(d).getByRole('alert')).toHaveTextContent('Sin conexión')
-  })
-
-  it('con vencimiento cargado inicia directo', () => {
-    const onAccion = vi.fn()
-    const t = tarea({ vencimiento: '2027-12-02' })
-    render(<MisTareas {...base} tareas={[t]} onAccion={onAccion} />)
-    fireEvent.click(screen.getByRole('button', { name: /Tomar/ }))
-    expect(onAccion).toHaveBeenCalledWith(t, 'iniciar')
-    expect(m.setVencimientoOrden).not.toHaveBeenCalled()
-  })
-
-  it('sin fecha pero con plazo en el producto: inicia directo (la fecha la pone la base)', () => {
+  it('pide verificar el tanque limpio: sin la casilla no inicia; con ella verifica y recién ahí inicia', async () => {
+    m.verificarTanqueLimpio.mockResolvedValue({ ok: true })
     const onAccion = vi.fn()
     const t = tarea({ vida_util_meses: 12 })
     render(<MisTareas {...base} tareas={[t]} onAccion={onAccion} />)
     fireEvent.click(screen.getByRole('button', { name: /Tomar/ }))
+    const d = screen.getByRole('dialog', { name: 'Antes de iniciar' })
+    expect(within(d).queryByLabelText('Fecha de vencimiento')).toBeNull()
+    const iniciar = within(d).getByRole('button', { name: 'Iniciar' })
+    expect(iniciar).toBeDisabled()
+    fireEvent.click(tanqueLimpio(d))
+    await act(async () => fireEvent.click(iniciar))
+    expect(m.verificarTanqueLimpio).toHaveBeenCalledWith(t.id, 'E1')
     expect(onAccion).toHaveBeenCalledWith(t, 'iniciar')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('si el plazo se borró mientras tanto: tras el aviso y la recarga, el siguiente toque pide la fecha', () => {
+  it('sin vencimiento ni plazo: la fecha va en el mismo paso y se guarda antes de iniciar', async () => {
+    m.setVencimientoOrden.mockResolvedValue({ ok: true })
+    m.verificarTanqueLimpio.mockResolvedValue({ ok: true })
     const onAccion = vi.fn()
-    const vieja = tarea({ vida_util_meses: 12 })
-    const { rerender } = render(<MisTareas {...base} tareas={[vieja]} onAccion={onAccion} />)
+    const t = tarea()
+    render(<MisTareas {...base} tareas={[t]} onAccion={onAccion} />)
     fireEvent.click(screen.getByRole('button', { name: /Tomar/ }))
-    expect(onAccion).toHaveBeenCalledWith(vieja, 'iniciar')
-    rerender(
-      <MisTareas
-        {...base}
-        tareas={[{ ...vieja, vida_util_meses: null }]}
-        onAccion={onAccion}
-        aviso="Falta la fecha de vencimiento: cargala para iniciar."
-      />,
-    )
-    expect(screen.getByRole('alert')).toHaveTextContent('Falta la fecha de vencimiento')
+    const d = screen.getByRole('dialog', { name: 'Antes de iniciar' })
+    fireEvent.click(tanqueLimpio(d))
+    expect(within(d).getByRole('button', { name: 'Iniciar' })).toBeDisabled()
+    fireEvent.change(within(d).getByLabelText('Fecha de vencimiento'), { target: { value: '2027-12-02' } })
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Iniciar' })))
+    expect(m.setVencimientoOrden).toHaveBeenCalledWith({ entidad: 'fabricacion', id: t.id, fecha: '2027-12-02', empleadoId: 'E1' })
+    expect(onAccion).toHaveBeenCalledWith(t, 'iniciar')
+  })
+
+  it('si no se puede guardar, no inicia y muestra el error', async () => {
+    m.verificarTanqueLimpio.mockResolvedValue({ ok: false, codigo: 'RED', texto: 'Sin conexión. Revisá el WiFi.' })
+    const onAccion = vi.fn()
+    render(<MisTareas {...base} tareas={[tarea({ vida_util_meses: 12 })]} onAccion={onAccion} />)
     fireEvent.click(screen.getByRole('button', { name: /Tomar/ }))
-    expect(screen.getByRole('dialog', { name: 'Fecha de vencimiento' })).toBeInTheDocument()
-    expect(onAccion).toHaveBeenCalledTimes(1)
+    const d = screen.getByRole('dialog', { name: 'Antes de iniciar' })
+    fireEvent.click(tanqueLimpio(d))
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Iniciar' })))
+    expect(onAccion).not.toHaveBeenCalled()
+    expect(within(d).getByRole('alert')).toHaveTextContent('Sin conexión')
   })
 })
 

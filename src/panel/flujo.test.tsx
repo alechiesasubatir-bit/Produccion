@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   asignarTanque: vi.fn(),
   ordenarCola: vi.fn(),
   ejecutarAccion: vi.fn(),
+  verificarTanqueLimpio: vi.fn(),
   cargarFabricantes: vi.fn(),
   recargar: vi.fn(),
   canales: {} as Record<string, string[]>,
@@ -28,6 +29,7 @@ vi.mock('../lib/acciones', () => ({
   asignarTanque: m.asignarTanque,
   ordenarCola: m.ordenarCola,
   ejecutarAccion: m.ejecutarAccion,
+  verificarTanqueLimpio: m.verificarTanqueLimpio,
 }))
 vi.mock('./datosFlujo', async (original) => ({
   ...(await original<typeof import('./datosFlujo')>()),
@@ -375,6 +377,7 @@ describe('Flujo', () => {
   it('iniciar una fabricación pregunta quién la fabrica (solo fabricantes) y la inicia a su nombre (031)', async () => {
     m.cargarFabricantes.mockReset().mockResolvedValue([{ empleado_id: 'E1', nombre: 'Laura Paz', ocupadaEn: null }])
     m.ejecutarAccion.mockReset().mockResolvedValue({ ok: true, fabricacionCerrada: false })
+    m.verificarTanqueLimpio.mockReset().mockResolvedValue({ ok: true })
     m.accionPanel.mockReset()
     m.recargar.mockClear()
     m.filas = [fila()]
@@ -383,7 +386,11 @@ describe('Flujo', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Iniciar' })))
     const dialogo = screen.getByRole('dialog', { name: '¿Quién la fabrica?' })
     fireEvent.click(within(dialogo).getByRole('radio', { name: /Laura Paz/ }))
+    // el tanque limpio es obligatorio (034)
+    expect(within(dialogo).getByRole('button', { name: 'Confirmar' })).toBeDisabled()
+    fireEvent.click(within(dialogo).getByRole('checkbox', { name: 'Verificó que el tanque T-01 está limpio' }))
     await act(async () => fireEvent.click(within(dialogo).getByRole('button', { name: 'Confirmar' })))
+    expect(m.verificarTanqueLimpio).toHaveBeenCalledWith((m.filas[0] as FilaFlujo).id, 'E1')
     expect(m.ejecutarAccion).toHaveBeenCalledWith({ entidad: 'fabricacion', id: (m.filas[0] as FilaFlujo).id, accion: 'iniciar', empleadoId: 'E1' })
     expect(m.accionPanel).not.toHaveBeenCalled()
     expect(m.recargar).toHaveBeenCalled()
