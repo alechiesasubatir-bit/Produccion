@@ -8,9 +8,10 @@ import type { DatosOrden } from './datosOrden'
 import { buscarProducto, SubirEnvasado } from './SubirEnvasado'
 import { SubirFormula } from './SubirFormula'
 
-const m = vi.hoisted(() => ({ extraer: vi.fn(), env: vi.fn(), frac: vi.fn(), stock: vi.fn(), formula: vi.fn(), lotes: vi.fn(), codigos: vi.fn(), nuevoProd: vi.fn(), aprender: vi.fn() }))
+const m = vi.hoisted(() => ({ extraer: vi.fn(), env: vi.fn(), frac: vi.fn(), stock: vi.fn(), formula: vi.fn(), lotes: vi.fn(), codigos: vi.fn(), nuevoProd: vi.fn(), aprender: vi.fn(), subir: vi.fn() }))
 
 vi.mock('./leerPdf', () => ({ extraerFragmentos: m.extraer }))
+vi.mock('./datosDocumentos', () => ({ subirDocumento: m.subir }))
 vi.mock('./datosOrden', () => ({
   crearEnvasadoDocumento: m.env,
   crearFraccionadoDocumento: m.frac,
@@ -76,6 +77,7 @@ beforeEach(() => {
   m.codigos.mockReset().mockResolvedValue(new Map())
   m.nuevoProd.mockReset()
   m.aprender.mockReset().mockResolvedValue(undefined)
+  m.subir.mockReset().mockResolvedValue({ ok: true, documentoId: 'doc9' })
 })
 
 describe('SubirEnvasado', () => {
@@ -109,6 +111,24 @@ describe('SubirEnvasado', () => {
   it('una preferida de otro granel no se impone', async () => {
     await subir({ datos: { ...base, fabricacionesAbiertas: [abierta('f1'), { ...abierta('f9', 't1'), producto_id: 'otro' }] }, preferida: 'f9' })
     expect(campo(tarjetas()[0], 'Tanque')).toHaveValue('f1')
+  })
+
+  it('el PDF se guarda una vez y cada orden lleva el documento y su bloque (034)', async () => {
+    await subir()
+    for (const i of [2, 0]) await act(async () => fireEvent.click(within(tarjetas()[i]).getByRole('button', { name: 'Crear' })))
+    expect(m.subir).toHaveBeenCalledTimes(1)
+    expect(m.subir).toHaveBeenCalledWith(expect.any(Blob), 'envasado', { lote: '99001', fecha: '2026-11-09' })
+    expect(m.env.mock.calls[0][0]).toMatchObject({ documento_id: 'doc9', documento_bloque: 2 })
+    expect(m.env.mock.calls[1][0]).toMatchObject({ documento_id: 'doc9', documento_bloque: 0 })
+  })
+
+  it('si no se pudo guardar el PDF no crea la orden y lo dice en la tarjeta', async () => {
+    m.subir.mockResolvedValue({ ok: false, codigo: 'DESCONOCIDO', texto: 'No se pudo guardar el PDF original: probá de nuevo.' })
+    await subir()
+    const t = tarjetas()[0]
+    await act(async () => fireEvent.click(within(t).getByRole('button', { name: 'Crear' })))
+    expect(m.env).not.toHaveBeenCalled()
+    expect(within(t).getByRole('alert')).toHaveTextContent('No se pudo guardar el PDF original')
   })
 
   it('esperando fabricación: crea con fabricacion_id null', async () => {

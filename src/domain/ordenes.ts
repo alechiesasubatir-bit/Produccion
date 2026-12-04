@@ -17,6 +17,9 @@ export type NuevaFabricacionFormula = NuevaFabricacion & {
   vencimiento: string
   fecha_formula: string
   codigo_producto: string
+  /** PDF original guardado (034) y el lugar de esta fórmula en él (orden de lectura). */
+  documento_id?: string | null
+  documento_bloque?: number | null
 }
 export type NuevoEnvasado = {
   fabricacion_id: string
@@ -53,6 +56,8 @@ export type NuevoEnvasadoDocumento = {
   descripcion: string
   litros_granel: number | null
   etiqueta_id: string | null
+  documento_id?: string | null
+  documento_bloque?: number | null
 }
 export type NuevoFraccionadoDocumento = {
   producto_id: string | null
@@ -62,6 +67,8 @@ export type NuevoFraccionadoDocumento = {
   codigo: string
   descripcion: string
   etiqueta_id: string | null
+  documento_id?: string | null
+  documento_bloque?: number | null
 }
 
 type Errores<T> = Partial<Record<keyof T, string>>

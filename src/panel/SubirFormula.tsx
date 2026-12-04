@@ -7,6 +7,7 @@ import { useEnLinea } from '../lib/useEnLinea'
 import { CrearProducto } from './CrearProducto'
 import { CasillaPrioridad } from './CasillaPrioridad'
 import { crearFabricacionFormula, type DatosOrden } from './datosOrden'
+import { usarDocumento } from './usarDocumento'
 import { extraerFragmentos } from './leerPdf'
 
 type Tarjeta = {
@@ -127,6 +128,8 @@ export function SubirFormula({
   const [nuevos, setNuevos] = useState<DatosOrden['productos']>([])
   const avisado = useRef(false)
   const inicialLeido = useRef(false)
+  // El PDF original se guarda una sola vez, con la primera fabricación que se crea de él (034).
+  const documento = usarDocumento('formula')
 
   const todasCreadas = tarjetas.length > 0 && tarjetas.every((t) => t.estado === 'creada')
   useEffect(() => {
@@ -141,6 +144,7 @@ export function SubirFormula({
     setLeyendo(true)
     setError(null)
     setTarjetas([])
+    documento.elegir(archivo)
     avisado.current = false
     try {
       const fr = await extraerFragmentos(archivo)
@@ -197,7 +201,17 @@ export function SubirFormula({
 
   const crear = async (i: number, t: Tarjeta) => {
     actualizar(i, { estado: 'creando', error: null })
-    const r = await crearFabricacionFormula({ ...t.fab, lote: t.fab.lote.trim() }, t.formula.mp)
+    // el documento se registra con la cabecera de la primera fórmula del PDF
+    const primera = tarjetas[0]?.formula ?? t.formula
+    const doc = await documento.guardar({ lote: primera.lote, fecha: primera.fecha })
+    if (!doc.ok) {
+      actualizar(i, { estado: 'pendiente', error: doc.texto })
+      return
+    }
+    const r = await crearFabricacionFormula(
+      { ...t.fab, lote: t.fab.lote.trim(), documento_id: doc.documentoId, documento_bloque: i },
+      t.formula.mp,
+    )
     actualizar(i, r.ok ? { estado: 'creada', creadaId: r.id, error: null } : { estado: 'pendiente', error: r.texto })
     if (r.ok) onAlgunaCreada?.()
   }

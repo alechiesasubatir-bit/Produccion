@@ -5,10 +5,11 @@ import type { Fragmento } from '../domain/formulaPdf'
 import type { DatosOrden } from './datosOrden'
 import { buscarGranel, SubirFormula } from './SubirFormula'
 
-const m = vi.hoisted(() => ({ extraer: vi.fn(), crear: vi.fn(), nuevoProd: vi.fn() }))
+const m = vi.hoisted(() => ({ extraer: vi.fn(), crear: vi.fn(), nuevoProd: vi.fn(), subir: vi.fn() }))
 
 vi.mock('./leerPdf', () => ({ extraerFragmentos: m.extraer }))
 vi.mock('./datosOrden', () => ({ crearFabricacionFormula: m.crear, crearProducto: m.nuevoProd }))
+vi.mock('./datosDocumentos', () => ({ subirDocumento: m.subir }))
 
 const fragmentos = bactipro as Fragmento[]
 // Dos fórmulas: la misma hoja repetida en la página 2 con otro lote.
@@ -92,6 +93,35 @@ const completar = (t: HTMLElement, tanque: string) => {
 
 beforeEach(() => {
   m.crear.mockReset()
+  m.subir.mockReset().mockResolvedValue({ ok: true, documentoId: 'doc1' })
+})
+
+describe('SubirFormula · PDF original (034)', () => {
+  it('sube el PDF una sola vez y cada fabricación lleva el documento y su lugar en él', async () => {
+    m.crear.mockResolvedValue({ ok: true, id: 'f' })
+    await subir(base, dosFormulas)
+    for (const [lote, tq] of [['17703', 't2'], ['17702', 't1']] as const) {
+      const t = tarjeta(lote)
+      completar(t, tq)
+      cambiar(t, 'Producto', 'p1')
+      await act(async () => fireEvent.click(within(t).getByRole('button', { name: 'Crear' })))
+    }
+    expect(m.subir).toHaveBeenCalledTimes(1)
+    expect(m.subir).toHaveBeenCalledWith(expect.any(Blob), 'formula', { lote: '17702', fecha: '2026-10-21' })
+    expect(m.crear.mock.calls[0][0]).toMatchObject({ lote: '17703', documento_id: 'doc1', documento_bloque: 1 })
+    expect(m.crear.mock.calls[1][0]).toMatchObject({ lote: '17702', documento_id: 'doc1', documento_bloque: 0 })
+  })
+
+  it('si no se pudo guardar el PDF no crea la fabricación y lo dice en la tarjeta', async () => {
+    m.subir.mockResolvedValue({ ok: false, codigo: 'DESCONOCIDO', texto: 'No se pudo guardar el PDF original: probá de nuevo.' })
+    await subir()
+    const t = tarjeta('17702')
+    completar(t, 't1')
+    cambiar(t, 'Producto', 'p1')
+    await act(async () => fireEvent.click(within(t).getByRole('button', { name: 'Crear' })))
+    expect(m.crear).not.toHaveBeenCalled()
+    expect(within(t).getByRole('alert')).toHaveTextContent('No se pudo guardar el PDF original')
+  })
 })
 
 describe('SubirFormula', () => {
@@ -257,6 +287,8 @@ describe('SubirFormula', () => {
       fecha_formula: '2026-10-21',
       codigo_producto: 'F8',
       prioritaria: false,
+      documento_id: 'doc1',
+      documento_bloque: 0,
     })
     expect(mp).toHaveLength(4)
     expect(within(t).getByText('Creada')).toBeInTheDocument()

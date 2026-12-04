@@ -8,6 +8,7 @@ import { tanqueDe } from '../domain/ordenes'
 import { CrearProducto } from './CrearProducto'
 import { extraerFragmentos } from './leerPdf'
 import { buscarGranel, pedirProducto, type ArchivoInicial, type OtroTipo } from './SubirFormula'
+import { usarDocumento } from './usarDocumento'
 
 type Tipo = 'envasado' | 'fraccionado'
 type Abierta = DatosOrden['fabricacionesAbiertas'][number]
@@ -35,6 +36,8 @@ type Tarjeta = {
   confirmado: boolean
   estado: 'pendiente' | 'creando' | 'creada'
   error: string | null
+  /** Lugar del bloque en el PDF (orden de lectura, contando los de la otra pestaña): documento_bloque (034). */
+  indice: number
 }
 
 const numero = (n: number) => n.toLocaleString('es-AR', { useGrouping: false, maximumFractionDigits: 3 })
@@ -101,6 +104,7 @@ function nuevaTarjeta(
     confirmado: false,
     estado: 'pendiente',
     error: null,
+    indice: 0,
   }
 }
 
@@ -144,6 +148,9 @@ export function SubirEnvasado({
   // de `datos` son de cuando se abrió).
   const [usados, setUsados] = useState<Record<string, number>>({})
   const enCurso = useRef(new Set<number>())
+  // El PDF original se guarda una sola vez, con la primera orden que se crea de él (034).
+  const documento = usarDocumento('envasado')
+  const cabecera = useRef({ lote: '', fecha: '' })
   // Tarjetas ya creadas, al instante (el estado de React llega un render después).
   const hechas = useRef(new Set<number>())
 
@@ -175,7 +182,10 @@ export function SubirEnvasado({
         return
       }
       const todos = r.documentos.flatMap((d) => d.bloques.map((b) => [d.lote, b] as const))
-      const propios = todos.filter(([, b]) => b.tipo === tipo)
+      const propios = todos.map(([lote, b], indice) => [lote, b, indice] as const).filter(([, b]) => b.tipo === tipo)
+      // el documento se registra con la cabecera del primer comprobante del PDF
+      cabecera.current = { lote: r.documentos[0]?.lote ?? '', fecha: r.documentos[0]?.fecha ?? '' }
+      documento.elegir(archivo)
       setOmitidos(todos.length - propios.length)
       // Duplicados: solo los lotes de este PDF y de esta pestaña (envasados con envasados, fraccionados con fraccionados).
       let duplicados = new Set<string>()
@@ -194,7 +204,9 @@ export function SubirEnvasado({
       }
       setCreadas([])
       setUsados({})
-      setTarjetas(propios.map(([lote, b]) => nuevaTarjeta(lote, b, datos, productos, duplicados, previos, fabricacionPreferida)))
+      setTarjetas(
+        propios.map(([lote, b, indice]) => ({ ...nuevaTarjeta(lote, b, datos, productos, duplicados, previos, fabricacionPreferida), indice })),
+      )
     } catch {
       setError(SIN_LEER)
     } finally {
@@ -272,6 +284,12 @@ export function SubirEnvasado({
     enCurso.current.add(i)
     try {
       actualizar(i, { estado: 'creando', error: null })
+      const doc = await documento.guardar(cabecera.current)
+      if (!doc.ok) {
+        actualizar(i, { estado: 'pendiente', error: doc.texto })
+        return
+      }
+      const enDocumento = { documento_id: doc.documentoId, documento_bloque: t.indice }
       const consumibles = t.bloque.consumibles
       let r
       if (tipo === 'envasado') {
@@ -300,7 +318,7 @@ export function SubirEnvasado({
           }
           fabricacionId = granel
         }
-        r = await crearEnvasadoDocumento(datosEnvasado(t, fabricacionId), consumibles)
+        r = await crearEnvasadoDocumento({ ...datosEnvasado(t, fabricacionId), ...enDocumento }, consumibles)
         const g = t.bloque.granel
         if (r.ok && g && !productos.find((p) => p.id === t.producto_id)?.codigo) void aprenderCodigo(t.producto_id, g.codigo)
         const equiv = datos.presentaciones.find((p) => p.id === t.presentacion_id)?.litros_equiv
@@ -318,6 +336,7 @@ export function SubirEnvasado({
             codigo: t.bloque.producto.codigo,
             descripcion: t.bloque.producto.descripcion,
             etiqueta_id: t.etiquetar ? t.etiqueta_id : null,
+            ...enDocumento,
           },
           consumibles,
         )

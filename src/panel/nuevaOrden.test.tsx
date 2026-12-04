@@ -39,6 +39,7 @@ vi.mock('./datosOrden', () => ({
   crearFabricacionFormula: m.crearFormula,
 }))
 vi.mock('./leerPdf', () => ({ extraerFragmentos: m.extraer }))
+vi.mock('./datosDocumentos', () => ({ subirDocumento: () => Promise.resolve({ ok: true, documentoId: null }) }))
 
 async function abrir(props: Partial<Parameters<typeof NuevaOrden>[0]> = {}) {
   const onCreada = vi.fn()
