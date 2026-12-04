@@ -5,6 +5,9 @@ import { bloquesDe } from './envasadoPdf'
 import { agruparPorFila, bloquesDePagina, leerBloque, leerCabecera, leerRenglones, RE_CODIGO, RE_GRANEL, type Fragmento } from './formulaPdf'
 
 export type Escritura = { pagina: number; x: number; y: number; texto: string; tamano: number }
+/** Un trazo recto del original (en coordenadas del PDF): de él salen las casillas en blanco. */
+export type Segmento = { pagina: number; x1: number; y1: number; x2: number; y2: number }
+export type Caja = { x0: number; y0: number; x1: number; y1: number }
 export type ControlComprobante = {
   ph: number | null
   densidad: number | null
@@ -73,8 +76,146 @@ const fechaHora = (iso: string) => `${fechaLarga(iso)} ${hora(iso)}`
 const diaMes = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}` // YYYY-MM-DD → dd/mm/aaaa
 const num = (n: number) => new Intl.NumberFormat('es-UY', { maximumFractionDigits: 3, useGrouping: false }).format(n)
 const okNo = (v: boolean | null) => (v === null ? '—' : v ? 'OK' : 'No OK')
-// Ancho aproximado de un texto en Helvetica 9 (alcanza para no pisar el rótulo).
-const ancho = (s: string) => s.length * 4.4
+// Anchos de Helvetica (AFM, milésimas del tamaño) para ASCII 32–126: con esto se sabe cuánto ocupa un
+// texto sin cargar la fuente. Las letras acentuadas miden como su base.
+const AFM =
+  '278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,' +
+  '1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,' +
+  '333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584'
+const ANCHOS = AFM.split(',').map(Number)
+const OTROS: Record<string, number> = { '·': 278, '…': 1000, '—': 1000, '–': 556, 'º': 365, 'ª': 370, '°': 400 }
+const anchoLetra = (c: string): number => {
+  const k = c.charCodeAt(0)
+  if (k >= 32 && k <= 126) return ANCHOS[k - 32]
+  if (OTROS[c] !== undefined) return OTROS[c]
+  const base = c.normalize('NFD')[0]
+  return base !== c && base.charCodeAt(0) <= 126 ? anchoLetra(base) : 556
+}
+/** Ancho en puntos de un texto en Helvetica a ese tamaño. */
+export const anchoTexto = (s: string, tamano: number) => ([...s].reduce((a, c) => a + anchoLetra(c), 0) * tamano) / 1000
+const TAMANO_ROTULO = 10
+const tamanoDe = (f: Fragmento) => f.tamano ?? TAMANO_ROTULO
+const finDe = (f: Fragmento) => f.x + (f.ancho ?? anchoTexto(f.str.trim(), tamanoDe(f)))
+// lo de antes, para los PDF sin casillas: ancho del texto que se escribe, a 9
+const anchoA9 = (s: string) => anchoTexto(s, TAMANO)
+
+// ---------- casillas del original ----------
+const TOL = 0.8
+const esVertical = (s: Segmento) => Math.abs(s.x1 - s.x2) < TOL && Math.abs(s.y1 - s.y2) >= 4
+const esHorizontal = (s: Segmento) => Math.abs(s.y1 - s.y2) < TOL && Math.abs(s.x1 - s.x2) >= 4
+const entre = (v: number, a: number, b: number) => v >= Math.min(a, b) - TOL && v <= Math.max(a, b) + TOL
+
+/** Las casillas cerradas de una fila: entre dos verticales que cruzan `y`, con una horizontal arriba y otra abajo.
+ * Solo cuentan las casillas cuyo borde izquierdo está en [desde, hasta] (el derecho puede quedar más allá).
+ * Devuelve de izquierda a derecha. */
+export function casillasEnFila(segs: Segmento[], pagina: number, y: number, desde: number, hasta: number): Caja[] {
+  const delaPagina = segs.filter((s) => s.pagina === pagina)
+  const xs: number[] = []
+  for (const s of delaPagina) {
+    if (!esVertical(s) || !entre(y, s.y1, s.y2) || s.x1 < desde) continue
+    if (!xs.some((x) => Math.abs(x - s.x1) < 1.2)) xs.push(s.x1)
+  }
+  xs.sort((a, b) => a - b)
+  const horizontales = delaPagina.filter(esHorizontal)
+  const borde = (x: number, arriba: boolean) => {
+    const ys = horizontales
+      .filter((h) => entre(x, h.x1, h.x2) && (arriba ? h.y1 > y : h.y1 < y) && Math.abs(h.y1 - y) < 30)
+      .map((h) => h.y1)
+    return ys.length ? (arriba ? Math.min(...ys) : Math.max(...ys)) : null
+  }
+  const cajas: Caja[] = []
+  for (let i = 0; i + 1 < xs.length; i++) {
+    const [a, b] = [xs[i], xs[i + 1]]
+    if (a > hasta) break
+    if (b - a < 6 || b - a > 220) continue
+    // cerrada: el techo y el piso tienen que cruzar toda la casilla (no una línea suelta de al lado)
+    const techo = borde(a + 1.5, true)
+    const piso = borde(a + 1.5, false)
+    if (techo === null || piso === null || borde(b - 1.5, true) !== techo || borde(b - 1.5, false) !== piso) continue
+    cajas.push({ x0: a, x1: b, y0: piso, y1: techo })
+  }
+  return cajas
+}
+
+/** Las casillas pegadas una a la otra desde la primera (una casilla partida en varias, como la del lote). */
+const contiguas = (cajas: Caja[]): Caja[] => {
+  const out: Caja[] = []
+  for (const c of cajas) {
+    if (out.length && Math.abs(c.x0 - out[out.length - 1].x1) > 1.2) break
+    out.push(c)
+  }
+  return out
+}
+
+/** La casilla en blanco que sigue a un rótulo, en su misma línea (puede venir partida en varias). */
+export function casillaDerechaDe(segs: Segmento[], r: Fragmento): Caja[] {
+  const fin = finDe(r)
+  return contiguas(casillasEnFila(segs, r.pagina, r.y + 3, fin - 6, fin + 70).filter((c) => c.x0 >= fin - 6))
+}
+
+/** Escribe un texto dentro de una casilla: centrado en alto, achicado para que entre y, si hace falta y hay
+ * alto, en dos renglones. Nunca se sale de la casilla (en último caso se recorta con «…»). */
+export function encajar(
+  c: Caja,
+  texto: string,
+  o: { tamano?: number; minimo?: number; centrar?: boolean; margen?: number } = {},
+): { x: number; y: number; texto: string; tamano: number }[] {
+  const tamano = o.tamano ?? TAMANO
+  const minimo = o.minimo ?? 5.5
+  const margen = o.margen ?? 2.5
+  const ancho = c.x1 - c.x0 - 2 * margen
+  const alto = c.y1 - c.y0
+  const entra = (t: string, tam: number) => anchoTexto(t, tam) <= ancho + 0.01
+  const tamParaAncho = (t: string) => Math.min(tamano, (tamano * ancho) / Math.max(anchoTexto(t, tamano), 0.01))
+  let lineas = [texto]
+  let tam = Math.max(minimo, tamParaAncho(texto))
+  // en dos renglones solo si en uno quedaría demasiado chico y en dos entra en alto
+  if (tam < tamano * 0.75) {
+    // se corta en un « · » si hay (y el separador no queda colgando); si no, entre palabras
+    const sep = texto.includes(' · ') ? ' · ' : ' '
+    const partes = texto.split(sep)
+    let mejor: { l: string[]; t: number } | null = null
+    for (let k = 1; k < partes.length; k++) {
+      const l = [partes.slice(0, k).join(sep), partes.slice(k).join(sep)]
+      const t = Math.min(tamParaAncho(l[0]), tamParaAncho(l[1]), (alto - 5) / 2.1)
+      if (!mejor || t > mejor.t) mejor = { l, t }
+    }
+    if (mejor && mejor.t > tam + 0.3 && mejor.t >= minimo) {
+      lineas = mejor.l
+      tam = mejor.t
+    }
+  }
+  tam = Math.min(tam, lineas.length === 1 ? (alto - 2) / 0.95 : (alto - 5) / 2.1)
+  // si aun así no entra, se recorta
+  lineas = lineas.map((l) => {
+    if (entra(l, tam)) return l
+    let r = l
+    while (r.length > 1 && !entra(`${r}…`, tam)) r = r.slice(0, -1)
+    return `${r.trimEnd()}…`
+  })
+  const paso = tam * 1.1
+  const cap = tam * 0.72
+  const centro = (c.y0 + c.y1) / 2
+  const r1 = (v: number) => Math.round(v * 10) / 10
+  return lineas.map((l, i) => {
+    const y = centro - cap / 2 + ((lineas.length - 1) / 2 - i) * paso
+    const x = o.centrar ? (c.x0 + c.x1 - anchoTexto(l, tam)) / 2 : c.x0 + margen
+    return { x: r1(x), y: r1(y), texto: l, tamano: r1(tam) }
+  })
+}
+
+/** Un código en una casilla partida en cuadritos: una letra por cuadrito. Si sobran hasta 3 letras, las
+ * últimas van juntas (más chicas) en el último cuadrito; si sobran más, todo junto en la casilla entera. */
+function enCuadritos(cajas: Caja[], texto: string) {
+  const letras = [...texto.trim()]
+  const n = cajas.length
+  if (n > 1 && letras.length <= n + 2) {
+    const cada = letras.length <= n ? letras : [...letras.slice(0, n - 1), letras.slice(n - 1).join('')]
+    return cada.flatMap((l, i) => (l.trim() ? encajar(cajas[i], l, { centrar: true, margen: 0.5 }) : []))
+  }
+  const toda = { x0: cajas[0].x0, x1: cajas[cajas.length - 1].x1, y0: cajas[0].y0, y1: cajas[0].y1 }
+  return encajar(toda, texto)
+}
 
 export function partirLineas(texto: string, maxCaracteres: number): string[] {
   const lineas: string[] = []
@@ -200,7 +341,7 @@ export function textoObservaciones(d: DatosComprobante): string[] {
 // ---------- plan ----------
 type Grupo = { pagina: number; fragmentos: Fragmento[]; ordenes: OrdenComprobante[]; ubicadas: Map<OrdenComprobante, OrdenPdf> }
 
-function planInterno(fr: Fragmento[] | null, d: DatosComprobante) {
+function planInterno(fr: Fragmento[] | null, d: DatosComprobante, segs: Segmento[] = []) {
   const escrituras: Escritura[] = []
   const tipoPdf = d.tipo === 'sin_pdf' || !fr ? null : d.tipo
   const ordenesPdf = tipoPdf && fr ? ordenesDelPdf(fr, tipoPdf) : []
@@ -230,20 +371,32 @@ function planInterno(fr: Fragmento[] | null, d: DatosComprobante) {
     const fr2 = tipoPdf ? g.fragmentos : []
     const escribir = (x: number, y: number, texto: string) =>
       escrituras.push({ pagina: g.pagina, x: Math.round(x), y: Math.round(y), texto, tamano: TAMANO })
-    // a la derecha de un rótulo, si entra en la página; si no, a Observaciones
+    const enCaja = (partes: { x: number; y: number; texto: string; tamano: number }[]) =>
+      partes.forEach((p) => escrituras.push({ pagina: g.pagina, ...p }))
+    // en la casilla en blanco que sigue al rótulo; sin casilla, a su derecha si entra en la página; si no, a Observaciones
     const derechaDe = (re: RegExp, texto: string, fragmentos = fr2): boolean => {
       const r = buscar(fragmentos, re)
       if (!r) return false
-      const x = r.x + ancho(r.str.trim()) + 6
-      if (x + ancho(texto) > ANCHO_PAGINA - 20) return false
+      const cajas = casillaDerechaDe(segs, r)
+      if (cajas.length) {
+        const toda = { ...cajas[0], x1: cajas[cajas.length - 1].x1 }
+        enCaja(encajar(toda, texto))
+        return true
+      }
+      const x = finDe(r) + 6
+      if (x + anchoA9(texto) > ANCHO_PAGINA - 20) return false
       escribir(x, r.y, texto)
       return true
     }
+    // sobre la raya de «Nombre:____»: entre el fin del rótulo y el fin de la raya, achicado si hace falta
     const sobreLinea = (r: Fragmento | undefined, prefijo: string, texto: string): boolean => {
       if (!r) return false
-      const x = r.x + ancho(prefijo) + 4
-      if (x + ancho(texto) > ANCHO_PAGINA - 20) return false
-      escribir(x, r.y + 2, texto)
+      const tam = tamanoDe(r)
+      const x0 = r.x + anchoTexto(prefijo, tam) + 2
+      const x1 = finDe(r)
+      if (x1 - x0 < 20) return false
+      const [p] = encajar({ x0, x1, y0: r.y, y1: r.y + 12 }, texto, { margen: 1 })
+      escrituras.push({ pagina: g.pagina, x: p.x, y: Math.round(r.y + 2), texto: p.texto, tamano: p.tamano })
       return true
     }
     const columna = (re: RegExp) => {
@@ -255,8 +408,13 @@ function planInterno(fr: Fragmento[] | null, d: DatosComprobante) {
     const vencimientos = unicos(g.ordenes.map((o) => o.vencimiento))
     const venc = buscar(fr2, /^VENCIMIENTO/i)
     if (vencimientos.length === 1) {
-      if (venc) escribir(venc.x, venc.y - 12, diaMes(vencimientos[0]))
-      else obs.push(`Vencimiento: ${diaMes(vencimientos[0])}`)
+      const fecha = diaMes(vencimientos[0])
+      const cajas = venc ? casillaDerechaDe(segs, venc) : []
+      // la casilla viene partida en día | mes | año
+      if (cajas.length === 3) fecha.split('/').forEach((parte, i) => enCaja(encajar(cajas[i], parte, { centrar: true, margen: 1 })))
+      else if (cajas.length) enCaja(encajar({ ...cajas[0], x1: cajas[cajas.length - 1].x1 }, fecha, { centrar: true }))
+      else if (venc) escribir(venc.x, venc.y - 12, fecha)
+      else obs.push(`Vencimiento: ${fecha}`)
     } else if (vencimientos.length > 1) {
       for (const o of g.ordenes) if (o.vencimiento) obs.push(`${o.producto}: vence ${diaMes(o.vencimiento)}`)
     }
@@ -264,15 +422,31 @@ function planInterno(fr: Fragmento[] | null, d: DatosComprobante) {
     // tabla: lote y pesado de cada renglón; lo que no tiene columna o renglón, a Observaciones
     const colLote = columna(/^Lote$/i)
     const colPesado = columna(/^Pesado$/i)
+    const colDeposito = columna(/^Dep.sito$/i)
+    // las casillas del renglón: los cuadritos del lote (desde un poco antes del título hasta «Pesado») y la de pesado
+    const cuadritosLote = (y: number) =>
+      colLote ? contiguas(casillasEnFila(segs, g.pagina, y + 3, colLote.x - 30, (colPesado?.x ?? colLote.x + 140) - 2)) : []
+    const casillaPesado = (y: number) =>
+      colPesado ? casillasEnFila(segs, g.pagina, y + 3, colPesado.x - 10, colDeposito ? colDeposito.x : colPesado.x + 60)[0] : undefined
+    const escribirLote = (y: number, texto: string) => {
+      const cajas = cuadritosLote(y)
+      if (cajas.length) enCaja(enCuadritos(cajas, texto))
+      else escribir(colLote!.x, y, texto)
+    }
+    const escribirPesado = (y: number) => {
+      const c = casillaPesado(y)
+      if (c) enCaja(encajar(c, 'Sí', { centrar: true }))
+      else escribir(colPesado!.x, y, 'Sí')
+    }
     for (const o of g.ordenes) {
       const renglones = g.ubicadas.get(o)?.renglones ?? []
       const granel = renglones.find((r) => RE_GRANEL.test(r.codigo) && !r.conParentesis)
       const granelEnv = renglones.find((r) => RE_GRANEL.test(r.codigo) && r.conParentesis)
       if (o.entidad === 'fabricacion' && o.lote && tipoPdf) {
-        if (granel && colLote) escribir(colLote.x, granel.y, o.lote)
+        if (granel && colLote) escribirLote(granel.y, o.lote)
       }
       if (o.entidad === 'envasado' && o.loteGranel) {
-        if (granelEnv && colLote) escribir(colLote.x, granelEnv.y, o.loteGranel)
+        if (granelEnv && colLote) escribirLote(granelEnv.y, o.loteGranel)
         else obs.push(`${o.producto}: granel lote ${o.loteGranel}`)
       }
       for (const m of o.mp) {
@@ -280,8 +454,8 @@ function planInterno(fr: Fragmento[] | null, d: DatosComprobante) {
         const lote = m.sinLote ? 'Sin lote' : m.lote
         const loteEscrito = !!(r && colLote && lote)
         const pesadoEscrito = !!(r && colPesado && m.pesado)
-        if (loteEscrito) escribir(colLote!.x, r!.y, lote!)
-        if (pesadoEscrito) escribir(colPesado!.x, r!.y, 'Sí')
+        if (loteEscrito) escribirLote(r!.y, lote!)
+        if (pesadoEscrito) escribirPesado(r!.y)
         const resto = mpTexto(m, !loteEscrito, !pesadoEscrito)
         if (resto) obs.push(resto)
       }
@@ -343,8 +517,8 @@ function planInterno(fr: Fragmento[] | null, d: DatosComprobante) {
   return { escrituras: tipoPdf ? escrituras : [], observaciones: todas, anexo }
 }
 
-export function planComprobante(fr: Fragmento[] | null, d: DatosComprobante, generadoAt: Date): PlanComprobante {
-  const { escrituras, observaciones, anexo } = planInterno(fr, d)
+export function planComprobante(fr: Fragmento[] | null, d: DatosComprobante, generadoAt: Date, segmentos: Segmento[] = []): PlanComprobante {
+  const { escrituras, observaciones, anexo } = planInterno(fr, d, segmentos)
   const carga = d.cargadoPor || d.cargadoAt
     ? `Cargado${d.cargadoPor ? ` por ${d.cargadoPor}` : ''}${d.cargadoAt ? ` el ${fechaLarga(d.cargadoAt)}` : ''}`
     : 'Cargado a mano'

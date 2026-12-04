@@ -28,6 +28,8 @@ test('subir la fórmula → crearla → Historial → Comprobante de Producción
   await fila.getByRole('button', { name: 'Ver' }).click()
   const vista = page.getByRole('dialog', { name: 'Comprobante de Producción' })
   await expect(vista.getByTitle('Comprobante')).toBeVisible()
+  // el original se leyó (textos y casillas) en el navegador: no cae al formato armado
+  await expect(vista.getByText('No se pudo abrir el PDF original')).toHaveCount(0)
   // a pantalla completa: la ventana y el PDF ocupan casi todo el alto
   const alto = page.viewportSize()!.height
   expect((await vista.boundingBox())!.height).toBeGreaterThan(alto - 24)

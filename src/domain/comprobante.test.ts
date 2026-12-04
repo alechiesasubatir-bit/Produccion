@@ -3,7 +3,18 @@ import bactipro from './__fixtures__/bactipro.json'
 import envasado from './__fixtures__/envasado-limpiador.json'
 import type { Fragmento } from './formulaPdf'
 import { leerEnvasados } from './envasadoPdf'
-import { partirLineas, planComprobante, type DatosComprobante, type Escritura, type OrdenComprobante } from './comprobante'
+import {
+  anchoTexto,
+  casillasEnFila,
+  encajar,
+  partirLineas,
+  planComprobante,
+  type Caja,
+  type DatosComprobante,
+  type Escritura,
+  type OrdenComprobante,
+  type Segmento,
+} from './comprobante'
 
 const frFormula = bactipro as Fragmento[]
 const frEnvasado = envasado as Fragmento[]
@@ -225,5 +236,155 @@ describe('revisión final · índices', () => {
       const cierre = productos.filter((x) => x.y < e.y).sort((a, b) => b.y - a.y)[0]
       expect(cierre.codigo).toBe(leidos[k].producto.codigo)
     }
+  })
+})
+
+// ---------- casillas en blanco del formulario ----------
+// Las casillas del formulario «Movimientos de Produccion» real, medidas sobre el PDF (relativas a sus rótulos y renglones).
+function caja(pagina: number, x0: number, x1: number, y0: number, y1: number): Segmento[] {
+  return [
+    { pagina, x1: x0, y1: y0, x2: x1, y2: y0 },
+    { pagina, x1: x0, y1: y1, x2: x1, y2: y1 },
+    { pagina, x1: x0, y1: y0, x2: x0, y2: y1 },
+    { pagina, x1: x1, y1: y0, x2: x1, y2: y1 },
+  ]
+}
+function casillasDelFormulario(fr: Fragmento[]): Segmento[] {
+  const segs: Segmento[] = []
+  const r = (re: RegExp) => fr.filter((f) => re.test(f.str.trim()))
+  // marco de la página y del bloque (verticales largas que no son casillas)
+  segs.push({ pagina: 1, x1: 45.4, y1: 380, x2: 45.4, y2: 800 }, { pagina: 1, x1: 552.8, y1: 380, x2: 552.8, y2: 800 })
+  // renglones de la tabla: 9 cuadritos de lote (331,6 + 14,2·k) y la casilla de pesado
+  for (const f of fr.filter((x) => x.str.trim() === 'F' && Math.abs(x.x - 524.4) < 1)) {
+    const xs = Array.from({ length: 10 }, (_, k) => 331.6 + k * 14.2)
+    segs.push({ pagina: f.pagina, x1: 331.6, y1: f.y - 4, x2: 459.4, y2: f.y - 4 }, { pagina: f.pagina, x1: 331.6, y1: f.y + 10, x2: 459.4, y2: f.y + 10 })
+    for (const x of xs) segs.push({ pagina: f.pagina, x1: x, y1: f.y - 4, x2: x, y2: f.y + 10 })
+    segs.push(...caja(f.pagina, 467.6, 504.2, f.y - 4, f.y + 10))
+  }
+  const junto = (re: RegExp, x0: number, x1: number) => r(re).forEach((f) => segs.push(...caja(f.pagina, x0, x1, f.y - 7.7, f.y + 14.7)))
+  junto(/^Tanque destinado$/, 124.6, 203.8)
+  junto(/^Verificacion de Tanque Limpio$/, 413.8, 493)
+  junto(/^pH$/, 119, 203.8)
+  junto(/^Perfume$/, 119, 203.8)
+  junto(/^Densidad$/, 419.4, 504.2)
+  junto(/^Visual$/, 419.4, 504.2)
+  // vencimiento: casilla partida en día | mes | año (la última división es una marca corta)
+  for (const v of r(/^VENCIMIENTO$/)) {
+    segs.push(...caja(v.pagina, 456.4, 544, v.y + 0.5, v.y + 17.3))
+    segs.push({ pagina: v.pagina, x1: 484.6, y1: v.y + 0.3, x2: 484.6, y2: v.y + 17.3 }, { pagina: v.pagina, x1: 513, y1: v.y + 0.3, x2: 513, y2: v.y + 8.9 })
+    segs.push({ pagina: v.pagina, x1: 450.6, y1: v.y + 0.3, x2: 549.8, y2: v.y + 0.3 })
+  }
+  return segs
+}
+
+const dentro = (e: Escritura, c: Caja) => {
+  expect(e.x).toBeGreaterThanOrEqual(c.x0)
+  expect(e.x + anchoTexto(e.texto, e.tamano)).toBeLessThanOrEqual(c.x1)
+  expect(e.y).toBeGreaterThanOrEqual(c.y0)
+  expect(e.y + e.tamano * 0.72).toBeLessThanOrEqual(c.y1)
+}
+
+describe('planComprobante · casillas en blanco del original', () => {
+  const segs = casillasDelFormulario(frFormula)
+  const plan = () => planComprobante(frFormula, formula(), GENERADO, segs).escrituras
+  const filas = (es: Escritura[], y: number) => es.filter((e) => Math.abs(e.y - y) < 8 && e.x >= 331 && e.x < 460).sort((a, b) => a.x - b.x)
+
+  it('el lote va una letra por cuadrito, centrada, dentro de su renglón', () => {
+    const es = plan()
+    // 900101 (y 721): L-ESENCIA, 9 letras en 9 cuadritos
+    const l = filas(es, 721.3)
+    expect(l.map((e) => e.texto).join('')).toBe('L-ESENCIA')
+    l.forEach((e, k) => dentro(e, { x0: 331.6 + k * 14.2, x1: 345.8 + k * 14.2, y0: 717.3, y1: 731.3 }))
+    // granel F8 (y 642): el lote de la fabricación
+    expect(filas(es, 642.1).map((e) => e.texto).join('')).toBe('17702')
+    // «Sin lote»: el espacio queda como cuadrito vacío
+    const sin = filas(es, 661.9)
+    expect(sin.map((e) => e.texto).join('')).toBe('Sinlote')
+    expect(sin[3].x).toBeGreaterThan(331.6 + 4 * 14.2)
+  })
+
+  it('un lote más largo que los cuadritos: las últimas letras juntas en el último', () => {
+    const es = planComprobante(frFormula, formula({ mp: [{ codigo: '900101', lote: 'LT250911-A', sinLote: false, pesado: false }] }), GENERADO, segs).escrituras
+    const l = filas(es, 721.3)
+    expect(l.map((e) => e.texto)).toEqual(['L', 'T', '2', '5', '0', '9', '1', '1', '-A'])
+    dentro(l[8], { x0: 445.2, x1: 459.4, y0: 717.3, y1: 731.3 })
+  })
+
+  it('«Sí» centrado en la casilla de pesado', () => {
+    const si = plan().filter((e) => e.texto === 'Sí')
+    expect(si).toHaveLength(2)
+    for (const e of si) {
+      const y0 = e.y > 700 ? 717.3 : 657.9
+      dentro(e, { x0: 467.6, x1: 504.2, y0, y1: y0 + 14 })
+      expect(Math.abs(e.x + anchoTexto('Sí', e.tamano) / 2 - (467.6 + 504.2) / 2)).toBeLessThan(0.2)
+    }
+  })
+
+  it('vencimiento en día | mes | año', () => {
+    const es = plan()
+    const v = ['21', '10', '2028'].map((t) => es.find((e) => e.texto === t && e.y > 770)!)
+    dentro(v[0], { x0: 456.4, x1: 484.6, y0: 773.9, y1: 790.7 })
+    dentro(v[1], { x0: 484.6, x1: 513, y0: 773.9, y1: 790.7 })
+    dentro(v[2], { x0: 513, x1: 544, y0: 773.9, y1: 790.7 })
+  })
+
+  it('tanque, tanque limpio y control: cada uno dentro de su casilla, achicado o en dos renglones si hace falta', () => {
+    const es = plan()
+    const y = (rotulo: string) => frFormula.find((f) => f.str === rotulo)!.y
+    const en = (x0: number, x1: number, rotulo: string) => es.filter((e) => e.x >= x0 && e.x < x1 && e.y > y(rotulo) - 8 && e.y < y(rotulo) + 15)
+    const tanque = en(124.6, 203.8, 'Tanque destinado')
+    expect(tanque.map((e) => e.texto)).toEqual(['T-16'])
+    const limpio = en(413.8, 493, 'Verificacion de Tanque Limpio')
+    expect(limpio.map((e) => e.texto)).toEqual(['Sí · Laura Paz', '21/10 08:30'])
+    for (const e of limpio) dentro(e, { x0: 413.8, x1: 493, y0: y('Verificacion de Tanque Limpio') - 7.7, y1: y('Verificacion de Tanque Limpio') + 14.7 })
+    expect(en(119, 203.8, 'pH').map((e) => e.texto)).toEqual(['7,2'])
+    expect(en(419.4, 504.2, 'Densidad').map((e) => e.texto)).toEqual(['1,02'])
+    expect(en(119, 203.8, 'Perfume').map((e) => e.texto)).toEqual(['OK'])
+    expect(en(419.4, 504.2, 'Visual').map((e) => e.texto)).toEqual(['No OK'])
+  })
+
+  it('un tanque con nombre largo se achica para entrar en una línea', () => {
+    const es = planComprobante(frFormula, formula({ tanque: 'T-01 - Agua Lavandina' }), GENERADO, segs).escrituras
+    const e = es.find((x) => x.texto === 'T-01 - Agua Lavandina')!
+    expect(e.tamano).toBeLessThan(9)
+    dentro(e, { x0: 124.6, x1: 203.8, y0: 610.2, y1: 632.6 })
+  })
+
+  it('sobre la raya de «Nombre:» sin pasarse del final de la raya', () => {
+    const largo = 'Laura Paz · Eva Rey · Ana Ruiz · Rosa Díaz · Marta Sol'
+    const es = planComprobante(frFormula, formula({ participaciones: largo.split(' · ').map((nombre) => ({ nombre, cantidad: null, unidad: null })) }), GENERADO, segs).escrituras
+    const e = es.find((x) => x.texto.startsWith('Laura Paz'))!
+    const raya = frFormula.find((f) => f.str.startsWith('Nombre:'))!
+    expect(e.x).toBeGreaterThan(raya.x + anchoTexto('Nombre:', 10))
+    expect(e.x + anchoTexto(e.texto, e.tamano)).toBeLessThanOrEqual(raya.x + anchoTexto(raya.str, 10) + 0.01)
+  })
+
+  it('en un envasado, el lote del granel en los cuadritos de cada bloque', () => {
+    const env = (bloque: number) => orden({ entidad: 'envasado', id: `e${bloque}`, bloque, loteGranel: 'G-555', mp: [], control: null, rechazos: [], participaciones: [] })
+    const d: DatosComprobante = { tipo: 'envasado', lote: '99001', fecha: '2026-11-09', cargadoPor: null, cargadoAt: null, ordenes: [env(0), env(1), env(2)] }
+    const es = planComprobante(frEnvasado, d, GENERADO, casillasDelFormulario(frEnvasado)).escrituras
+    const letras = es.filter((e) => e.x >= 331 && e.x < 460 && e.texto.length === 1)
+    expect(letras.map((e) => e.texto).join('')).toBe('G-555G-555G-555')
+  })
+})
+
+describe('casillas y encaje', () => {
+  it('casillasEnFila: solo casillas cerradas; una línea suelta no forma casilla', () => {
+    const segs = [...caja(1, 100, 150, 10, 30), { pagina: 1, x1: 200, y1: 5, x2: 200, y2: 40 }]
+    expect(casillasEnFila(segs, 1, 20, 90, 300)).toEqual([{ x0: 100, x1: 150, y0: 10, y1: 30 }])
+    expect(casillasEnFila(segs, 2, 20, 90, 300)).toEqual([])
+  })
+
+  it('encajar: achica hasta el mínimo y recorta con «…» lo que igual no entra', () => {
+    const c = { x0: 0, x1: 40, y0: 0, y1: 12 }
+    const [p] = encajar(c, 'un texto larguísimo que no entra de ninguna manera')
+    expect(p.tamano).toBe(5.5)
+    expect(p.texto.endsWith('…')).toBe(true)
+    expect(p.x + anchoTexto(p.texto, p.tamano)).toBeLessThanOrEqual(40)
+  })
+
+  it('anchoTexto mide como Helvetica', () => {
+    expect(anchoTexto('Tanque destinado', 10)).toBeCloseTo(80, 0) // pdf.js mide 80 en el original
+    expect(anchoTexto('Sí', 9)).toBeCloseTo(anchoTexto('Si', 9))
   })
 })

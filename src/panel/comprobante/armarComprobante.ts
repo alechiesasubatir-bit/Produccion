@@ -1,7 +1,7 @@
 import { planComprobante } from '../../domain/comprobante'
-import { extraerFragmentos } from '../leerPdf'
 import { cargarComprobante, type RefComprobante } from './datosComprobante'
 import { generarPdfComprobante } from './generarPdf'
+import { leerOriginal } from './leerOriginal'
 
 export const SIN_ORIGINAL = 'No se pudo abrir el PDF original: se muestra con el formato armado.'
 
@@ -12,8 +12,8 @@ export async function armarComprobante(ref: RefComprobante): Promise<{ bytes: Ui
   if (original) {
     try {
       const bytes = new Uint8Array(await original.arrayBuffer())
-      const fr = await extraerFragmentos(original)
-      return { bytes: await generarPdfComprobante(bytes, planComprobante(fr, datos, new Date()), datos), aviso: null }
+      const { fragmentos, segmentos } = await leerOriginal(original)
+      return { bytes: await generarPdfComprobante(bytes, planComprobante(fragmentos, datos, new Date(), segmentos), datos), aviso: null }
     } catch {
       // el original está pero no se pudo leer: sigue como si no estuviera
     }

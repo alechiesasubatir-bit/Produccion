@@ -11,7 +11,7 @@ vi.mock('../comprobante/datosComprobante', async (original) => ({
   cargarComprobante: m.cargar,
 }))
 vi.mock('../comprobante/generarPdf', () => ({ generarPdfComprobante: m.generar }))
-vi.mock('../leerPdf', () => ({ extraerFragmentos: m.fragmentos }))
+vi.mock('../comprobante/leerOriginal', () => ({ leerOriginal: m.fragmentos }))
 
 const rango = { desde: '2026-11-01', hasta: '2026-11-30' }
 const datos = { tipo: 'envasado', lote: '99001', fecha: '2026-11-09', cargadoPor: 'Alejandro', cargadoAt: '2026-11-09T13:00:00Z', ordenes: [] }
@@ -22,7 +22,7 @@ beforeEach(() => {
     { ref: { entidad: 'fabricacion', id: 'f9' }, fecha: '2026-11-10', tipo: 'Fabricación', lote: 'L-9', productos: 'Cloro', terminadas: 1, total: 1, cargadoPor: null },
   ])
   m.cargar.mockReset().mockResolvedValue({ datos, original: new Blob(['%PDF']) })
-  m.fragmentos.mockReset().mockResolvedValue([])
+  m.fragmentos.mockReset().mockResolvedValue({ fragmentos: [], segmentos: [] })
   m.generar.mockReset().mockResolvedValue(new Uint8Array([37, 80, 68, 70]))
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:comprobante'), revokeObjectURL: vi.fn() }))
 })

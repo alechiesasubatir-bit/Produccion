@@ -3,7 +3,7 @@
 // se reconstruye la tabla comparando posiciones (x,y) de cada fragmento.
 import { aNumero } from './escaneo'
 
-export type Fragmento = { str: string; x: number; y: number; pagina: number }
+export type Fragmento = { str: string; x: number; y: number; pagina: number; tamano?: number; ancho?: number }
 export type MpFormula = { codigo: string; descripcion: string; cantidad: number }
 export type Formula = {
   lote: string
