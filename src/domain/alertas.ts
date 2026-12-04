@@ -20,7 +20,7 @@ const ETIQUETAS: Record<string, string> = {
   pausa_larga: 'Pausa larga',
   falta_envasado: 'Falta envasado',
   sin_operaria: 'Sin operaria',
-  sin_control: 'Sin control',
+  sin_control: 'Sin liberación',
 }
 
 /** Etiqueta legible del tipo de alerta. */

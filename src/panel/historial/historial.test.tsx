@@ -85,7 +85,7 @@ describe('Historial', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
     const lineas = (m.descargar.mock.calls[0][1] as string).split(/\r\n/)
     expect(lineas).toHaveLength(3)
-    expect(lineas[0]).toMatch(/;Operaria;Desde;Hasta;Cantidad operaria;Unidad;Unidades \(estim\.\);Motivo cantidad 0;Minutos operaria;pH;Densidad;Perfume;Visual;Liberó;Fecha liberación;Lote documento;Consumibles$/)
+    expect(lineas[0]).toMatch(/;Operaria;Desde;Hasta;Cantidad operaria;Unidad;Unidades \(estim\.\);Motivo cantidad 0;Minutos operaria;pH;Densidad;Viscosidad;Perfume;Visual;Liberó;Fecha liberación;Lote documento;Consumibles$/)
     expect(lineas[2]).toMatch(/;Ana;/)
     // Las columnas numéricas de la orden van vacías en la 2.ª fila: no se duplican al sumar.
     const [cab, f1, f2] = lineas.map((l) => l.split(';'))
@@ -96,7 +96,7 @@ describe('Historial', () => {
     expect(f1[cab.indexOf('Unidad medida')]).toBe('L')
   })
 
-  it('muestra la columna Control y exporta los datos del control aprobado, vacíos desde la 2.ª fila', async () => {
+  it('muestra la columna Parámetros de liberación y exporta los datos del control aprobado, vacíos desde la 2.ª fila', async () => {
     const p = (nombre: string, id: string) => ({
       empleado_id: id,
       nombre,
@@ -110,6 +110,8 @@ describe('Historial', () => {
     const ctl = (intento: number, resultado: 'aprobado' | 'rechazado') => ({
       intento,
       resultado,
+      con_parametros: true,
+      viscosidad: 850,
       ph: 7.5,
       densidad: 1.03,
       perfume_ok: true,
@@ -130,11 +132,12 @@ describe('Historial', () => {
     const [cab, f1, f2] = (m.descargar.mock.calls[0][1] as string).split(/\r\n/).map((l) => l.split(';'))
     expect(f1[cab.indexOf('pH')]).toBe('7,5')
     expect(f1[cab.indexOf('Densidad')]).toBe('1,03')
+    expect(f1[cab.indexOf('Viscosidad')]).toBe('850')
     expect(f1[cab.indexOf('Perfume')]).toBe('OK')
     expect(f1[cab.indexOf('Visual')]).toBe('No OK: turbio')
     expect(f1[cab.indexOf('Liberó')]).toBe('María')
     expect(f1[cab.indexOf('Fecha liberación')]).not.toBe('')
-    for (const col of ['pH', 'Densidad', 'Perfume', 'Visual', 'Liberó', 'Fecha liberación']) expect(f2[cab.indexOf(col)]).toBe('')
+    for (const col of ['pH', 'Densidad', 'Viscosidad', 'Perfume', 'Visual', 'Liberó', 'Fecha liberación']) expect(f2[cab.indexOf(col)]).toBe('')
   })
 
   it('envasado sin tanque muestra «—» y el detalle lista lote del documento y consumibles con quién y cuándo', async () => {

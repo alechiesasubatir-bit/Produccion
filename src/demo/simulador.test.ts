@@ -348,11 +348,10 @@ describe('simulador de la demo', () => {
       expect(s.registrarControl({ ...d, firmante: 'otra' })).toMatchObject({ ok: false, codigo: 'OPERARIA_INACTIVA' })
       expect(s.registrarControl({ ...d, fabricacionId: 'x' })).toMatchObject({ ok: false, codigo: 'NO_ENCONTRADO' })
       expect(s.registrarControl({ ...d, ph: 15 })).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
-      expect(s.registrarControl({ ...d, ph: null })).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
       expect(s.registrarControl({ ...d, densidad: 0 })).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
       expect(s.registrarControl({ ...d, resultado: 'quizás' })).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
       expect(s.registrarControl({ ...d, perfumeOk: false, perfumeComentario: '  ' })).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
-      expect(s.registrarControl({ ...d, visualOk: null })).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
+      expect(s.registrarControl({ ...d, viscosidad: 0 })).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
       // rechazar con todo OK exige una observación
       expect(s.registrarControl({ ...d, resultado: 'rechazado', observaciones: '  ' })).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
       expect(s.consultar('controles')).toHaveLength(0)

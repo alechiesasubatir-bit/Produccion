@@ -112,8 +112,8 @@ describe('Monitor (TV)', () => {
     m.tanques = [tanque({ estado: 'en_control' })]
     montar()
     const fabricando = screen.getByRole('region', { name: 'Fabricando' })
-    expect(within(fabricando).getByText('En control')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Controlar' })).not.toBeInTheDocument()
+    expect(within(fabricando).getByText('En liberación')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Parámetros de liberación' })).not.toBeInTheDocument()
     expect(m.canales.v_flujo).toContain('controles')
     // sin la tira de tanques abajo: las columnas usan todo el alto
     expect(screen.queryByRole('list', { name: 'Tanques' })).not.toBeInTheDocument()

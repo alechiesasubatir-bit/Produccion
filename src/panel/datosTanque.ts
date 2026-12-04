@@ -136,7 +136,7 @@ export async function cargarControles(fabricacionId: string): Promise<ControlHis
   const { data, error } = await db
     .from('controles')
     .select(
-      'intento, resultado, ph, densidad, perfume_ok, perfume_comentario, visual_ok, visual_comentario, observaciones, firmado_nombre, origen, created_at',
+      'intento, resultado, con_parametros, ph, densidad, viscosidad, perfume_ok, perfume_comentario, visual_ok, visual_comentario, observaciones, firmado_nombre, origen, created_at',
     )
     .eq('fabricacion_id', fabricacionId)
     .order('intento')

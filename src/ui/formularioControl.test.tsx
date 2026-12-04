@@ -7,13 +7,13 @@ afterEach(cleanup)
 
 const ok = (): Promise<Resultado> => Promise.resolve({ ok: true })
 
-function montar(props: Partial<Parameters<typeof FormularioControl>[0]> = {}) {
+// Por defecto tilda «Lleva parámetros» para ver los campos; `{ tilde: false }` lo deja como abre.
+function montar({ tilde = true, ...props }: Partial<Parameters<typeof FormularioControl>[0]> & { tilde?: boolean } = {}) {
   const onAprobar = vi.fn(ok)
   const onRechazar = vi.fn(ok)
   const onCancelar = vi.fn()
-  render(
-    <FormularioControl esPolvo={false} intento={2} onAprobar={onAprobar} onRechazar={onRechazar} onCancelar={onCancelar} {...props} />,
-  )
+  render(<FormularioControl intento={2} onAprobar={onAprobar} onRechazar={onRechazar} onCancelar={onCancelar} {...props} />)
+  if (tilde) fireEvent.click(screen.getByRole('checkbox', { name: 'Lleva parámetros' }))
   return { onAprobar, onRechazar, onCancelar }
 }
 
@@ -25,28 +25,46 @@ const marcar = (grupo: string, opcion: 'OK' | 'No OK') =>
 
 test('muestra el encabezado con el intento y el producto', () => {
   montar({ producto: 'Detergente X' })
-  expect(screen.getByText(/Control — Intento 2/)).toBeInTheDocument()
+  expect(screen.getByText(/Parámetros de liberación — Intento 2/)).toBeInTheDocument()
   expect(screen.getByText(/Detergente X/)).toBeInTheDocument()
 })
 
-test('polvo oculta pH y densidad', () => {
-  montar({ esPolvo: true })
+test('abre sin el tilde y sin campos; tildar muestra pH, densidad, viscosidad, perfume y visual', () => {
+  montar({ tilde: false })
+  const tilde = screen.getByRole('checkbox', { name: 'Lleva parámetros' })
+  expect(tilde).not.toBeChecked()
   expect(screen.queryByLabelText('pH')).toBeNull()
-  expect(screen.queryByLabelText('Densidad')).toBeNull()
+  expect(screen.queryByRole('group', { name: 'Perfume' })).toBeNull()
+  click(tilde)
+  for (const n of ['pH', 'Densidad', 'Viscosidad']) expect(screen.getByRole('textbox', { name: n })).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: 'Perfume' })).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: 'Visual' })).toBeInTheDocument()
 })
 
-test('no muestra errores en un formulario virgen y bloquea al aprobar incompleto', async () => {
-  const { onAprobar } = montar()
-  expect(screen.queryByText('Falta el pH.')).toBeNull()
+test('sin el tilde se aprueba sin valores', async () => {
+  const { onAprobar } = montar({ tilde: false })
   click(screen.getByRole('button', { name: 'Aprobar' }))
-  expect(screen.getByText('Falta el pH.')).toBeInTheDocument()
-  expect(screen.getByText('Falta la densidad.')).toBeInTheDocument()
-  expect(screen.queryByText(/¿Aprobar el control\?/)).toBeNull()
-  expect(onAprobar).not.toHaveBeenCalled()
+  click(screen.getByRole('button', { name: 'Sí, aprobar' }))
+  expect(onAprobar).toHaveBeenCalledWith(expect.objectContaining({ conParametros: false }))
+})
+
+test('con el tilde y todo vacío no traba: aprueba igual', async () => {
+  const { onAprobar } = montar()
+  click(screen.getByRole('button', { name: 'Aprobar' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  click(screen.getByRole('button', { name: 'Sí, aprobar' }))
+  expect(onAprobar).toHaveBeenCalledWith(expect.objectContaining({ conParametros: true, ph: '', viscosidad: '' }))
+})
+
+test('tocar OK ya marcado lo desmarca', () => {
+  montar()
+  marcar('Perfume', 'OK')
+  marcar('Perfume', 'OK')
+  expect(within(screen.getByRole('group', { name: 'Perfume' })).getByRole('button', { name: 'OK' })).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('No OK muestra el comentario y lo exige', async () => {
-  montar({ esPolvo: true })
+  montar()
   marcar('Visual', 'OK')
   marcar('Perfume', 'No OK')
   expect(screen.getByLabelText('¿Qué está mal con el perfume?')).toBeInTheDocument()
@@ -58,6 +76,7 @@ test('No OK muestra el comentario y lo exige', async () => {
 async function llenarOk() {
   escribir(screen.getByLabelText('pH'), '7,5')
   escribir(screen.getByLabelText('Densidad'), '1,02')
+  escribir(screen.getByLabelText('Viscosidad'), '850')
   marcar('Perfume', 'OK')
   marcar('Visual', 'OK')
 }
@@ -67,10 +86,10 @@ test('aprobar confirma y pasa los valores crudos', async () => {
   llenarOk()
   expect(within(screen.getByRole('group', { name: 'Perfume' })).getByRole('button', { name: 'OK' })).toHaveAttribute('aria-pressed', 'true')
   click(screen.getByRole('button', { name: 'Aprobar' }))
-  expect(screen.getByText('¿Aprobar el control? El tanque queda listo para envasar.')).toBeInTheDocument()
+  expect(screen.getByText('¿Aprobar la liberación? El tanque queda listo para envasar.')).toBeInTheDocument()
   expect(onAprobar).not.toHaveBeenCalled()
   click(screen.getByRole('button', { name: 'Sí, aprobar' }))
-  expect(onAprobar).toHaveBeenCalledWith(expect.objectContaining({ ph: '7,5', densidad: '1,02', perfumeOk: true, visualOk: true }))
+  expect(onAprobar).toHaveBeenCalledWith(expect.objectContaining({ ph: '7,5', densidad: '1,02', viscosidad: '850', perfumeOk: true, visualOk: true }))
 })
 
 test('aprobar con No OK pide confirmación extra', async () => {
@@ -85,7 +104,7 @@ test('aprobar con No OK pide confirmación extra', async () => {
 })
 
 test('los dos comentarios tienen nombres accesibles distintos', () => {
-  montar({ esPolvo: true })
+  montar()
   marcar('Perfume', 'No OK')
   marcar('Visual', 'No OK')
   expect(screen.getByRole('textbox', { name: '¿Qué está mal con el perfume?' })).toHaveAttribute('id', 'fc-perfume-comentario')
@@ -105,7 +124,7 @@ test('rechazar con todo OK y sin observaciones pide un motivo; aprobar no', () =
   // Aprobar no lo exige: el aviso desaparece y pasa a confirmar
   click(screen.getByRole('button', { name: 'Aprobar' }))
   expect(screen.queryByText('Para rechazar, marcá qué está mal o escribí una observación.')).toBeNull()
-  expect(screen.getByText('¿Aprobar el control? El tanque queda listo para envasar.')).toBeInTheDocument()
+  expect(screen.getByText('¿Aprobar la liberación? El tanque queda listo para envasar.')).toBeInTheDocument()
 })
 
 test('rechazar con una observación alcanza como motivo', () => {
@@ -147,12 +166,14 @@ test('cancelar llama onCancelar', async () => {
 
 test('los errores no ensucian el nombre accesible y se anuncian', () => {
   montar()
+  escribir(screen.getByLabelText('pH'), '15')
+  escribir(screen.getByLabelText('Viscosidad'), '0')
   click(screen.getByRole('button', { name: 'Aprobar' }))
   const ph = screen.getByRole('textbox', { name: 'pH' })
   expect(ph).toHaveAttribute('aria-invalid', 'true')
-  expect(ph).toHaveAccessibleDescription('Falta el pH.')
+  expect(ph).toHaveAccessibleDescription('El pH va de 0 a 14.')
+  expect(screen.getByRole('textbox', { name: 'Viscosidad' })).toHaveAccessibleDescription('La viscosidad tiene que ser mayor a 0.')
   expect(screen.getByRole('alert')).toHaveTextContent('Revisá los campos marcados.')
-  expect(screen.getByRole('group', { name: 'Perfume' })).toHaveAccessibleDescription('Marcá OK o No OK.')
 })
 
 test('un callback que rechaza muestra el error y vuelve al formulario', async () => {
@@ -184,7 +205,7 @@ test('el foco pasa a la confirmación y vuelve al alert', async () => {
   montar({ onAprobar: () => Promise.resolve({ ok: false, codigo: 'TRANSICION_INVALIDA', texto: 'Ya no está en control.' }) })
   llenarOk()
   click(screen.getByRole('button', { name: 'Aprobar' }))
-  await waitFor(() => expect(document.activeElement).toContainElement(screen.getByText('¿Aprobar el control? El tanque queda listo para envasar.')))
+  await waitFor(() => expect(document.activeElement).toContainElement(screen.getByText('¿Aprobar la liberación? El tanque queda listo para envasar.')))
   click(screen.getByRole('button', { name: 'Sí, aprobar' }))
   await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus())
 })

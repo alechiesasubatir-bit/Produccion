@@ -124,9 +124,9 @@ export function TarjetaTarea({
   enCurso?: boolean
   // Operaria de la sesión: para «Con: …» y para saber si es la última.
   empleadoId?: string
-  // Fabricación en control: la única acción es Controlar.
+  // Fabricación en control: la única acción es cargar los parámetros de liberación.
   onControlar?: () => void
-  // Planta en pausa general: las acciones quedan deshabilitadas (Controlar no).
+  // Planta en pausa general: las acciones quedan deshabilitadas (los parámetros de liberación no).
   bloqueadaPorPausa?: boolean
 }) {
   const enControl = tarea.estado === 'en_control'
@@ -194,7 +194,7 @@ export function TarjetaTarea({
       <div className="tarea-acciones">
         {enControl && (
           <button type="button" className="accion accion-controlar" disabled={!habilitado} onClick={onControlar}>
-            Controlar
+            Parámetros de liberación
           </button>
         )}
         {acciones.map((a) => {

@@ -4,7 +4,7 @@ import { etapasDe } from './etapas'
 describe('etapasDe', () => {
   it('fabricación en control: etapa 3 de 5', () => {
     expect(etapasDe('fabricacion', 'en_control')).toEqual({
-      nombres: ['Cola', 'Fabricando', 'Control', 'Para envasar', 'Terminada'],
+      nombres: ['Cola', 'Fabricando', 'Liberación', 'Para envasar', 'Terminada'],
       actual: 2,
       pausada: false,
     })

@@ -1,6 +1,6 @@
--- Ejecutar: begin; + 015 + _fixtures.sql + este archivo (execute_sql no soporta \i).
--- Control para liberación, parte 1: estado en_control y tabla controles (migración 015).
-insert into _tap (l) select plan(48);
+-- Ejecutar: begin; + _fixtures.sql + este archivo (execute_sql no soporta \i).
+-- Parámetros de liberación: estado en_control y tabla controles (015, 025, 028).
+insert into _tap (l) select plan(52);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop
     execute format('grant all on pg_temp.%I to public', r.relname);
@@ -144,8 +144,8 @@ insert into _tap (l) select is(
   produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 0, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000e1')->>'codigo',
   'DATOS_INVALIDOS', 'densidad 0: DATOS_INVALIDOS');
 insert into _tap (l) select is(
-  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', null, 1.01, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000e1')->>'codigo',
-  'DATOS_INVALIDOS', 'pH null en un producto no polvo: DATOS_INVALIDOS');
+  produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 1.01, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000e1', 0)->>'codigo',
+  'DATOS_INVALIDOS', 'viscosidad 0: DATOS_INVALIDOS (028)');
 insert into _tap (l) select is(
   produccion.registrar_control('00000000-0000-0000-0000-0000000000b3', 7, 1.01, true, null, true, null, null, 'quizas', '00000000-0000-0000-0000-0000000000e1')->>'codigo',
   'DATOS_INVALIDOS', 'resultado inválido: DATOS_INVALIDOS');
@@ -207,7 +207,7 @@ reset role;
 insert into _tap (l) select is(
   (select count(*)::int from produccion.controles where fabricacion_id = '00000000-0000-0000-0000-0000000000b3'), 2, 'no se guardó un tercer control');
 
--- producto polvo: sin pH ni densidad, y los que vengan se descartan
+-- producto polvo: sin pH ni densidad (028: nada es obligatorio para ningún producto)
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 insert into _tap (l) select is(
@@ -218,12 +218,36 @@ update produccion.fabricaciones set estado = 'en_control', fin = now() where id 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 insert into _tap (l) select is(
-  (produccion.registrar_control('00000000-0000-0000-0000-0000000000b4', 99, -5, true, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000e1')->>'intento')::int,
-  2, 'polvo con pH y densidad absurdos: ok (se ignoran)');
+  (produccion.registrar_control('00000000-0000-0000-0000-0000000000b4', 99, -5, false, null, true, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000e1',
+    p_viscosidad => -1, p_con_parametros => false)->>'intento')::int,
+  2, 'sin el tilde «lleva parámetros», valores absurdos y No OK sin comentario: ok (se ignoran)');
 reset role;
 insert into _tap (l) select is(
-  (select count(*)::int from produccion.controles where fabricacion_id = '00000000-0000-0000-0000-0000000000b4' and (ph is not null or densidad is not null)),
-  0, 'polvo: pH y densidad quedan null');
+  (select count(*)::int from produccion.controles where fabricacion_id = '00000000-0000-0000-0000-0000000000b4' and intento = 2
+     and not con_parametros and ph is null and densidad is null and viscosidad is null and perfume_ok is null and visual_ok is null),
+  1, 'sin el tilde: con_parametros false y ningún valor guardado');
+
+-- 028: con el tilde todo es opcional y se guarda la viscosidad
+update produccion.fabricaciones set estado = 'en_control', fin = now() where id = '00000000-0000-0000-0000-0000000000b4';
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+insert into _tap (l) select is(
+  produccion.registrar_control('00000000-0000-0000-0000-0000000000b4', null, null, false, 'flojo', null, null, null, 'rechazado', '00000000-0000-0000-0000-0000000000e1',
+    p_con_parametros => false)->>'codigo',
+  'DATOS_INVALIDOS', 'sin el tilde un No OK no cuenta como motivo de rechazo');
+insert into _tap (l) select is(
+  (produccion.registrar_control('00000000-0000-0000-0000-0000000000b4', null, null, null, null, null, null, null, 'aprobado', '00000000-0000-0000-0000-0000000000e1',
+    p_viscosidad => 850)->>'intento')::int,
+  3, 'con el tilde, solo viscosidad (sin pH, densidad, perfume ni visual): ok');
+reset role;
+insert into _tap (l) select is(
+  (select count(*)::int from produccion.controles where fabricacion_id = '00000000-0000-0000-0000-0000000000b4' and intento = 3
+     and con_parametros and viscosidad = 850 and ph is null and perfume_ok is null and visual_ok is null),
+  1, 'se guarda la viscosidad y lo no cargado queda null');
+insert into _tap (l) select is(
+  (select (c->>'viscosidad')::numeric from produccion.v_historial h, jsonb_array_elements(h.controles) c
+    where h.id = '00000000-0000-0000-0000-0000000000b4' and (c->>'intento')::int = 3),
+  850::numeric, 'v_historial trae la viscosidad en controles');
 
 -- listar_liberadoras
 set local role authenticated;

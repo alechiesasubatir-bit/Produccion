@@ -155,15 +155,18 @@ export async function setVencimientoOrden(p: {
   return r && 'codigo' in r ? r : { ok: true }
 }
 
-// Registra el control de una fabricación en_control: aprobada pasa a para_envasar, rechazada vuelve a fabricando.
-// Desde la tablet va con `firmante` = la operaria de la sesión (025); desde el panel firma el usuario logueado.
+// Registra los parámetros de liberación de una fabricación en_control: aprobada pasa a para_envasar,
+// rechazada vuelve a fabricando. Desde la tablet va con `firmante` = la operaria de la sesión (025);
+// desde el panel firma el usuario logueado. Sin `conParametros` no se guarda ningún valor (028).
 export async function registrarControl(p: {
   fabricacionId: string
+  conParametros: boolean
   ph: number | null
   densidad: number | null
-  perfumeOk: boolean
+  viscosidad: number | null
+  perfumeOk: boolean | null
   perfumeComentario: string
-  visualOk: boolean
+  visualOk: boolean | null
   visualComentario: string
   observaciones: string
   resultado: 'aprobado' | 'rechazado'
@@ -179,6 +182,8 @@ export async function registrarControl(p: {
     p_visual_comentario: p.visualComentario,
     p_observaciones: p.observaciones,
     p_resultado: p.resultado,
+    p_viscosidad: p.viscosidad,
+    p_con_parametros: p.conParametros,
     ...(p.firmante && { p_firmante: p.firmante }),
   })
   if (r && 'codigo' in r) return r

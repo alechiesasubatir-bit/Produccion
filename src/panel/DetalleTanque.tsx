@@ -275,9 +275,9 @@ export function DetalleTanque({
           <h3>Acciones</h3>
           {tanque.estado === 'en_control' && tanque.fabricacion_id && !esEncargada && (
             <div className="detalle-acciones">
-              <span className="detalle-etiqueta">Control</span>
+              <span className="detalle-etiqueta">Liberación</span>
               <button type="button" className="boton-mini principal" onClick={() => setControlando(true)}>
-                Controlar
+                Parámetros de liberación
               </button>
             </div>
           )}
@@ -316,7 +316,7 @@ export function DetalleTanque({
           </details>
           {!esEncargada && (
             <details className="detalle-seccion detalle-operarias detalle-control">
-              <summary>Control</summary>
+              <summary>Parámetros de liberación</summary>
               <ControlesOrden fabricacionId={tanque.fabricacion_id} />
             </details>
           )}
@@ -336,7 +336,6 @@ export function DetalleTanque({
       {controlando && tanque.fabricacion_id && (
         <DialogoControl
           fabricacionId={tanque.fabricacion_id}
-          esPolvo={tanque.producto_tipo === 'polvo'}
           intento={intento}
           producto={tanque.producto ?? undefined}
           onCerrar={cerrarControl}

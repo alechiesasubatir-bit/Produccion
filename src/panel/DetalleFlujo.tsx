@@ -182,7 +182,7 @@ export function DetalleFlujo({
           <div className="detalle-acciones">
             {onControlar && (
               <button type="button" className="boton-mini principal" disabled={!habilitado} onClick={onControlar}>
-                Controlar
+                Parámetros de liberación
               </button>
             )}
             {lista && (
@@ -281,7 +281,7 @@ export function DetalleFlujo({
         <div className="detalle-plegables">
           <TablaMp fabricacionId={fila.id} estado={fila.estado} plegable />
           <details className="detalle-seccion detalle-operarias detalle-control">
-            <summary>Control</summary>
+            <summary>Parámetros de liberación</summary>
             <ControlesOrden fabricacionId={fila.id} />
           </details>
         </div>

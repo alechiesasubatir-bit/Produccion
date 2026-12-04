@@ -114,16 +114,16 @@ describe('Tanques', () => {
     expect(within(aside).getByText(/\/planta\?tanque=T-01$/)).toBeInTheDocument()
   })
 
-  it('tanque en control: Controlar abre el formulario con el intento siguiente y la sección Control está plegada', async () => {
+  it('tanque en liberación: el botón abre el formulario con el intento siguiente y la sección está plegada', async () => {
     m2.controles = [{ intento: 1, resultado: 'rechazado', ph: 7, densidad: 1, perfume_ok: false, perfume_comentario: 'flojo', visual_ok: true, visual_comentario: null, observaciones: null, firmado_nombre: 'Maria', origen: 'tablet', created_at: '2026-10-21T13:15:00Z' }]
     m.tanques = [tanque({ estado: 'en_control', fabricacion_id: 'fab1', producto: 'Lavandina', color: '#0284c7', litros: 1200 })]
     render(<MemoryRouter><Tanques /></MemoryRouter>)
     const aside = await elegir('T-01')
-    const control = within(aside).getByText('Control', { selector: 'summary' }).closest('details')!
+    const control = within(aside).getByText('Parámetros de liberación', { selector: 'summary' }).closest('details')!
     expect(control).not.toHaveAttribute('open')
     expect(within(control).getByText('Intento 1')).toBeInTheDocument()
-    await act(async () => fireEvent.click(within(aside).getByRole('button', { name: 'Controlar' })))
-    expect(within(screen.getByRole('dialog', { name: 'Control para liberación' })).getByText(/Intento 2/)).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(aside).getByRole('button', { name: 'Parámetros de liberación' })))
+    expect(within(screen.getByRole('dialog', { name: 'Parámetros de liberación' })).getByText(/Intento 2/)).toBeInTheDocument()
   })
 
   it('tanque libre: ofrece nueva orden', async () => {

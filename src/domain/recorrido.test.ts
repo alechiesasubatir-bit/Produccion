@@ -32,16 +32,16 @@ describe('textoEventoOperaria', () => {
   })
   it('aprobar y rechazar el control desde el panel (sin operaria: firma el usuario)', () => {
     const panel = { quien: 'Encargada' }
-    expect(textoEventoOperaria(ev({ ...panel, accion: 'aprobar', usuario: 'María' }))).toBe('María aprobó el control')
-    expect(textoEventoOperaria(ev({ ...panel, accion: 'aprobar' }))).toBe('La encargada aprobó el control')
+    expect(textoEventoOperaria(ev({ ...panel, accion: 'aprobar', usuario: 'María' }))).toBe('María aprobó los parámetros de liberación')
+    expect(textoEventoOperaria(ev({ ...panel, accion: 'aprobar' }))).toBe('La encargada aprobó los parámetros de liberación')
     const datos = { motivo: 'perfume No OK (muy suave)' }
-    expect(textoEventoOperaria(ev({ ...panel, accion: 'rechazar', usuario: 'María', datos }))).toBe('María rechazó el control: perfume No OK (muy suave)')
-    expect(textoEventoOperaria(ev({ ...panel, accion: 'rechazar', usuario: 'María', datos: { motivo: '' } }))).toBe('María rechazó el control')
+    expect(textoEventoOperaria(ev({ ...panel, accion: 'rechazar', usuario: 'María', datos }))).toBe('María rechazó los parámetros de liberación: perfume No OK (muy suave)')
+    expect(textoEventoOperaria(ev({ ...panel, accion: 'rechazar', usuario: 'María', datos: { motivo: '' } }))).toBe('María rechazó los parámetros de liberación')
   })
   it('control desde la tablet: lo firma la operaria aunque el evento tenga el usuario de la tablet', () => {
-    expect(textoEventoOperaria(ev({ accion: 'aprobar', quien: 'Laura Paz', usuario: 'tablet@planta' }))).toBe('Laura Paz aprobó el control')
+    expect(textoEventoOperaria(ev({ accion: 'aprobar', quien: 'Laura Paz', usuario: 'tablet@planta' }))).toBe('Laura Paz aprobó los parámetros de liberación')
     expect(textoEventoOperaria(ev({ accion: 'rechazar', quien: 'Laura Paz', usuario: 'tablet@planta', datos: { motivo: 'pH alto' } }))).toBe(
-      'Laura Paz rechazó el control: pH alto',
+      'Laura Paz rechazó los parámetros de liberación: pH alto',
     )
   })
   it('eventos de la pausa general', () => {

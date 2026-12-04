@@ -76,7 +76,7 @@ const COLUMNAS: Columna[] = [
   { clave: 'min_efectivos', titulo: 'Efectivo', celda: (f) => minutos(f.min_efectivos) },
   { clave: 'min_pausa', titulo: 'Pausas', celda: (f) => minutos(f.min_pausa) },
   { clave: 'estado', titulo: 'Estado', celda: (f) => <Chip estado={f.estado} /> },
-  { clave: 'controles', titulo: 'Control', celda: controlTexto },
+  { clave: 'controles', titulo: 'Parámetros de liberación', celda: controlTexto },
 ]
 
 const CSV: ColumnaCSV<FilaCSV>[] = [
@@ -106,6 +106,7 @@ const CSV: ColumnaCSV<FilaCSV>[] = [
   { titulo: 'Minutos operaria', valor: ({ p }) => (p ? Math.round(p.minutos) : null) },
   { titulo: 'pH', valor: ({ fila, repetida }) => (repetida ? null : controlAprobado(fila)?.ph) },
   { titulo: 'Densidad', valor: ({ fila, repetida }) => (repetida ? null : controlAprobado(fila)?.densidad) },
+  { titulo: 'Viscosidad', valor: ({ fila, repetida }) => (repetida ? null : controlAprobado(fila)?.viscosidad) },
   { titulo: 'Perfume', valor: ({ fila, repetida }) => { const c = repetida ? null : controlAprobado(fila); return c && okTexto(c.perfume_ok, c.perfume_comentario) } },
   { titulo: 'Visual', valor: ({ fila, repetida }) => { const c = repetida ? null : controlAprobado(fila); return c && okTexto(c.visual_ok, c.visual_comentario) } },
   { titulo: 'Liberó', valor: ({ fila, repetida }) => (repetida ? null : controlAprobado(fila)?.firmado_nombre) },

@@ -82,6 +82,35 @@
   border-color: var(--senal);
 }
 
+.fc-tilde {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  font-size: 22px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.fc-tilde input {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--tinta);
+  cursor: pointer;
+}
+
+.fc-tilde input:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.fc-ayuda {
+  margin: 0;
+  font-size: 16px;
+  color: var(--tinta-2);
+}
+
 .fc-error {
   margin: 0;
   color: var(--senal);

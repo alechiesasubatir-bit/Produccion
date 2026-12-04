@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { Accion } from '../domain/acciones'
 import type { Cantidad, OperariaEnOrden } from '../domain/participaciones'
-import { clasificarTareas, parsearCantidad, pideCantidad, pideVencimiento, tituloTarea, unidadPorDefecto, type Tarea } from '../domain/tareas'
-import { parsearPh, type FormControl } from '../domain/control'
+import { clasificarTareas, pideCantidad, pideVencimiento, tituloTarea, unidadPorDefecto, type Tarea } from '../domain/tareas'
+import { datosControl, type FormControl } from '../domain/control'
 import { registrarControl, setVencimientoOrden } from '../lib/acciones'
 import { FormularioControl } from '../ui/FormularioControl'
 import { mensajeError } from '../lib/errores'
@@ -110,13 +110,7 @@ export function MisTareas({
   const controlar = async (p: { t: Tarea; firmante: string }, f: FormControl, resultado: 'aprobado' | 'rechazado') => {
     const r = await registrarControl({
       fabricacionId: p.t.id,
-      ph: f.ph.trim() === '' ? null : parsearPh(f.ph),
-      densidad: f.densidad.trim() === '' ? null : parsearCantidad(f.densidad),
-      perfumeOk: f.perfumeOk === true,
-      perfumeComentario: f.perfumeComentario,
-      visualOk: f.visualOk === true,
-      visualComentario: f.visualComentario,
-      observaciones: f.observaciones,
+      ...datosControl(f),
       resultado,
       firmante: p.firmante,
     })
@@ -196,8 +190,8 @@ export function MisTareas({
         )}
       </section>
       {enControl.length > 0 && (
-        <section className="lista-tareas" aria-label="En control">
-          <h2>En control</h2>
+        <section className="lista-tareas" aria-label="Parámetros de liberación">
+          <h2>Parámetros de liberación</h2>
           {enControl.map((t) => (
             <TarjetaTarea
               key={t.id}
@@ -262,7 +256,6 @@ export function MisTareas({
       )}
       {paso?.tipo === 'control' && (
         <FormularioControl
-          esPolvo={paso.t.producto_tipo === 'polvo'}
           intento={paso.t.control_intento ?? 1}
           producto={paso.t.producto ?? undefined}
           onAprobar={(f) => controlar(paso, f, 'aprobado')}

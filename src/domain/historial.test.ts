@@ -105,8 +105,10 @@ describe('controlTexto', () => {
   const c = (intento: number, resultado: 'aprobado' | 'rechazado', firmado_nombre: string | null = 'María') => ({
     intento,
     resultado,
+    con_parametros: true,
     ph: null,
     densidad: null,
+    viscosidad: null,
     perfume_ok: true,
     perfume_comentario: null,
     visual_ok: true,

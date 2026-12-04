@@ -81,33 +81,35 @@ describe('control para liberación en la tablet', () => {
     expect(clasificarTareas([t], 'E2').enCurso).toEqual([])
   })
 
-  it('grupo «En control» debajo de «Mías», con Intento N y solo Controlar', () => {
+  it('grupo «Parámetros de liberación» debajo de «Mías», con Intento N y solo Controlar', () => {
     montar([enControl()])
     const titulos = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(titulos.slice(0, 2)).toEqual(['Mías', 'En control'])
-    const g = within(screen.getByRole('region', { name: 'En control' }))
+    expect(titulos.slice(0, 2)).toEqual(['Mías', 'Parámetros de liberación'])
+    const g = within(screen.getByRole('region', { name: 'Parámetros de liberación' }))
     expect(g.getByText('Intento 2')).toBeInTheDocument()
-    expect(g.getAllByRole('button').map((b) => b.textContent)).toEqual(['Controlar'])
+    expect(g.getAllByRole('button').map((b) => b.textContent)).toEqual(['Parámetros de liberación'])
   })
 
-  it('flujo: Controlar abre el formulario y firma la operaria de la sesión', async () => {
+  it('flujo: «Parámetros de liberación» abre el formulario y firma la operaria de la sesión', async () => {
     m.registrarControl.mockResolvedValue({ ok: true, intento: 2 })
     const t = enControl()
     const onControlado = montar([t])
-    fireEvent.click(screen.getByRole('button', { name: 'Controlar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Parámetros de liberación' }))
     expect(screen.queryByText('¿Quién controla?')).toBeNull()
-    expect(screen.getByText(/Control — Intento 2/)).toBeInTheDocument()
+    expect(screen.getByText(/Parámetros de liberación — Intento 2/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Lleva parámetros' }))
     fireEvent.change(screen.getByLabelText('pH'), { target: { value: '7,5' } })
     fireEvent.change(screen.getByLabelText('Densidad'), { target: { value: '1,02' } })
+    fireEvent.change(screen.getByLabelText('Viscosidad'), { target: { value: '850' } })
     marcar('Perfume', 'OK')
     marcar('Visual', 'OK')
     fireEvent.click(screen.getByRole('button', { name: 'Aprobar' }))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sí, aprobar' })))
     expect(m.registrarControl).toHaveBeenCalledWith(
-      expect.objectContaining({ fabricacionId: t.id, ph: 7.5, densidad: 1.02, perfumeOk: true, visualOk: true, resultado: 'aprobado', firmante: 'E1' }),
+      expect.objectContaining({ fabricacionId: t.id, conParametros: true, ph: 7.5, densidad: 1.02, viscosidad: 850, perfumeOk: true, visualOk: true, resultado: 'aprobado', firmante: 'E1' }),
     )
     await waitFor(() => expect(onControlado).toHaveBeenCalledWith(t, 'aprobado'))
-    expect(screen.queryByText(/Control — Intento/)).toBeNull()
+    expect(screen.queryByText(/Parámetros de liberación — Intento/)).toBeNull()
   })
 
   it('fabricación rechazada vuelve sin nadie: aparece en «En curso — sumarme» también para quien la empezó', () => {

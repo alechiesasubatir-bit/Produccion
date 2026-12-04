@@ -12,7 +12,7 @@ test.each([
   ['env_pausado', 'Pausado', false],
   ['cola_env', 'En cola', false],
   ['finalizado', 'Terminada', false],
-  ['en_control', 'En control', false],
+  ['en_control', 'En liberación', false],
   ['libre', 'Libre', false],
 ])('chip %s dice "%s"', (estado, texto, enCurso) => {
   const { container } = render(<Chip estado={estado} />)
@@ -37,7 +37,7 @@ test('salta cuando el estado cambia en vivo', () => {
   const { container, rerender } = render(<Chip estado="fabricando" />)
   expect(container.querySelector('.chip')!.classList.contains('salto')).toBe(false)
   rerender(<Chip estado="en_control" />)
-  expect(screen.getByText('En control')).toBeInTheDocument()
+  expect(screen.getByText('En liberación')).toBeInTheDocument()
   expect(container.querySelector('.chip')!.classList.contains('salto')).toBe(true)
 })
 

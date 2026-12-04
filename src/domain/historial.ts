@@ -34,7 +34,7 @@ export function operariasTexto(f: FilaHistorial): string {
     .join(' · ')
 }
 
-/** Resultado del control para la columna «Control»: el último intento («Aprobado (María, 2.º intento)»); «—» si no hay. */
+/** Resultado de la liberación para la columna «Parámetros de liberación»: el último intento («Aprobado (María, 2.º intento)»); «—» si no hay. */
 export function controlTexto(f: FilaHistorial): string {
   const cs = f.entidad === 'fabricacion' ? (f.controles ?? []) : []
   if (cs.length === 0) return '—'
@@ -53,8 +53,9 @@ export function controlAprobado(f: FilaHistorial) {
   return (f.controles ?? []).filter((c) => c.resultado === 'aprobado').at(-1) ?? null
 }
 
-/** «OK» o «No OK: <comentario>» para perfume / visual. */
-export function okTexto(ok: boolean, comentario: string | null): string {
+/** «OK» o «No OK: <comentario>» para perfume / visual; null si no se cargó (es opcional, 028). */
+export function okTexto(ok: boolean | null, comentario: string | null): string | null {
+  if (ok === null || ok === undefined) return null
   return ok ? 'OK' : comentario ? `No OK: ${comentario}` : 'No OK'
 }
 

@@ -100,11 +100,11 @@ test('demo: una operaria se suma a una orden en curso y el flujo muestra a las d
   await page.screenshot({ path: 'test-results/demo-dos-operarias-1440.png' })
 })
 
-test('demo: una fabricación «En control» aparece en el flujo', async ({ page }) => {
+test('demo: una fabricación «En liberación» aparece en el flujo', async ({ page }) => {
   await page.goto('demo')
   // en pausa: el estado inicial de la demo ya trae una fabricación esperando control
   await page.getByRole('button', { name: 'Pausa', exact: true }).click()
-  const enControl = page.getByRole('region', { name: 'Fabricando' }).getByRole('article').filter({ hasText: 'En control' })
+  const enControl = page.getByRole('region', { name: 'Fabricando' }).getByRole('article').filter({ hasText: 'En liberación' })
   await expect(enControl.first()).toBeVisible()
   await page.screenshot({ path: 'test-results/demo-en-control-1440.png' })
 })

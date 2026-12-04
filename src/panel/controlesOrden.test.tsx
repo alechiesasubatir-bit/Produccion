@@ -17,8 +17,10 @@ vi.mock('./datosTanque', () => ({ cargarControles: () => Promise.resolve(m.filas
 const ctl = (over: Partial<ControlHistorial>): ControlHistorial => ({
   intento: 1,
   resultado: 'aprobado',
+  con_parametros: true,
   ph: 7.2,
   densidad: 1.03,
+  viscosidad: null,
   perfume_ok: true,
   perfume_comentario: null,
   visual_ok: true,
@@ -43,7 +45,7 @@ describe('ControlesOrden', () => {
 
   it('sin controles', async () => {
     await montar()
-    expect(screen.getByText('Sin controles todavía.')).toBeInTheDocument()
+    expect(screen.getByText('Sin parámetros de liberación todavía.')).toBeInTheDocument()
   })
 
   it('lista cada intento con resultado, valores, firmante, hora y origen', async () => {

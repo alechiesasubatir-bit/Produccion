@@ -97,6 +97,8 @@ export function crearFetchDemo(sim: Simulador, onCambio: () => void): typeof fet
           fabricacionId: String(args.p_fab_id),
           ph: numero('p_ph'),
           densidad: numero('p_densidad'),
+          viscosidad: numero('p_viscosidad'),
+          conParametros: bool('p_con_parametros'),
           perfumeOk: bool('p_perfume_ok'),
           perfumeComentario: texto('p_perfume_comentario'),
           visualOk: bool('p_visual_ok'),

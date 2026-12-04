@@ -81,31 +81,35 @@ test('equipo: sumarme a una fabricación en curso y salir de la orden', async ({
   await expect(enCurso.getByText('Con: Rosa Díaz')).toBeVisible()
 })
 
-test('control para liberación: Controlar → pH/densidad/OK → Aprobar → confirmar (firma la operaria de la sesión)', async ({ page }) => {
+test('parámetros de liberación: tilde → pH/densidad/viscosidad/OK → Aprobar → confirmar (firma la operaria de la sesión)', async ({ page }) => {
   const { controlesRegistrados } = await simularSupabase(page, 'planta', { enControl: true })
   await page.goto('planta?tanque=T-01')
   await page.getByRole('button', { name: /Laura Paz/ }).click()
 
-  const grupo = page.getByRole('region', { name: 'En control' })
+  const grupo = page.getByRole('region', { name: 'Parámetros de liberación' })
   await expect(grupo.getByText('Intento 1')).toBeVisible()
-  await grupo.getByRole('button', { name: 'Controlar' }).click()
+  await grupo.getByRole('button', { name: 'Parámetros de liberación' }).click()
 
   await expect(page.getByRole('heading', { name: '¿Quién controla?' })).toHaveCount(0)
-  await expect(page.getByText(/Control — Intento 1/)).toBeVisible()
+  await expect(page.getByText(/Parámetros de liberación — Intento 1/)).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Lleva parámetros' }).check()
   await page.getByLabel('pH').fill('7,5')
   await page.getByLabel('Densidad').fill('1,02')
+  await page.getByLabel('Viscosidad').fill('850')
   await page.getByRole('group', { name: 'Perfume' }).getByRole('button', { name: 'OK', exact: true }).click()
   await page.getByRole('group', { name: 'Visual' }).getByRole('button', { name: 'OK', exact: true }).click()
   await page.screenshot({ path: 'test-results/planta-control-1180.png', fullPage: true })
   await page.getByRole('button', { name: 'Aprobar' }).click()
   await page.getByRole('button', { name: 'Sí, aprobar' }).click()
 
-  await expect(page.getByText(/Control — Intento/)).toHaveCount(0)
+  await expect(page.getByText(/Parámetros de liberación — Intento/)).toHaveCount(0)
   expect(controlesRegistrados).toHaveLength(1)
   expect(controlesRegistrados[0]).toMatchObject({
     p_fab_id: 'F1',
     p_ph: 7.5,
     p_densidad: 1.02,
+    p_viscosidad: 850,
+    p_con_parametros: true,
     p_perfume_ok: true,
     p_visual_ok: true,
     p_resultado: 'aprobado',

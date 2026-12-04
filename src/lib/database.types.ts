@@ -148,11 +148,14 @@ export type Database = {
           id: Uuid
           fabricacion_id: Uuid
           intento: number
+          /** Tilde general «lleva parámetros» (028): sin él no hay valores. */
+          con_parametros: boolean
           ph: number | null
           densidad: number | null
-          perfume_ok: boolean
+          viscosidad: number | null
+          perfume_ok: boolean | null
           perfume_comentario: string | null
-          visual_ok: boolean
+          visual_ok: boolean | null
           visual_comentario: string | null
           observaciones: string | null
           resultado: 'aprobado' | 'rechazado'
@@ -164,7 +167,17 @@ export type Database = {
           origen: 'panel' | 'tablet'
           created_at: Ts
         },
-        'id' | 'ph' | 'densidad' | 'perfume_comentario' | 'visual_comentario' | 'observaciones' | 'created_at'
+        | 'id'
+        | 'con_parametros'
+        | 'ph'
+        | 'densidad'
+        | 'viscosidad'
+        | 'perfume_ok'
+        | 'perfume_comentario'
+        | 'visual_ok'
+        | 'visual_comentario'
+        | 'observaciones'
+        | 'created_at'
       >
       // Códigos de MP que no llevan lote (agua desionizada, agua de OSE). Solo lectura (024).
       mp_sin_lote: Tabla<{ codigo: string; descripcion: string }, never>
@@ -512,13 +525,15 @@ export type Database = {
           p_fab_id: Uuid
           p_ph: number | null
           p_densidad: number | null
-          p_perfume_ok: boolean
+          p_perfume_ok: boolean | null
           p_perfume_comentario: string
-          p_visual_ok: boolean
+          p_visual_ok: boolean | null
           p_visual_comentario: string
           p_observaciones: string
           p_resultado: 'aprobado' | 'rechazado'
           p_firmante?: Uuid
+          p_viscosidad?: number | null
+          p_con_parametros?: boolean
         }
         Returns: Json
       }

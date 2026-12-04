@@ -166,7 +166,6 @@ export function TarjetaFlujo({
       {controlando && (
         <DialogoControl
           fabricacionId={fila.id}
-          esPolvo={fila.producto_tipo === 'polvo'}
           intento={fila.control_intento ?? 1}
           producto={fila.producto ?? undefined}
           onCerrar={cerrarControl}

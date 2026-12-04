@@ -113,30 +113,31 @@ describe('Flujo', () => {
     expect(m.canales.v_flujo).toContain('controles')
   })
 
-  it('en control: chip y Controlar abren el formulario; aprueba sin firmante y Escape cierra', async () => {
+  it('en liberación: chip y botón abren el formulario; aprueba sin firmante y Escape cierra', async () => {
     m.registrarControl.mockReset().mockResolvedValue({ ok: true, intento: 2 })
     m.filas = [fila({ estado: 'en_control', corriendo: false, control_intento: 2, producto_tipo: 'polvo' })]
     render(<MemoryRouter><Flujo /></MemoryRouter>)
     const tarjeta = within(columna('Fabricando')).getByRole('article')
-    expect(within(tarjeta).getByText('En control')).toBeInTheDocument()
-    await act(async () => fireEvent.click(within(await abrir(tarjeta)).getByRole('button', { name: 'Controlar' })))
+    expect(within(tarjeta).getByText('En liberación')).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(await abrir(tarjeta)).getByRole('button', { name: 'Parámetros de liberación' })))
     expect(screen.queryByRole('dialog', { name: /^Detalle de / })).not.toBeInTheDocument()
-    const dialogo = screen.getByRole('dialog', { name: 'Control para liberación' })
+    const dialogo = screen.getByRole('dialog', { name: 'Parámetros de liberación' })
     expect(within(dialogo).getByText(/Intento 2/)).toBeInTheDocument()
     await act(async () => fireEvent.keyDown(window, { key: 'Escape' }))
-    expect(screen.queryByRole('dialog', { name: 'Control para liberación' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Parámetros de liberación' })).not.toBeInTheDocument()
 
-    await act(async () => fireEvent.click(within(await abrir(tarjeta)).getByRole('button', { name: 'Controlar' })))
-    const d = screen.getByRole('dialog', { name: 'Control para liberación' })
+    await act(async () => fireEvent.click(within(await abrir(tarjeta)).getByRole('button', { name: 'Parámetros de liberación' })))
+    const d = screen.getByRole('dialog', { name: 'Parámetros de liberación' })
+    await act(async () => fireEvent.click(within(d).getByRole('checkbox', { name: 'Lleva parámetros' })))
     await act(async () => fireEvent.click(within(within(d).getByRole('group', { name: 'Perfume' })).getByRole('button', { name: 'OK' })))
     await act(async () => fireEvent.click(within(within(d).getByRole('group', { name: 'Visual' })).getByRole('button', { name: 'OK' })))
     await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Aprobar' })))
     await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Sí, aprobar' })))
     expect(m.registrarControl).toHaveBeenCalledTimes(1)
     const arg = m.registrarControl.mock.calls[0][0]
-    expect(arg).toMatchObject({ resultado: 'aprobado', ph: null, densidad: null })
+    expect(arg).toMatchObject({ resultado: 'aprobado', conParametros: true, ph: null, densidad: null, viscosidad: null, perfumeOk: true })
     expect('firmante' in arg).toBe(false)
-    expect(screen.queryByRole('dialog', { name: 'Control para liberación' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Parámetros de liberación' })).not.toBeInTheDocument()
   })
 
   it('muestra la línea con 4 estaciones y la lengüeta de Terminadas hoy cerrada', () => {

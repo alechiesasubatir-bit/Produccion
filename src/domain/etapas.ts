@@ -4,7 +4,7 @@ export type SecuenciaEtapas = { nombres: string[]; actual: number; pausada: bool
 
 const SECUENCIAS: Record<string, { nombres: string[]; posicion: Record<string, number> }> = {
   fabricacion: {
-    nombres: ['Cola', 'Fabricando', 'Control', 'Para envasar', 'Terminada'],
+    nombres: ['Cola', 'Fabricando', 'Liberación', 'Para envasar', 'Terminada'],
     // pausada queda en Fabricando: es donde se pausó
     posicion: { cola: 0, fabricando: 1, pausada: 1, en_control: 2, para_envasar: 3, finalizada: 4 },
   },

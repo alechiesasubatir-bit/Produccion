@@ -62,11 +62,13 @@ type Control = {
   id: string
   fabricacion_id: string
   intento: number
+  con_parametros: boolean
   ph: number | null
   densidad: number | null
-  perfume_ok: boolean
+  viscosidad: number | null
+  perfume_ok: boolean | null
   perfume_comentario: string | null
-  visual_ok: boolean
+  visual_ok: boolean | null
   visual_comentario: string | null
   observaciones: string | null
   resultado: 'aprobado' | 'rechazado'
@@ -79,8 +81,10 @@ type Control = {
 // Lo que manda registrar_control (`firmante`: la operaria de la tablet; sin firmante firma el panel).
 export type DatosControl = {
   fabricacionId: string
+  conParametros?: boolean | null
   ph: number | null
   densidad: number | null
+  viscosidad?: number | null
   perfumeOk: boolean | null
   perfumeComentario?: string | null
   visualOk: boolean | null
@@ -938,29 +942,32 @@ export function crearSimulador(opts: {
     const f = fabs.find((y) => y.id === d.fabricacionId)
     if (!f) return no('NO_ENCONTRADO')
     if (f.estado !== 'en_control') return no('TRANSICION_INVALIDA', `está en estado ${f.estado.replaceAll('_', ' ')}`)
-    const polvo = producto(f.producto_id)?.tipo === 'polvo'
-    const ph = polvo ? null : d.ph
-    const densidad = polvo ? null : d.densidad
+    // Igual que registrar_control (028): sin el tilde general no hay valores; con él, todo es opcional.
+    const con = d.conParametros ?? true
+    const ph = con ? (d.ph ?? null) : null
+    const densidad = con ? (d.densidad ?? null) : null
+    const viscosidad = con ? (d.viscosidad ?? null) : null
+    const perfumeOk = con ? d.perfumeOk : null
+    const visualOk = con ? d.visualOk : null
     const limpio = (x: string | null | undefined) => x?.trim() || null
-    const perfume = limpio(d.perfumeComentario)
-    const visual = limpio(d.visualComentario)
+    const perfume = perfumeOk === false ? limpio(d.perfumeComentario) : null
+    const visual = visualOk === false ? limpio(d.visualComentario) : null
     const obs = limpio(d.observaciones)
     if (
       (d.resultado !== 'aprobado' && d.resultado !== 'rechazado') ||
-      typeof d.perfumeOk !== 'boolean' ||
-      typeof d.visualOk !== 'boolean' ||
-      (!d.perfumeOk && !perfume) ||
-      (!d.visualOk && !visual) ||
-      (d.resultado === 'rechazado' && d.perfumeOk && d.visualOk && !obs) || // rechazar exige un motivo
-      (!polvo && (typeof ph !== 'number' || !(ph >= 0 && ph <= 14) || typeof densidad !== 'number' || !(densidad > 0)))
+      (perfumeOk === false && !perfume) ||
+      (visualOk === false && !visual) ||
+      (d.resultado === 'rechazado' && perfumeOk !== false && visualOk !== false && !obs) || // rechazar exige un motivo
+      (ph !== null && !(ph >= 0 && ph <= 14)) ||
+      (densidad !== null && !(densidad > 0)) ||
+      (viscosidad !== null && !(viscosidad > 0))
     ) {
       return no('DATOS_INVALIDOS')
     }
     const intento = Math.max(0, ...controles.filter((c) => c.fabricacion_id === f.id).map((c) => c.intento)) + 1
     const c: Control = {
-      id: nuevoId('dc'), fabricacion_id: f.id, intento, ph: ph ?? null, densidad: densidad ?? null,
-      perfume_ok: d.perfumeOk, perfume_comentario: d.perfumeOk ? null : perfume,
-      visual_ok: d.visualOk, visual_comentario: d.visualOk ? null : visual, observaciones: obs,
+      id: nuevoId('dc'), fabricacion_id: f.id, intento, con_parametros: con, ph, densidad, viscosidad,
+      perfume_ok: perfumeOk, perfume_comentario: perfume, visual_ok: visualOk, visual_comentario: visual, observaciones: obs,
       resultado: d.resultado, firmado_por: operaria ? null : ENCARGADA.id, firmado_empleado: operaria?.empleado_id ?? null,
       firmado_nombre: operaria?.nombre ?? ENCARGADA.nombre, origen, created_at: new Date(t).toISOString(),
     }
@@ -973,7 +980,7 @@ export function crearSimulador(opts: {
       f.fin = null
       f.minExtra += 5 + (intento % 3) * 5 // retrabajo: unos minutos más de fabricación
     }
-    const motivo = [!d.perfumeOk && `perfume No OK (${perfume})`, !d.visualOk && `visual No OK (${visual})`, obs].filter(Boolean).join('; ')
+    const motivo = [perfumeOk === false && `perfume No OK (${perfume})`, visualOk === false && `visual No OK (${visual})`, obs].filter(Boolean).join('; ')
     evento('fabricacion', f.id, d.resultado === 'aprobado' ? 'aprobar' : 'rechazar', operaria?.empleado_id ?? null, { control_id: c.id, intento, motivo }, ENCARGADA.id)
     return { ok: true, intento }
   }
@@ -989,8 +996,10 @@ export function crearSimulador(opts: {
       const malo = rechaza ? entre(0, 2) : -1 // 0 perfume, 1 visual, 2 los dos
       registrarControl({
         fabricacionId: f.id,
+        conParametros: true,
         ph: polvo ? null : entre(65, 85) / 10,
         densidad: polvo ? null : entre(100, 110) / 100,
+        viscosidad: polvo ? null : entre(300, 1500),
         perfumeOk: malo !== 0 && malo !== 2,
         perfumeComentario: malo === 0 || malo === 2 ? elegir(MOTIVOS_PERFUME) : null,
         visualOk: malo !== 1 && malo !== 2,

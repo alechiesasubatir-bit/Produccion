@@ -41,10 +41,10 @@ export function textoEventoOperaria(e: EventoRecorrido): string | null {
   }
   // control: desde la tablet lo firma la operaria (025); desde el panel, el usuario
   const firma = e.quien !== 'Encargada' ? e.quien : e.usuario || 'La encargada'
-  if (e.accion === 'aprobar') return `${firma} aprobó el control`
+  if (e.accion === 'aprobar') return `${firma} aprobó los parámetros de liberación`
   if (e.accion === 'rechazar') {
     const motivo = typeof d.motivo === 'string' ? d.motivo.trim() : ''
-    return `${firma} rechazó el control${motivo ? `: ${motivo}` : ''}`
+    return `${firma} rechazó los parámetros de liberación${motivo ? `: ${motivo}` : ''}`
   }
   const venc = obj(d.vencimiento)
   // puesto por accion() al iniciar, según la vida útil del producto (023)

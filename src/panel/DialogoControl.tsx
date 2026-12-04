@@ -1,19 +1,16 @@
-import { parsearPh, type FormControl } from '../domain/control'
-import { parsearCantidad } from '../domain/tareas'
+import { datosControl, type FormControl } from '../domain/control'
 import { registrarControl } from '../lib/acciones'
 import { FormularioControl } from '../ui/FormularioControl'
 import { Modal } from './Modal'
 
-// Control para liberación desde el panel: firma el usuario logueado (sin «¿Quién controla?»).
+// Parámetros de liberación desde el panel: firma el usuario logueado (sin «¿Quién controla?»).
 export function DialogoControl({
   fabricacionId,
-  esPolvo,
   intento,
   producto,
   onCerrar,
 }: {
   fabricacionId: string
-  esPolvo: boolean
   intento: number
   producto?: string
   onCerrar: () => void
@@ -21,13 +18,7 @@ export function DialogoControl({
   const controlar = async (f: FormControl, resultado: 'aprobado' | 'rechazado') => {
     const r = await registrarControl({
       fabricacionId,
-      ph: f.ph.trim() === '' ? null : parsearPh(f.ph),
-      densidad: f.densidad.trim() === '' ? null : parsearCantidad(f.densidad),
-      perfumeOk: f.perfumeOk === true,
-      perfumeComentario: f.perfumeComentario,
-      visualOk: f.visualOk === true,
-      visualComentario: f.visualComentario,
-      observaciones: f.observaciones,
+      ...datosControl(f),
       resultado,
     })
     if (r.ok) onCerrar()
@@ -35,9 +26,8 @@ export function DialogoControl({
   }
 
   return (
-    <Modal etiqueta="Control para liberación" onCerrar={onCerrar}>
+    <Modal etiqueta="Parámetros de liberación" onCerrar={onCerrar}>
       <FormularioControl
-        esPolvo={esPolvo}
         intento={intento}
         producto={producto}
         onAprobar={(f) => controlar(f, 'aprobado')}

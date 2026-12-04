@@ -148,6 +148,8 @@ describe('cantidades por operaria', () => {
 describe('registrarControl', () => {
   const c = {
     fabricacionId: 'f1',
+    conParametros: true,
+    viscosidad: 850,
     ph: 7.5,
     densidad: 1.02,
     perfumeOk: false,
@@ -171,13 +173,18 @@ describe('registrarControl', () => {
       p_visual_comentario: '',
       p_observaciones: '',
       p_resultado: 'rechazado',
+      p_viscosidad: 850,
+      p_con_parametros: true,
     })
   })
 
-  it('manda p_firmante cuando hay firmante (tablet) y pH/densidad nulos en polvo', async () => {
+  it('manda p_firmante cuando hay firmante (tablet) y valores nulos sin el tilde', async () => {
     rpc.mockResolvedValue({ data: { ok: true, intento: 1 }, error: null })
-    await registrarControl({ ...c, ph: null, densidad: null, firmante: 'L1' })
-    expect(rpc).toHaveBeenLastCalledWith('registrar_control', expect.objectContaining({ p_ph: null, p_densidad: null, p_firmante: 'L1' }))
+    await registrarControl({ ...c, conParametros: false, ph: null, densidad: null, viscosidad: null, firmante: 'L1' })
+    expect(rpc).toHaveBeenLastCalledWith(
+      'registrar_control',
+      expect.objectContaining({ p_ph: null, p_densidad: null, p_viscosidad: null, p_con_parametros: false, p_firmante: 'L1' }),
+    )
   })
 
   it('rechazo de negocio', async () => {

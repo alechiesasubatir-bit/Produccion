@@ -1,8 +1,12 @@
 import { parsearCantidad } from './tareas'
 
+// Parámetros de liberación. `conParametros` es el tilde general: sin él no se guarda ningún valor.
+// Con el tilde, todos los valores son opcionales para cualquier producto (provisorio, ver migración 028).
 export type FormControl = {
+  conParametros: boolean
   ph: string
   densidad: string
+  viscosidad: string
   perfumeOk: boolean | null
   perfumeComentario: string
   visualOk: boolean | null
@@ -13,11 +17,13 @@ export type FormControl = {
 export type ControlHistorial = {
   intento: number
   resultado: 'aprobado' | 'rechazado'
+  con_parametros: boolean
   ph: number | null
   densidad: number | null
-  perfume_ok: boolean
+  viscosidad: number | null
+  perfume_ok: boolean | null
   perfume_comentario: string | null
-  visual_ok: boolean
+  visual_ok: boolean | null
   visual_comentario: string | null
   observaciones: string | null
   firmado_nombre: string | null
@@ -26,8 +32,10 @@ export type ControlHistorial = {
 }
 
 export const FORM_CONTROL_VACIO: FormControl = {
+  conParametros: false,
   ph: '',
   densidad: '',
+  viscosidad: '',
   perfumeOk: null,
   perfumeComentario: '',
   visualOk: null,
@@ -40,29 +48,47 @@ export const parsearPh = (texto: string): number | null => (/^0([.,]0*)?$/.test(
 
 export const FALTA_MOTIVO_RECHAZO = 'Para rechazar, marcá qué está mal o escribí una observación.'
 
+// Lo que cuenta del formulario: sin el tilde general, ningún valor ni punto OK / No OK.
+function efectivo(f: FormControl): FormControl {
+  return f.conParametros ? f : { ...FORM_CONTROL_VACIO, observaciones: f.observaciones }
+}
+
+// Nada es obligatorio: un valor cargado tiene que ser válido y un No OK pide su comentario.
 // Con `resultado = 'rechazado'` exige un motivo: algo No OK o una observación (igual que registrar_control).
 export function validarControl(
-  f: FormControl,
-  esPolvo: boolean,
+  form: FormControl,
   resultado: 'aprobado' | 'rechazado' = 'aprobado',
 ): Partial<Record<keyof FormControl, string>> {
+  const f = efectivo(form)
   const e: Partial<Record<keyof FormControl, string>> = {}
-  if (!esPolvo) {
-    if (f.ph.trim() === '') e.ph = 'Falta el pH.'
-    else {
-      const ph = parsearPh(f.ph)
-      if (ph === null || ph > 14) e.ph = 'El pH va de 0 a 14.'
-    }
-    if (f.densidad.trim() === '') e.densidad = 'Falta la densidad.'
-    else if (parsearCantidad(f.densidad) === null) e.densidad = 'La densidad tiene que ser mayor a 0.'
+  if (f.ph.trim() !== '') {
+    const ph = parsearPh(f.ph)
+    if (ph === null || ph > 14) e.ph = 'El pH va de 0 a 14.'
   }
-  if (f.perfumeOk === null) e.perfumeOk = 'Marcá OK o No OK.'
-  else if (!f.perfumeOk && f.perfumeComentario.trim() === '') e.perfumeComentario = 'Explicá qué está mal.'
-  if (f.visualOk === null) e.visualOk = 'Marcá OK o No OK.'
-  else if (!f.visualOk && f.visualComentario.trim() === '') e.visualComentario = 'Explicá qué está mal.'
-  if (resultado === 'rechazado' && f.perfumeOk === true && f.visualOk === true && f.observaciones.trim() === '')
-    e.observaciones = FALTA_MOTIVO_RECHAZO
+  if (f.densidad.trim() !== '' && parsearCantidad(f.densidad) === null) e.densidad = 'La densidad tiene que ser mayor a 0.'
+  if (f.viscosidad.trim() !== '' && parsearCantidad(f.viscosidad) === null) e.viscosidad = 'La viscosidad tiene que ser mayor a 0.'
+  if (f.perfumeOk === false && f.perfumeComentario.trim() === '') e.perfumeComentario = 'Explicá qué está mal.'
+  if (f.visualOk === false && f.visualComentario.trim() === '') e.visualComentario = 'Explicá qué está mal.'
+  if (resultado === 'rechazado' && !hayNoOk(f) && f.observaciones.trim() === '') e.observaciones = FALTA_MOTIVO_RECHAZO
   return e
+}
+
+const numero = (texto: string, parsear: (t: string) => number | null) => (texto.trim() === '' ? null : parsear(texto))
+
+// Los campos de registrar_control a partir del formulario (tablet y panel).
+export function datosControl(form: FormControl) {
+  const f = efectivo(form)
+  return {
+    conParametros: f.conParametros,
+    ph: numero(f.ph, parsearPh),
+    densidad: numero(f.densidad, parsearCantidad),
+    viscosidad: numero(f.viscosidad, parsearCantidad),
+    perfumeOk: f.perfumeOk,
+    perfumeComentario: f.perfumeComentario,
+    visualOk: f.visualOk,
+    visualComentario: f.visualComentario,
+    observaciones: f.observaciones,
+  }
 }
 
 export const hayNoOk = (f: Pick<FormControl, 'perfumeOk' | 'visualOk'>): boolean => f.perfumeOk === false || f.visualOk === false
