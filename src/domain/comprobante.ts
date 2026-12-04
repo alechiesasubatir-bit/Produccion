@@ -31,7 +31,7 @@ export type OrdenComprobante = {
   vencimiento: string | null // YYYY-MM-DD
   tanque: string | null
   tanqueLimpio: { nombre: string; at: string } | null
-  mp: { codigo: string; lote: string | null; sinLote: boolean; pesado: boolean }[]
+  mp: { codigo: string; descripcion?: string; cantidad?: number; lote: string | null; sinLote: boolean; pesado: boolean }[]
   participaciones: { nombre: string; cantidad: number | null; unidad: 'L' | 'kg' | 'u' | null }[]
   control: ControlComprobante | null
   rechazos: { motivo: string; fecha: string }[]
