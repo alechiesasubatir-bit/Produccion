@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest'
+import bactipro from './__fixtures__/bactipro.json'
+import envasado from './__fixtures__/envasado-limpiador.json'
+import type { Fragmento } from './formulaPdf'
+import { partirLineas, planComprobante, type DatosComprobante, type Escritura, type OrdenComprobante } from './comprobante'
+
+const frFormula = bactipro as Fragmento[]
+const frEnvasado = envasado as Fragmento[]
+const GENERADO = new Date('2026-10-22T13:05:00Z') // 10:05 en Montevideo
+
+function orden(over: Partial<OrdenComprobante> = {}): OrdenComprobante {
+  return {
+    entidad: 'fabricacion',
+    id: 'f1',
+    bloque: 0,
+    terminada: true,
+    fin: '2026-10-22T12:00:00Z',
+    producto: 'Bactipro',
+    presentacion: null,
+    cantidad: null,
+    litros: 1000,
+    lote: '17702',
+    loteGranel: null,
+    vencimiento: '2028-10-21',
+    tanque: 'T-16',
+    tanqueLimpio: { nombre: 'Laura Paz', at: '2026-10-21T11:30:00Z' },
+    mp: [
+      { codigo: '900101', lote: 'L-ESENCIA', sinLote: false, pesado: true },
+      { codigo: '900102', lote: 'L-COLOR', sinLote: false, pesado: false },
+      { codigo: '900104', lote: null, sinLote: true, pesado: true },
+    ],
+    participaciones: [
+      { nombre: 'Laura Paz', cantidad: null, unidad: null },
+      { nombre: 'Eva Rey', cantidad: 300, unidad: 'L' },
+    ],
+    control: {
+      ph: 7.2, densidad: 1.02, viscosidad: 1200,
+      perfumeOk: true, perfumeComentario: null, visualOk: false, visualComentario: 'algo turbio',
+      observaciones: null, firmante: 'Marta Sol', fecha: '2026-10-22T13:05:00Z',
+    },
+    rechazos: [{ motivo: 'color fuera de rango', fecha: '2026-10-21T18:00:00Z' }],
+    ...over,
+  }
+}
+
+const formula = (o: Partial<OrdenComprobante> = {}): DatosComprobante => ({
+  tipo: 'formula', lote: '17702', fecha: '2026-10-21', cargadoPor: 'Alejandro', cargadoAt: '2026-10-21T13:00:00Z', ordenes: [orden(o)],
+})
+
+const en = (es: Escritura[], texto: string) => es.find((e) => e.texto === texto)
+
+describe('planComprobante · fórmula', () => {
+  it('cada dato cae en su rótulo o renglón', () => {
+    const { escrituras } = planComprobante(frFormula, formula(), GENERADO)
+    // lote de la MP en la columna «Lote» (x 346), en el renglón de 900101 (y 721)
+    expect(en(escrituras, 'L-ESENCIA')).toMatchObject({ pagina: 1, x: 346, y: 721 })
+    // pesado: «Sí» solo en las pesadas, en la columna «Pesado» (x 471)
+    expect(escrituras.filter((e) => e.texto === 'Sí' && e.x === 471).map((e) => e.y).sort()).toEqual([662, 721])
+    // MP sin lote
+    expect(en(escrituras, 'Sin lote')).toMatchObject({ x: 346, y: 662 })
+    // granel: lote de la fabricación en su renglón (F8, y 642)
+    expect(en(escrituras, '17702')).toMatchObject({ x: 346, y: 642 })
+    // vencimiento debajo de «VENCIMIENTO» (380, 773)
+    expect(en(escrituras, '21/10/2028')).toMatchObject({ x: 380, y: 761 })
+    // a la derecha de sus rótulos, en la misma línea
+    const derecha = (texto: string, x: number, y: number) => {
+      const e = en(escrituras, texto)!
+      expect(e.y).toBe(y)
+      expect(e.x).toBeGreaterThan(x)
+    }
+    derecha('T-16', 45, 618)
+    derecha('Sí · Laura Paz · 21/10 08:30', 272, 618)
+    derecha('Laura Paz · Eva Rey', 352, 509)
+    derecha('7,2', 60, 453)
+    derecha('1,02', 354, 453)
+    derecha('OK', 60, 428)
+    derecha('No OK', 354, 428)
+    derecha('Marta Sol', 54, 387)
+    derecha('22/10/2026 10:05', 261, 387)
+    // la firma de «Elaborado» queda en blanco
+    expect(escrituras.some((e) => e.y === 509 && e.x < 300)).toBe(false)
+    expect(escrituras.every((e) => e.tamano === 9)).toBe(true)
+  })
+
+  it('observaciones: viscosidad, comentarios, rechazos y lo declarado al dejarla', () => {
+    const { observaciones } = planComprobante(frFormula, formula(), GENERADO)
+    const texto = observaciones.join('\n')
+    expect(texto).toContain('Viscosidad: 1200')
+    expect(texto).toContain('Visual: algo turbio')
+    expect(texto).toContain('Rechazo 21/10 15:00: color fuera de rango')
+    expect(texto).toContain('Eva Rey dejó la fabricación: 300 L')
+  })
+
+  it('pie con quién cargó y cuándo se generó', () => {
+    expect(planComprobante(frFormula, formula(), GENERADO).pie).toBe('Cargado por Alejandro el 21/10/2026 · Comprobante generado el 22/10/2026 10:05')
+  })
+})
+
+describe('planComprobante · envasado (un comprobante por PDF)', () => {
+  const env = (bloque: number, producto: string, terminada: boolean, over: Partial<OrdenComprobante> = {}): OrdenComprobante =>
+    orden({
+      entidad: 'envasado', id: `e${bloque}`, bloque, producto, terminada, fin: terminada ? '2026-11-12T18:30:00Z' : null,
+      lote: '99001', loteGranel: 'G-555', tanque: 'T-03', mp: [], control: null, rechazos: [],
+      participaciones: terminada ? [{ nombre: 'Ana', cantidad: 300, unidad: 'u' }, { nombre: 'Bea', cantidad: 298, unidad: 'u' }] : [],
+      ...over,
+    })
+  const datos: DatosComprobante = {
+    tipo: 'envasado', lote: '99001', fecha: '2026-11-09', cargadoPor: 'Alejandro', cargadoAt: '2026-11-09T13:00:00Z',
+    ordenes: [env(0, 'Limpiador Prueba x 1.5 L', true), env(1, 'Limpiador Prueba x 5 L', true), env(2, 'Limpiador Prueba x 10 L', false)],
+  }
+
+  it('con 3 bloques y 2 terminados: completa los terminados y marca el pendiente', () => {
+    const p = planComprobante(frEnvasado, datos, GENERADO)
+    // lote del granel en el renglón F9 de cada bloque (y 721, 622, 543)
+    expect(p.escrituras.filter((e) => e.texto === 'G-555' && e.x === 346).map((e) => e.y).sort()).toEqual([543, 622, 721])
+    const texto = p.observaciones.join('\n')
+    expect(texto).toContain('Limpiador Prueba x 1.5 L: 598 u — Ana 300 u · Bea 298 u — terminado 12/11 15:30')
+    expect(texto).toContain('Limpiador Prueba x 10 L: pendiente')
+    expect(p.estado).toEqual({ terminadas: 2, total: 3 })
+  })
+
+  it('un rótulo que el PDF no tiene manda el dato a Observaciones', () => {
+    const conControl = { ...datos, ordenes: [env(0, 'Limpiador Prueba x 1.5 L', true, { control: orden().control })] }
+    const p = planComprobante(frEnvasado, conControl, GENERADO)
+    expect(p.observaciones.join('\n')).toContain('pH 7,2 · Densidad 1,02 · Perfume OK · Visual No OK · Controló Marta Sol el 22/10/2026 10:05')
+    expect(p.escrituras.some((e) => e.texto === '7,2')).toBe(false)
+  })
+})
+
+describe('planComprobante · sin PDF', () => {
+  it('sin original: no hay escrituras; sí observaciones y pie de carga a mano', () => {
+    const d: DatosComprobante = { ...formula(), tipo: 'sin_pdf', cargadoPor: null, cargadoAt: null }
+    const p = planComprobante(null, d, GENERADO)
+    expect(p.escrituras).toEqual([])
+    expect(p.observaciones.join('\n')).toContain('Viscosidad: 1200')
+    expect(p.pie).toBe('Cargado a mano · Comprobante generado el 22/10/2026 10:05')
+  })
+})
+
+describe('observaciones largas', () => {
+  it('se parten en líneas de hasta 95 caracteres y, si no entran en su espacio, la última termina en «…»', () => {
+    const rechazos = Array.from({ length: 30 }, (_, i) => ({ motivo: `motivo largo número ${i} con bastante texto para ocupar la línea`, fecha: '2026-10-21T18:00:00Z' }))
+    const { observaciones } = planComprobante(frFormula, formula({ rechazos }), GENERADO)
+    expect(observaciones.every((l) => l.length <= 95)).toBe(true)
+    // entre «Observaciones» (y 595) y «Elaborado» (y 530) entran pocas líneas
+    expect(observaciones.length).toBeLessThanOrEqual(5)
+    expect(observaciones.at(-1)!.endsWith('…')).toBe(true)
+  })
+
+  it('partirLineas respeta las palabras', () => {
+    expect(partirLineas('uno dos tres cuatro', 9)).toEqual(['uno dos', 'tres', 'cuatro'])
+  })
+})
