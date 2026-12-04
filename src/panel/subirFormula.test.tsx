@@ -57,7 +57,7 @@ const base: DatosOrden = {
   ],
   presentaciones: [],
   etiquetas: [],
-  operarias: [{ empleado_id: 'E1', nombre: 'Laura Paz' }],
+  operarias: [{ empleado_id: 'E1', nombre: 'Laura Paz', rol: 'fabricante' }],
   asignados: {},
   estandares: [],
   lotesAbiertos: [],
@@ -243,7 +243,7 @@ describe('SubirFormula', () => {
     const { onCreadas } = await subir()
     const t = tarjeta('17702')
     completar(t, 't1')
-    cambiar(t, 'Operaria (opcional)', 'E1')
+    cambiar(t, 'Fabricante (opcional)', 'E1')
     await act(async () => fireEvent.click(within(t).getByRole('button', { name: 'Crear' })))
     expect(m.crear).toHaveBeenCalledTimes(1)
     const [fab, mp] = m.crear.mock.calls[0]

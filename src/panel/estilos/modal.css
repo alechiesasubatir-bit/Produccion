@@ -297,3 +297,14 @@
   color: var(--tinta-2);
   font-size: 12px;
 }
+
+/* Fabricación recién creada: confirma y ofrece cargarle el envasado */
+.orden-creada > p {
+  margin: 0 0 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--verde-linea);
+  border-radius: 8px;
+  background: var(--verde-suave);
+  color: var(--verde-arranque-700);
+  font-weight: 600;
+}

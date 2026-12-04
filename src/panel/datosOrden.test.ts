@@ -13,7 +13,8 @@ vi.mock('../lib/supabase', async () => {
     const q: Record<string, unknown> = {}
     for (const op of ['not', 'neq', 'eq', 'in', 'order']) q[op] = (...a: unknown[]) => (l.filtros.push([op, ...a]), q)
     q.select = (cols: string) => ((l.cols = cols), q)
-    q.insert = (fila: unknown) => (l.filtros.push(['insert', fila]), Promise.resolve({ error: null }))
+    q.insert = (fila: unknown) => (l.filtros.push(['insert', fila]), q)
+    q.single = () => Promise.resolve({ data: { id: 'nueva' }, error: null })
     q.range = () => Promise.resolve({ data: respuestas[tabla]?.(l) ?? [], error: null })
     q.maybeSingle = () => Promise.resolve({ data: null, error: null })
     q.then = (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) =>
@@ -94,6 +95,12 @@ describe('crearOrden', () => {
     await crearOrden('fabricacion', { tanque_id: 'sin-tanque', producto_id: 'p', litros: 500, lote: '', operaria_id: null })
     const ins = llamadas.find((l) => l.tabla === 'fabricaciones')!.filtros.find((f) => f[0] === 'insert')!
     expect(ins[1]).toMatchObject({ tanque_id: null, litros: 500 })
+  })
+  it('devuelve el id de la fabricación creada', async () => {
+    expect(await crearOrden('fabricacion', { tanque_id: 't1', producto_id: 'p', litros: 500, lote: '', operaria_id: null })).toEqual({
+      error: null,
+      id: 'nueva',
+    })
   })
   it('con tanque elegido lo deja como está', async () => {
     await crearOrden('fabricacion', { tanque_id: 't1', producto_id: 'p', litros: 500, lote: '', operaria_id: null })

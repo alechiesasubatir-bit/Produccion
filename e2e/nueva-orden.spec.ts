@@ -58,7 +58,10 @@ test('Fabricación desde el PDF de la fórmula: lee el lote y las MP y crea la o
   await page.screenshot({ path: 'test-results/formula-pdf-1440.png', fullPage: true })
 
   await tarjeta.getByRole('button', { name: 'Crear', exact: true }).click()
-  // Única fórmula del PDF: queda «Creada», se cierra la ventana y aparece en el flujo.
+  // Queda «Creada» con «Cargar envasado para esta fabricación»; la ventana no se cierra sola.
+  await expect(tarjeta.getByText('Creada')).toBeVisible()
+  await expect(tarjeta.getByRole('button', { name: 'Cargar envasado para esta fabricación' })).toBeVisible()
+  await d.getByRole('button', { name: 'Cerrar' }).click()
   await expect(d).toBeHidden()
   await expect(page.getByText('Bactipro').first()).toBeVisible()
   expect(formulasCreadas).toHaveLength(1)

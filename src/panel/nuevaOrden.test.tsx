@@ -20,7 +20,10 @@ const datos: DatosOrden = {
   ],
   presentaciones: [{ id: 'pr1', nombre: '5L', litros_equiv: 5 }],
   etiquetas: [{ id: 'et1', nombre: 'Etiqueta test' }],
-  operarias: [{ empleado_id: 'E1', nombre: 'Laura Paz' }],
+  operarias: [
+    { empleado_id: 'E1', nombre: 'Laura Paz', rol: 'fabricante' },
+    { empleado_id: 'E2', nombre: 'Rosa Díaz', rol: 'operaria' },
+  ],
   asignados: { fab3: 200 },
   estandares: [
     { entidad: 'fabricacion', clave: 'Lavandina', velocidad: 7.5, muestras: 2, litros_hora_std: null },
@@ -134,6 +137,59 @@ describe('NuevaOrden · fabricación', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Prioridad alta/ }))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
     expect(m.crearOrden).toHaveBeenCalledWith('fabricacion', expect.objectContaining({ prioritaria: true }))
+  })
+})
+
+describe('NuevaOrden · cargar envasado de la fabricación recién creada', () => {
+  const nueva = { id: 'nueva', producto_id: 'p1', tanque_id: null, lote: 'L-9', litros: 600, estado: 'cola', sinAsignar: 600 }
+
+  it('a mano: no cierra, confirma y «Cargar envasado» abre Envasado en PDF con «Cargar a mano» y la fabricación elegida', async () => {
+    m.crearOrden.mockReset().mockResolvedValue({ error: null, id: 'nueva' })
+    const { onCreada } = await abrir()
+    cambiar('Tanque', 'sin-tanque')
+    cambiar('Producto', 'p1')
+    cambiar('Litros', '600')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
+    expect(onCreada).not.toHaveBeenCalled()
+    expect(screen.getByRole('status')).toHaveTextContent('Fabricación creada · Lavandina · 600 L')
+    datos.fabricacionesAbiertas = [nueva]
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Cargar envasado para esta fabricación' })))
+    expect(screen.getByRole('button', { name: 'Envasado' })).toHaveAttribute('aria-pressed', 'true')
+    expect(campo('PDF de envasado')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar a mano' }))
+    expect(campo('Fabricación a envasar')).toHaveValue('nueva')
+    datos.fabricacionesAbiertas = []
+  })
+
+  it('a mano: «Listo» cierra y recarga el tablero', async () => {
+    m.crearOrden.mockReset().mockResolvedValue({ error: null, id: 'nueva' })
+    const { onCreada } = await abrir()
+    cambiar('Tanque', 't1')
+    cambiar('Producto', 'p1')
+    cambiar('Litros', '600')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
+    fireEvent.click(screen.getByRole('button', { name: 'Listo' }))
+    expect(onCreada).toHaveBeenCalledTimes(1)
+  })
+
+  it('desde el PDF de fórmula: la tarjeta creada ofrece cargar su envasado y la ventana no se cierra sola', async () => {
+    m.extraer.mockResolvedValue(bactipro as Fragmento[])
+    m.crearFormula.mockReset().mockResolvedValue({ ok: true, id: 'nueva' })
+    const { onCreada } = await abrir()
+    fireEvent.click(screen.getByRole('button', { name: 'Subir PDF de fórmula' }))
+    const archivo = new File(['%PDF'], 'B.pdf', { type: 'application/pdf' })
+    await act(async () => fireEvent.change(campo('PDF de la fórmula'), { target: { files: [archivo] } }))
+    const t = screen.getByRole('region', { name: /Lote 17702/ })
+    fireEvent.change(within(t).getByLabelText('Tanque'), { target: { value: 't1' } })
+    fireEvent.change(within(t).getByLabelText('Producto'), { target: { value: 'p1' } })
+    await act(async () => fireEvent.click(within(t).getByRole('button', { name: 'Crear' })))
+    expect(onCreada).not.toHaveBeenCalled()
+    datos.fabricacionesAbiertas = [nueva]
+    await act(async () => fireEvent.click(within(t).getByRole('button', { name: 'Cargar envasado para esta fabricación' })))
+    expect(screen.getByRole('button', { name: 'Envasado' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar a mano' }))
+    expect(campo('Fabricación a envasar')).toHaveValue('nueva')
+    datos.fabricacionesAbiertas = []
   })
 })
 

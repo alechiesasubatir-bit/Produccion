@@ -157,12 +157,18 @@ export function crearFetchDemo(sim: Simulador, onCambio: () => void): typeof fet
 
     if (metodo === 'POST') {
       const datos = await cuerpo(init)
+      const ids: (string | null)[] = []
       try {
-        for (const d of Array.isArray(datos) ? datos : [datos]) sim.insertar(ruta, d as Fila)
+        for (const d of Array.isArray(datos) ? datos : [datos]) ids.push(sim.insertar(ruta, d as Fila))
       } catch (e) {
         return responder({ code: '23505', message: (e as Error).message, details: null, hint: null }, 409)
       }
       onCambio()
+      // insert(...).select('id'): como PostgREST con return=representation (solo el id)
+      if ((headers.get('Prefer') ?? '').includes('return=representation')) {
+        const filas = ids.map((id) => ({ id }))
+        return responder((headers.get('Accept') ?? '').includes('vnd.pgrst.object') ? filas[0] : filas, 201)
+      }
       return responder(null, 201)
     }
 

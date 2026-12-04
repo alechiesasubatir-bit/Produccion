@@ -13,6 +13,7 @@ import { Tanque } from '../ui/Tanque'
 import { TablaMp } from './TablaMp'
 import { ControlesOrden } from './ControlesOrden'
 import { DialogoControl } from './DialogoControl'
+import { useIniciarFabricacion } from './IniciarFabricacion'
 import { useGestionOperarias } from './GestionOperarias'
 import { EditarEnvasado } from './EditarEnvasado'
 import { cargarControles, cargarFabricacion, cargarParticipaciones, cargarRecorrido, type DatosFabricacion, type EventoRecorrido } from './datosTanque'
@@ -81,6 +82,8 @@ function Acciones({
     // NO_AUTORIZADO y volvería a «¿Quién sos?».
     sinOperarias: () => (esEncargada ? onHecho('Asigná operarias primero.') : void accionar('finalizar')),
   })
+  // Una fabricación no se inicia sin fabricante (031): el panel pregunta quién la fabrica.
+  const iniciar = useIniciarFabricacion({ id, onHecho })
   if (acciones.length === 0 && !lista) return null
 
   const accionar = async (a: Accion) => {
@@ -91,6 +94,10 @@ function Acciones({
   }
 
   const tocar = async (a: Accion) => {
+    if (entidad === 'fabricacion' && a === 'iniciar') {
+      setConfirmando(null)
+      return iniciar.pedir()
+    }
     if (esOperaria && (a === 'finalizar' || (esEncargada && (a === 'pausar' || a === 'reanudar')))) {
       setConfirmando(null)
       return gestion.ejecutar(a as 'pausar' | 'reanudar' | 'finalizar')
@@ -139,6 +146,7 @@ function Acciones({
         </p>
       )}
       {gestion.dialogos}
+      {iniciar.dialogo}
     </div>
   )
 }

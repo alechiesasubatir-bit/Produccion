@@ -10,8 +10,11 @@ export function AsignarOperarias({
   multiple,
   onConfirmar,
   onCancelar,
+  vacio = 'No hay operarias para elegir.',
 }: {
   titulo: string
+  /** Texto cuando no hay nadie para elegir. */
+  vacio?: string
   operarias: Candidata[]
   /** true: varias (casillas, en el orden en que se tocan); false: una sola. */
   multiple: boolean
@@ -26,7 +29,7 @@ export function AsignarOperarias({
   return (
     <Modal titulo={titulo} clase="modal-asignar" onCerrar={onCancelar}>
       {operarias.length === 0 ? (
-        <p className="operarias-vacio">No hay operarias para elegir.</p>
+        <p className="operarias-vacio">{vacio}</p>
       ) : (
         <ul className="asignar-lista">
           {operarias.map((o) => (

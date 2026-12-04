@@ -43,13 +43,22 @@ const base: DatosOrden = {
 }
 const abierta = (id: string, tanque = 't3') => ({ id, producto_id: 'pl', tanque_id: tanque, lote: 'L1', litros: 900, estado: 'para_envasar', sinAsignar: 900 })
 
-async function subir(opts: { datos?: DatosOrden; tipo?: 'envasado' | 'fraccionado'; fr?: unknown } = {}) {
-  const { datos = base, tipo = 'envasado', fr = envasado } = opts
+async function subir(opts: { datos?: DatosOrden; tipo?: 'envasado' | 'fraccionado'; fr?: unknown; preferida?: string } = {}) {
+  const { datos = base, tipo = 'envasado', fr = envasado, preferida } = opts
   m.extraer.mockResolvedValue(fr as Fragmento[])
   const onCreadas = vi.fn()
   const onAlgunaCreada = vi.fn()
   const onOtroTipo = vi.fn()
-  render(<SubirEnvasado datos={datos} tipo={tipo} onCreadas={onCreadas} onAlgunaCreada={onAlgunaCreada} onOtroTipo={onOtroTipo} />)
+  render(
+    <SubirEnvasado
+      datos={datos}
+      tipo={tipo}
+      onCreadas={onCreadas}
+      onAlgunaCreada={onAlgunaCreada}
+      onOtroTipo={onOtroTipo}
+      fabricacionPreferida={preferida}
+    />,
+  )
   const archivo = new File(['%PDF'], 'x.pdf', { type: 'application/pdf' })
   await act(async () => fireEvent.change(screen.getByLabelText('PDF de envasado'), { target: { files: [archivo] } }))
   return { onCreadas, onAlgunaCreada, onOtroTipo, archivo }
@@ -90,6 +99,16 @@ describe('SubirEnvasado', () => {
   it('dos fabricaciones abiertas: sin preselección', async () => {
     await subir({ datos: { ...base, fabricacionesAbiertas: [abierta('f1'), abierta('f2', 't1')] } })
     expect(campo(tarjetas()[0], 'Tanque')).toHaveValue('')
+  })
+
+  it('la fabricación recién creada en la ventana va primero aunque haya otra abierta del mismo granel', async () => {
+    await subir({ datos: { ...base, fabricacionesAbiertas: [abierta('f1'), abierta('f2', 't1')] }, preferida: 'f2' })
+    expect(campo(tarjetas()[0], 'Tanque')).toHaveValue('f2')
+  })
+
+  it('una preferida de otro granel no se impone', async () => {
+    await subir({ datos: { ...base, fabricacionesAbiertas: [abierta('f1'), { ...abierta('f9', 't1'), producto_id: 'otro' }] }, preferida: 'f9' })
+    expect(campo(tarjetas()[0], 'Tanque')).toHaveValue('f1')
   })
 
   it('esperando fabricación: crea con fabricacion_id null', async () => {

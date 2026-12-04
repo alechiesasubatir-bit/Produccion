@@ -66,7 +66,7 @@ insert into _tap (l) select is(
   'TANQUE_OCUPADO', 'tanque ocupado');
 
 -- el panel inicia la orden 1 (queda con la operaria de la fórmula, E1)
-select produccion.accion('fabricacion', current_setting('t.f1')::uuid, 'iniciar');
+select produccion.accion('fabricacion', current_setting('t.f1')::uuid, 'iniciar', '00000000-0000-0000-0000-0000000000e1');
 select set_config('t.mp1', (select id::text from produccion.fabricacion_mp
   where fabricacion_id = current_setting('t.f1')::uuid and orden = 1), true);
 select set_config('t.mp2', (select id::text from produccion.fabricacion_mp
@@ -79,7 +79,7 @@ select set_config('t.f3', produccion.crear_fabricacion_formula(
   '{"tanque_id":"00000000-0000-0000-0000-0000000000c4","producto_id":"00000000-0000-0000-0000-0000000000d1",
     "litros":200,"lote":"TEST-17706"}',
   '[{"codigo":"MP-D","descripcion":"Agua","cantidad":200}]')->>'id', true);
-select produccion.accion('fabricacion', current_setting('t.f3')::uuid, 'iniciar');
+select produccion.accion('fabricacion', current_setting('t.f3')::uuid, 'iniciar', '00000000-0000-0000-0000-0000000000e1');
 select set_config('t.mp4', (select id::text from produccion.fabricacion_mp
   where fabricacion_id = current_setting('t.f3')::uuid and orden = 1), true);
 

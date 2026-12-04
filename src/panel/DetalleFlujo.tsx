@@ -11,6 +11,7 @@ import { Etapas } from '../ui/Etapas'
 import { Tanque } from '../ui/Tanque'
 import { ControlesOrden } from './ControlesOrden'
 import { useGestionOperarias } from './GestionOperarias'
+import { useIniciarFabricacion } from './IniciarFabricacion'
 import { Modal } from './Modal'
 import { useModoPanel } from './modo'
 import { OperariasOrden } from './OperariasOrden'
@@ -80,6 +81,15 @@ export function DetalleFlujo({
     activas,
     onCambio,
   })
+  // Una fabricación no se inicia sin fabricante (031): el panel pregunta quién la fabrica.
+  const [avisoInicio, setAvisoInicio] = useState<string | null>(null)
+  const iniciar = useIniciarFabricacion({
+    id: fila.id,
+    onHecho: (error) => {
+      setAvisoInicio(error)
+      onCambio()
+    },
+  })
   const enMarcha = esOperaria && (fila.estado === 'activo' || fila.estado === 'pausado')
   const botonesPropios = acciones.filter((a) => !(esOperaria && a === 'iniciar') && !(sinTanque && a === 'iniciar'))
   // Quien no es encargada pausa y reanuda por el panel (sin operaria); finalizar con operarias pide sus cantidades.
@@ -87,6 +97,12 @@ export function DetalleFlujo({
     esOperaria && (a === 'finalizar' ? activas.length > 0 || esEncargada : esEncargada && (a === 'pausar' || a === 'reanudar'))
 
   const tocar = (a: Accion) => {
+    if (esFab && a === 'iniciar') {
+      setConfirmando(null)
+      setAvisoInicio(null)
+      void iniciar.pedir()
+      return
+    }
     if (porOperaria(a)) {
       setConfirmando(null)
       void gestion.ejecutar(a as 'pausar' | 'reanudar' | 'finalizar')
@@ -174,6 +190,12 @@ export function DetalleFlujo({
       </div>
 
       {!habilitado && <p className="df-aviso">Sin conexión: las acciones vuelven cuando se reconecte.</p>}
+
+      {avisoInicio && (
+        <p className="aviso-panel" role="alert">
+          {avisoInicio}
+        </p>
+      )}
 
       {gestion.aviso && (
         <p className="aviso-panel" role="alert">
@@ -291,6 +313,7 @@ export function DetalleFlujo({
       )}
 
       {gestion.dialogos}
+      {iniciar.dialogo}
 
       {esFab && !esEncargada && (
         <div className="detalle-plegables">

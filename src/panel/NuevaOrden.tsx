@@ -100,6 +100,10 @@ export function NuevaOrden({
   const [pendiente, setPendiente] = useState<ArchivoInicial | null>(null)
   // Desde el PDF se pueden crear algunas y dejar otras con error: al cerrar hay que recargar igual.
   const algunaCreada = useRef(false)
+  // Fabricación recién creada a mano: la ventana ofrece cargarle el envasado antes de cerrar.
+  const [creada, setCreada] = useState<{ id: string; titulo: string } | null>(null)
+  // Fabricación a la que va el envasado que se carga después de crearla (PDF o a mano).
+  const [fabPreferida, setFabPreferida] = useState<string | undefined>(undefined)
 
   useEffect(() => {
     if (!abierta) return
@@ -111,6 +115,8 @@ export function NuevaOrden({
     setError(null)
     setConPdf(false)
     setPendiente(null)
+    setCreada(null)
+    setFabPreferida(undefined)
     algunaCreada.current = false
     cargarDatosOrden().then(setDatos, (e: unknown) => setError(mensajeError(e).texto))
   }, [abierta, tipoInicial, tanqueInicial, fabricacionInicial])
@@ -181,19 +187,42 @@ export function NuevaOrden({
       setError(mensajeError(r.error).texto)
       return
     }
+    if (tipo === 'fabricacion' && r.id) {
+      algunaCreada.current = true
+      setCreada({ id: r.id, titulo: `${nombreProducto(fab.producto_id)} · ${fab.litros.toLocaleString('es-UY')} ${unidadDeProducto(productoFab?.tipo)}` })
+      return
+    }
     onCreada()
   }
 
-  const operariasOpciones = (
+  // «Cargar envasado para esta fabricación»: Envasado con esa fabricación elegida, en el modo PDF
+  // (con «Cargar a mano» al lado). Los datos se recargan para que la fabricación nueva esté en la lista.
+  const cargarEnvasadoDe = (fabricacionId: string) => {
+    setCreada(null)
+    setFabPreferida(fabricacionId)
+    setTipo('envasado')
+    setEnv({ ...vacioEnv(), fabricacion_id: fabricacionId })
+    setTocados(new Set())
+    setPendiente(null)
+    setError(null)
+    setConPdf(true)
+    cargarDatosOrden().then(setDatos, (e: unknown) => setError(mensajeError(e).texto))
+  }
+
+  // La fabricación la inicia una fabricante; envasado y fraccionado, operarias (la base rechaza otro rol).
+  const opcionesDe = (rol: 'fabricante' | 'operaria') => (
     <>
       <option value="">— Sin asignar —</option>
-      {datos?.operarias.map((o) => (
-        <option key={o.empleado_id} value={o.empleado_id}>
-          {o.nombre}
-        </option>
-      ))}
+      {datos?.operarias
+        .filter((o) => o.rol === rol)
+        .map((o) => (
+          <option key={o.empleado_id} value={o.empleado_id}>
+            {o.nombre}
+          </option>
+        ))}
     </>
   )
+  const operariasOpciones = opcionesDe('operaria')
 
   return (
     <div className="modal-fondo" onClick={cerrar}>
@@ -221,6 +250,7 @@ export function NuevaOrden({
                 setTipo(t.id)
                 setPendiente(null)
                 setTocados(new Set())
+                setCreada(null)
               }}
             >
               {t.texto}
@@ -228,21 +258,25 @@ export function NuevaOrden({
           ))}
         </div>
 
-        <button type="button" className="boton boton-sec subir-formula-boton" onClick={() => setConPdf((v) => !v)} disabled={!datos}>
-          {conPdf ? 'Cargar a mano' : tipo === 'fabricacion' ? 'Subir PDF de fórmula' : 'Subir PDF'}
-        </button>
+        {!creada && (
+          <button type="button" className="boton boton-sec subir-formula-boton" onClick={() => setConPdf((v) => !v)} disabled={!datos}>
+            {conPdf ? 'Cargar a mano' : tipo === 'fabricacion' ? 'Subir PDF de fórmula' : 'Subir PDF'}
+          </button>
+        )}
 
         {conPdf && datos ? (
           tipo === 'fabricacion' ? (
             <SubirFormula
               key={`fab-${pendiente ? 'p' : ''}`}
               datos={datos}
-              onCreadas={onCreada}
+              // con todas creadas la ventana queda abierta: cada tarjeta ofrece cargar su envasado
+              onCreadas={() => {}}
               onAlgunaCreada={() => {
                 algunaCreada.current = true
               }}
               onOtroTipo={cambiarPestana}
               inicial={pendiente ?? undefined}
+              onCargarEnvasado={cargarEnvasadoDe}
             />
           ) : (
             <SubirEnvasado
@@ -255,8 +289,23 @@ export function NuevaOrden({
               }}
               onOtroTipo={cambiarPestana}
               inicial={pendiente ?? undefined}
+              fabricacionPreferida={tipo === 'envasado' ? fabPreferida : undefined}
             />
           )
+        ) : creada ? (
+          <section className="orden-creada" aria-labelledby="orden-creada-titulo">
+            <p id="orden-creada-titulo" role="status">
+              <span aria-hidden="true">✓</span> Fabricación creada · {creada.titulo}
+            </p>
+            <footer className="modal-pie">
+              <button type="button" className="boton boton-sec" onClick={cerrar}>
+                Listo
+              </button>
+              <button type="button" className="boton" onClick={() => cargarEnvasadoDe(creada.id)}>
+                Cargar envasado para esta fabricación
+              </button>
+            </footer>
+          </section>
         ) : (
           <form
             className="formulario"
@@ -331,13 +380,13 @@ export function NuevaOrden({
                     onChange={(e) => setFab({ ...fab, vencimiento: opcional(e.target.value) })}
                   />
                 </Campo>
-                <Campo id="o-operaria" etiqueta="Operaria (opcional)">
+                <Campo id="o-operaria" etiqueta="Fabricante (opcional)">
                   <select
                     id="o-operaria"
                     value={fab.operaria_id ?? ''}
                     onChange={(e) => setFab({ ...fab, operaria_id: opcional(e.target.value) })}
                   >
-                    {operariasOpciones}
+                    {opcionesDe('fabricante')}
                   </select>
                 </Campo>
                 <CasillaPrioridad marcada={!!fab.prioritaria} onCambio={(v) => setFab({ ...fab, prioritaria: v })} />

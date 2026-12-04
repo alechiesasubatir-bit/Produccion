@@ -30,7 +30,7 @@ insert into _tap (l) select is(
 
 -- 2. edición → evento editar con lo cambiado; un cambio de estado por accion() no suma editar
 update produccion.fabricaciones set lote = 'L-2' where id = current_setting('t.fab')::uuid;
-select produccion.accion('fabricacion', current_setting('t.fab')::uuid, 'iniciar');
+select produccion.accion('fabricacion', current_setting('t.fab')::uuid, 'iniciar', '00000000-0000-0000-0000-0000000000e1');
 insert into _tap (l) select is(
   (select string_agg(datos->>'lote', ',') from produccion.eventos
    where entidad_id = current_setting('t.fab')::uuid and accion = 'editar'),

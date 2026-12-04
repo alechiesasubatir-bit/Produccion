@@ -64,6 +64,10 @@ export function buscarProducto(
   return { producto: undefined, aproximada: false, parecidos: c ? c.ambiguas.map((x) => x.p.nombre) : [] }
 }
 
+// La fabricación recién creada (si es de ese granel) manda; si no, la única abierta de ese granel.
+const destinoPorDefecto = (abiertas: Abierta[], preferida?: string) =>
+  abiertas.find((f) => f.id === preferida)?.id ?? (abiertas.length === 1 ? abiertas[0].id : '')
+
 function nuevaTarjeta(
   lote: string,
   bloque: BloqueDocumento,
@@ -71,6 +75,7 @@ function nuevaTarjeta(
   productos: DatosOrden['productos'],
   duplicados: Set<string>,
   previos: Map<string, string>,
+  preferida?: string,
 ): Tarjeta {
   const g = bloque.granel
   const { producto, aproximada, parecidos } = g
@@ -89,7 +94,7 @@ function nuevaTarjeta(
     cantidad: bloque.producto.cantidad,
     etiquetar: false,
     etiqueta_id: null,
-    destino: abiertas.length === 1 ? abiertas[0].id : '',
+    destino: destinoPorDefecto(abiertas, preferida),
     stock: { tanque_id: '', litros: null, lote: '' },
     granelCreado: null,
     duplicado: duplicados.has(lote.trim()),
@@ -108,6 +113,7 @@ export function SubirEnvasado({
   onAlgunaCreada,
   onOtroTipo,
   inicial,
+  fabricacionPreferida,
 }: {
   datos: DatosOrden
   tipo: Tipo
@@ -119,6 +125,8 @@ export function SubirEnvasado({
   onOtroTipo?: OtroTipo
   /** Archivo que llegó desde otra pestaña, con el aviso de por qué. */
   inicial?: ArchivoInicial
+  /** Fabricación recién creada en esta ventana: las tarjetas de su granel van a ella. */
+  fabricacionPreferida?: string
 }) {
   const enLinea = useEnLinea()
   const [leyendo, setLeyendo] = useState(false)
@@ -186,7 +194,7 @@ export function SubirEnvasado({
       }
       setCreadas([])
       setUsados({})
-      setTarjetas(propios.map(([lote, b]) => nuevaTarjeta(lote, b, datos, productos, duplicados, previos)))
+      setTarjetas(propios.map(([lote, b]) => nuevaTarjeta(lote, b, datos, productos, duplicados, previos, fabricacionPreferida)))
     } catch {
       setError(SIN_LEER)
     } finally {
@@ -205,7 +213,7 @@ export function SubirEnvasado({
   const todasAbiertas = [...datos.fabricacionesAbiertas, ...creadas]
   const elegirGranel = (i: number, productoId: string) => {
     const abiertas = todasAbiertas.filter((f) => f.producto_id === productoId)
-    actualizar(i, { producto_id: productoId, aproximada: false, destino: abiertas.length === 1 ? abiertas[0].id : '' })
+    actualizar(i, { producto_id: productoId, aproximada: false, destino: destinoPorDefecto(abiertas, fabricacionPreferida) })
   }
 
   const sinAsignar = (f: Abierta) => f.sinAsignar - (usados[f.id] ?? 0)

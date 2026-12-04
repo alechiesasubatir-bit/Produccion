@@ -167,7 +167,7 @@ insert into _tap (l) select is(
   (select estado from produccion.fabricaciones where id = '00000000-0000-0000-0000-0000000001b4'),
   'VENCIMIENTO_FALTA/cola', 'fabricación sin plazo desde la tablet: VENCIMIENTO_FALTA');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-select set_config('t.r', produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000001b4', 'iniciar')::text, true);
+select set_config('t.r', produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000001b4', 'iniciar', '00000000-0000-0000-0000-0000000000e1')::text, true);
 insert into _tap (l) select is(
   (current_setting('t.r')::jsonb->>'ok') || '/' ||
   coalesce((select vencimiento::text from produccion.fabricaciones where id = '00000000-0000-0000-0000-0000000001b4'), 'null'),

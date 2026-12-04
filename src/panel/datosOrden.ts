@@ -31,7 +31,8 @@ export type DatosOrden = {
   productos: { id: string; nombre: string; color: string; codigo: string | null; tipo?: string | null }[]
   presentaciones: { id: string; nombre: string; litros_equiv: number }[]
   etiquetas: { id: string; nombre: string }[]
-  operarias: { empleado_id: string; nombre: string }[]
+  /** Activas con su rol: la fabricación la inicia una fabricante; envasado y fraccionado, operarias (031). */
+  operarias: { empleado_id: string; nombre: string; rol: string }[]
   /** Litros ya comprometidos por envasados en cola/activos/pausados, por fabricación. */
   asignados: Record<string, number>
   /** Velocidades históricas para estimar el tiempo de la orden. */
@@ -127,7 +128,7 @@ export async function cargarDatosOrden(): Promise<DatosOrden> {
       db.from('presentaciones').select('id, nombre, litros_equiv').eq('activo', true).order('nombre'),
     ),
     filas<DatosOrden['etiquetas'][number]>(db.from('etiquetas').select('id, nombre').eq('activo', true).order('nombre')),
-    filas<DatosOrden['operarias'][number]>(db.from('v_operarias').select('empleado_id, nombre').order('nombre')),
+    filas<DatosOrden['operarias'][number]>(db.from('v_operarias').select('empleado_id, nombre, rol').order('nombre')),
     filas<{ fabricacion_id: string | null; cantidad: number; presentaciones: { litros_equiv: number } | null }>(
       db.from('envasados').select('fabricacion_id, cantidad, presentaciones(litros_equiv)').in('estado', ['cola', 'activo', 'pausado']),
     ),
@@ -163,9 +164,14 @@ const TABLA = { fabricacion: 'fabricaciones', envasado: 'envasados', fraccionado
 export async function crearOrden(
   tipo: keyof typeof TABLA,
   datos: NuevaFabricacion | Omit<NuevoEnvasado, 'etiquetar'> | Omit<NuevoFraccionado, 'etiquetar'>,
-): Promise<{ error: unknown }> {
-  const fila = tipo === 'fabricacion' ? { ...datos, tanque_id: tanqueParaGuardar((datos as NuevaFabricacion).tanque_id) } : datos
-  const { error } = await db.from(TABLA[tipo]).insert(fila as never)
+): Promise<{ error: unknown; id?: string }> {
+  if (tipo === 'fabricacion') {
+    // la fabricación devuelve su id: desde ahí se le carga el envasado sin cerrar la ventana
+    const fila = { ...datos, tanque_id: tanqueParaGuardar((datos as NuevaFabricacion).tanque_id) }
+    const { data, error } = await db.from('fabricaciones').insert(fila as never).select('id').single()
+    return { error, id: (data as { id?: string } | null)?.id }
+  }
+  const { error } = await db.from(TABLA[tipo]).insert(datos as never)
   return { error }
 }
 

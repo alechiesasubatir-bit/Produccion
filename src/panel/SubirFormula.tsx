@@ -19,6 +19,8 @@ type Tarjeta = {
   // hasta que la encargada lo confirme o elija otro, no se le asigna el código del PDF.
   aproximada: boolean
   estado: 'pendiente' | 'creando' | 'creada'
+  /** Id de la fabricación una vez creada: para cargarle el envasado. */
+  creadaId: string | null
   error: string | null
   tocados: Set<string>
 }
@@ -89,6 +91,7 @@ function nuevaTarjeta(formula: Formula, productos: DatosOrden['productos']): Tar
     parecidos,
     aproximada,
     estado: 'pendiente',
+    creadaId: null,
     error: null,
     tocados: new Set(),
   }
@@ -102,6 +105,7 @@ export function SubirFormula({
   onAlgunaCreada,
   onOtroTipo,
   inicial,
+  onCargarEnvasado,
 }: {
   datos: DatosOrden
   /** Todas las tarjetas quedaron creadas. */
@@ -112,6 +116,8 @@ export function SubirFormula({
   onOtroTipo?: OtroTipo
   /** Archivo que llegó desde otra pestaña, con el aviso de por qué. */
   inicial?: ArchivoInicial
+  /** «Cargar envasado para esta fabricación» en cada tarjeta creada. */
+  onCargarEnvasado?: (fabricacionId: string) => void
 }) {
   const enLinea = useEnLinea()
   const [leyendo, setLeyendo] = useState(false)
@@ -192,7 +198,7 @@ export function SubirFormula({
   const crear = async (i: number, t: Tarjeta) => {
     actualizar(i, { estado: 'creando', error: null })
     const r = await crearFabricacionFormula({ ...t.fab, lote: t.fab.lote.trim() }, t.formula.mp)
-    actualizar(i, r.ok ? { estado: 'creada', error: null } : { estado: 'pendiente', error: r.texto })
+    actualizar(i, r.ok ? { estado: 'creada', creadaId: r.id, error: null } : { estado: 'pendiente', error: r.texto })
     if (r.ok) onAlgunaCreada?.()
   }
 
@@ -374,14 +380,14 @@ export function SubirFormula({
                 {ver('vencimiento') && <span className="campo-error">{ver('vencimiento')}</span>}
               </div>
               <div className="campo">
-                <label htmlFor={`${id}-operaria`}>Operaria (opcional)</label>
+                <label htmlFor={`${id}-operaria`}>Fabricante (opcional)</label>
                 <select
                   id={`${id}-operaria`}
                   value={t.fab.operaria_id ?? ''}
                   onChange={(ev) => cambiar(i, { operaria_id: opcional(ev.target.value) })}
                 >
                   <option value="">— Sin asignar —</option>
-                  {datos.operarias.map((o) => (
+                  {datos.operarias.filter((o) => o.rol === 'fabricante').map((o) => (
                     <option key={o.empleado_id} value={o.empleado_id}>
                       {o.nombre}
                     </option>
@@ -395,6 +401,13 @@ export function SubirFormula({
               <p className="aviso-panel" role="alert">
                 {t.error}
               </p>
+            )}
+            {t.estado === 'creada' && t.creadaId && onCargarEnvasado && (
+              <div className="formula-acciones">
+                <button type="button" className="boton" onClick={() => onCargarEnvasado(t.creadaId as string)}>
+                  Cargar envasado para esta fabricación
+                </button>
+              </div>
             )}
             {t.estado !== 'creada' && (
               <div className="formula-acciones">

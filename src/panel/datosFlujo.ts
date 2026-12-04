@@ -19,3 +19,14 @@ export async function cargarCandidatas(): Promise<Candidata[]> {
   ])
   return candidatasDe(personas, flujo)
 }
+
+// Fabricantes activas, para elegir quién inicia una fabricación desde el panel (031).
+export async function cargarFabricantes(): Promise<Candidata[]> {
+  const personas = await fetchAll<{ empleado_id: string; nombre: string; rol: string; activo: boolean }>((from, to) =>
+    db.from('v_operarias').select('empleado_id, nombre, rol, activo').range(from, to),
+  )
+  return personas
+    .filter((p) => p.rol === 'fabricante' && p.activo !== false)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+    .map((p) => ({ empleado_id: p.empleado_id, nombre: p.nombre, ocupadaEn: null }))
+}

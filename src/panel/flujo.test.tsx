@@ -15,6 +15,8 @@ const m = vi.hoisted(() => ({
   registrarControl: vi.fn(),
   asignarTanque: vi.fn(),
   ordenarCola: vi.fn(),
+  ejecutarAccion: vi.fn(),
+  cargarFabricantes: vi.fn(),
   recargar: vi.fn(),
   canales: {} as Record<string, string[]>,
 }))
@@ -25,6 +27,11 @@ vi.mock('../lib/acciones', () => ({
   registrarControl: m.registrarControl,
   asignarTanque: m.asignarTanque,
   ordenarCola: m.ordenarCola,
+  ejecutarAccion: m.ejecutarAccion,
+}))
+vi.mock('./datosFlujo', async (original) => ({
+  ...(await original<typeof import('./datosFlujo')>()),
+  cargarFabricantes: m.cargarFabricantes,
 }))
 vi.mock('./datosAsignarTanque', () => ({
   cargarTanques: () =>
@@ -355,14 +362,44 @@ describe('Flujo', () => {
   })
 
   it('si la acción falla muestra el motivo y recarga', async () => {
-    m.accionPanel.mockResolvedValue({ ok: false, codigo: 'TRANSICION_INVALIDA', texto: 'Esta tarea ya la inició Laura Paz a las 10:15.' })
+    m.accionPanel.mockResolvedValue({ ok: false, codigo: 'TRANSICION_INVALIDA', texto: 'Esta tarea ya la pausó Laura Paz a las 10:15.' })
+    m.recargar.mockClear()
+    m.filas = [fila({ estado: 'fabricando', corriendo: true })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    await abrir()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Pausar' })))
+    expect(screen.getByRole('alert')).toHaveTextContent('Laura Paz a las 10:15')
+    expect(m.recargar).toHaveBeenCalled()
+  })
+
+  it('iniciar una fabricación pregunta quién la fabrica (solo fabricantes) y la inicia a su nombre (031)', async () => {
+    m.cargarFabricantes.mockReset().mockResolvedValue([{ empleado_id: 'E1', nombre: 'Laura Paz', ocupadaEn: null }])
+    m.ejecutarAccion.mockReset().mockResolvedValue({ ok: true, fabricacionCerrada: false })
+    m.accionPanel.mockReset()
     m.recargar.mockClear()
     m.filas = [fila()]
     render(<MemoryRouter><Flujo /></MemoryRouter>)
     await abrir()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Iniciar' })))
-    expect(screen.getByRole('alert')).toHaveTextContent('Laura Paz a las 10:15')
+    const dialogo = screen.getByRole('dialog', { name: '¿Quién la fabrica?' })
+    fireEvent.click(within(dialogo).getByRole('radio', { name: /Laura Paz/ }))
+    await act(async () => fireEvent.click(within(dialogo).getByRole('button', { name: 'Confirmar' })))
+    expect(m.ejecutarAccion).toHaveBeenCalledWith({ entidad: 'fabricacion', id: (m.filas[0] as FilaFlujo).id, accion: 'iniciar', empleadoId: 'E1' })
+    expect(m.accionPanel).not.toHaveBeenCalled()
     expect(m.recargar).toHaveBeenCalled()
+  })
+
+  it('sin fabricantes activas lo dice y no inicia nada', async () => {
+    m.cargarFabricantes.mockReset().mockResolvedValue([])
+    m.ejecutarAccion.mockReset()
+    m.filas = [fila()]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    await abrir()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Iniciar' })))
+    const dialogo = screen.getByRole('dialog', { name: '¿Quién la fabrica?' })
+    expect(within(dialogo).getByText(/No hay fabricantes activas/)).toBeInTheDocument()
+    expect(within(dialogo).getByRole('button', { name: 'Confirmar' })).toBeDisabled()
+    expect(m.ejecutarAccion).not.toHaveBeenCalled()
   })
 
   it('barra de avance contra el tiempo estimado', async () => {

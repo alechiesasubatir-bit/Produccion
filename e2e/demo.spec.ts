@@ -30,6 +30,11 @@ test('demo pública: sin usuario, en vivo, se puede tocar y no sale a la red', a
   // la tarjeta es compacta: las acciones están en el detalle que abre al tocarla
   await tarjeta.getByRole('button', { name: /^Ver detalle de / }).click()
   await page.getByRole('dialog', { name: /^Detalle de / }).getByRole('button', { name: 'Iniciar' }).click()
+  // sin fabricante no se inicia (031): el panel pregunta quién la fabrica
+  const quien = page.getByRole('dialog', { name: '¿Quién la fabrica?' })
+  await quien.getByRole('radio', { disabled: false }).first().check()
+  await quien.getByRole('button', { name: 'Confirmar' }).click()
+  await expect(quien).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('region', { name: 'Fabricando' }).getByRole('article', { name: nombre })).toBeVisible()
 
@@ -239,6 +244,7 @@ test('demo: una fabricación queda en cola sin tanque y después se le asigna un
   await d.getByLabel('Litros').fill('600')
   await d.getByLabel('Lote').fill('L-SIN-TANQUE')
   await d.getByRole('button', { name: 'Crear orden' }).click()
+  await d.getByRole('button', { name: 'Listo' }).click()
   await expect(d).toHaveCount(0)
 
   const tarjeta = page.getByRole('article').filter({ hasText: 'Sin tanque' }).first()
@@ -282,6 +288,7 @@ test('demo: una fabricación con «Prioridad alta» entra primera en la cola y s
   await d.getByLabel('Lote').fill('L-ALTA')
   await d.getByRole('checkbox', { name: /Prioridad alta/ }).check()
   await d.getByRole('button', { name: 'Crear orden' }).click()
+  await d.getByRole('button', { name: 'Listo' }).click()
   await expect(d).toHaveCount(0)
 
   const cola = page.getByRole('region', { name: 'Cola' })
@@ -311,4 +318,24 @@ test('demo: una fabricación con «Prioridad alta» entra primera en la cola y s
   await page.getByRole('button', { name: 'Pausa', exact: true }).click()
   await expect(tarjetas.nth(1)).toHaveAttribute('aria-label', primera)
   await page.screenshot({ path: 'test-results/demo-cola-arrastre-1440.png' })
+})
+
+test('demo: al crear una fabricación se le carga el envasado desde la misma ventana (PDF o a mano)', async ({ page }) => {
+  await page.goto('demo')
+  await page.getByRole('button', { name: 'Pausa', exact: true }).click()
+  await page.getByRole('button', { name: '+ Nueva orden' }).click()
+  const d = page.getByRole('dialog', { name: 'Nueva orden' })
+  await d.getByLabel('Tanque').selectOption('sin-tanque')
+  await d.getByLabel('Producto').selectOption({ index: 1 })
+  await d.getByLabel('Litros').fill('600')
+  await d.getByLabel('Lote').fill('L-CON-ENV')
+  await d.getByRole('button', { name: 'Crear orden' }).click()
+  await expect(d.getByRole('status')).toContainText('Fabricación creada')
+  await page.screenshot({ path: 'test-results/demo-fabricacion-creada-1440.png' })
+  await d.getByRole('button', { name: 'Cargar envasado para esta fabricación' }).click()
+  await expect(d.getByRole('group', { name: 'Tipo de orden' }).getByRole('button', { name: 'Envasado', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(d.getByLabel('PDF de envasado')).toBeAttached()
+  await d.getByRole('button', { name: 'Cargar a mano' }).click()
+  await expect(d.getByLabel('Fabricación a envasar').locator('option:checked')).toContainText('L-CON-ENV')
+  await page.screenshot({ path: 'test-results/demo-envasado-de-fabricacion-1440.png' })
 })

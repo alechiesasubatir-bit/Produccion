@@ -16,6 +16,7 @@ export type CodigoError =
   | 'MP_INCOMPLETA'
   | 'VENCIMIENTO_FALTA'
   | 'OPERARIA_REQUERIDA'
+  | 'FABRICANTE_REQUERIDA'
   | 'LOTE_DUPLICADO'
   | 'DATOS_INVALIDOS'
   | 'YA_PARTICIPA'
@@ -55,6 +56,7 @@ const TEXTOS: Record<CodigoError, (detalle: string | null) => string> = {
   NOMBRE_DUPLICADO: () => 'Ya existe uno con ese nombre.',
   MP_INCOMPLETA: (d) => `Faltan ${d ?? 'algunas'} MP por completar.`,
   VENCIMIENTO_FALTA: () => 'Falta la fecha de vencimiento: cargala para iniciar.',
+  FABRICANTE_REQUERIDA: () => 'Para iniciar una fabricación hace falta una fabricante: elegí quién la fabrica.',
   OPERARIA_REQUERIDA: () => 'Para iniciar hace falta una operaria: asignala en la orden o que la tome desde la tablet.',
   LOTE_DUPLICADO: () => 'Ya existe una fabricación con ese lote.',
   DATOS_INVALIDOS: () => 'Faltan datos o hay datos inválidos en la orden.',

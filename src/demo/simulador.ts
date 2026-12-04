@@ -184,7 +184,8 @@ export type Simulador = {
   consultar(tabla: string): Fila[]
   /** Como la RPC accion(). Sin `empleadoId` es la encargada desde el panel (no exige cantidades). */
   accion(entidad: Entidad, id: string, accion: Accion, empleadoId?: string | null, cantidades?: CantidadDeclarada[] | null, registra?: string | null): ResultadoAccion
-  insertar(tabla: string, datos: Fila): void
+  /** Devuelve el id de la fila creada (las tablas con id generado). */
+  insertar(tabla: string, datos: Fila): string | null
   /** Como la RPC crear_fabricacion_formula: la fabricación y su checklist de MP, todo o nada. */
   crearFormula(fab: Fila, mp: Fila[]): { ok: true; id: string } | Rechazo
   /** Como la RPC cargar_mp (en la demo no hay PIN real: cualquier operaria puede cargar). */
@@ -344,6 +345,7 @@ export function crearSimulador(opts: {
         : (posiciones.length ? Math.max(...posiciones) : 0) + 1
       fabs.push(f)
       evento('fabricacion', f.id, 'crear')
+      return f.id
     } else if (tabla === 'envasados') {
       const e: Env = {
         ...base,
@@ -364,6 +366,7 @@ export function crearSimulador(opts: {
       }
       envs.push(e)
       evento('envasado', e.id, 'crear')
+      return e.id
     } else if (tabla === 'fraccionados') {
       const x: Frac = {
         ...base,
@@ -381,6 +384,7 @@ export function crearSimulador(opts: {
       }
       fracs.push(x)
       evento('fraccionado', x.id, 'crear')
+      return x.id
     } else if (tabla === 'etiquetas') {
       const nombre = String(d.nombre ?? '').trim()
       if (etiquetas.some((e) => e.nombre === nombre)) throw new Error('duplicate key value violates unique constraint "etiquetas_nombre_key"')
@@ -388,6 +392,7 @@ export function crearSimulador(opts: {
     } else {
       throw new Error(`La demo no guarda en ${tabla}`)
     }
+    return null
   }
 
   function crearFormula(d: Fila, lista: Fila[]): { ok: true; id: string } | Rechazo {
