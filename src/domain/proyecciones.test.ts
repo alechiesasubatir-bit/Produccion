@@ -13,5 +13,6 @@ describe('proyecciones', () => {
   it('texto', () => {
     expect(textoProyeccion(80, 7.5, 'L')).toBe('~80 min (histórico 7,5 L/min)')
     expect(textoProyeccion(0.4, 20, 'u')).toBe('~1 min (histórico 20 u/min)')
+    expect(textoProyeccion(80, 7.5, 'kg')).toBe('~80 min (histórico 7,5 kg/min)')
   })
 })

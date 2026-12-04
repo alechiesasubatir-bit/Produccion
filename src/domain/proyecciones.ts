@@ -10,7 +10,7 @@ function proyeccion(cantidad: number, std: Velocidad): number | null {
 export const proyeccionFabricacion = (litros: number, std: Velocidad) => proyeccion(litros, std)
 export const proyeccionEnvasado = (cantidad: number, std: Velocidad) => proyeccion(cantidad, std)
 
-export function textoProyeccion(minutos: number, velocidad: number, unidad: 'L' | 'u'): string {
+export function textoProyeccion(minutos: number, velocidad: number, unidad: 'L' | 'kg' | 'u'): string {
   const v = velocidad.toLocaleString('es-UY', { maximumFractionDigits: 1 })
   return `~${Math.max(1, Math.round(minutos))} min (histórico ${v} ${unidad}/min)`
 }

@@ -1,3 +1,4 @@
+import { unidadDeProducto } from '../domain/unidades'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   validarEnvasado,
@@ -305,7 +306,7 @@ export function NuevaOrden({
                     }}
                   />
                 </Campo>
-                {minFab !== null && stdFab && <p className="proyeccion">{textoProyeccion(minFab, stdFab.velocidad, 'L')}</p>}
+                {minFab !== null && stdFab && <p className="proyeccion">{textoProyeccion(minFab, stdFab.velocidad, unidadDeProducto(productoFab?.tipo))}</p>}
                 <Campo id="o-lote" etiqueta="Lote">
                   <input id="o-lote" value={fab.lote} onChange={(e) => setFab({ ...fab, lote: e.target.value })} />
                 </Campo>

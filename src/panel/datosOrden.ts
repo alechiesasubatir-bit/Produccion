@@ -27,7 +27,7 @@ export type TanqueOrden = {
 
 export type DatosOrden = {
   tanques: TanqueOrden[]
-  productos: { id: string; nombre: string; color: string; codigo: string | null }[]
+  productos: { id: string; nombre: string; color: string; codigo: string | null; tipo?: string | null }[]
   presentaciones: { id: string; nombre: string; litros_equiv: number }[]
   etiquetas: { id: string; nombre: string }[]
   operarias: { empleado_id: string; nombre: string }[]
@@ -69,7 +69,7 @@ export type TipoProducto = 'liquido' | 'denso' | 'polvo'
 // Producto nuevo creado desde una tarjeta del PDF (no estaba en el catálogo o tenía otro nombre).
 export async function crearProducto(p: { nombre: string; tipo: TipoProducto; codigo: string | null }): Promise<Resultado<{ producto: ProductoOrden }>> {
   try {
-    const { data, error } = await db.from('productos').insert(p).select('id, nombre, color, codigo').single()
+    const { data, error } = await db.from('productos').insert(p).select('id, nombre, color, codigo, tipo').single()
     if (error || !data) return { ok: false, ...mensajeError(error) }
     return { ok: true, producto: data as ProductoOrden }
   } catch (e) {
@@ -112,7 +112,7 @@ export async function cargarDatosOrden(): Promise<DatosOrden> {
     filas<TanqueOrden>(
       db.from('v_tanque_estado').select('tanque_id, codigo, capacidad_l, estado, fabricacion_id, producto, litros_restantes').order('orden'),
     ),
-    filas<DatosOrden['productos'][number]>(db.from('productos').select('id, nombre, color, codigo').eq('activo', true).order('nombre')),
+    filas<DatosOrden['productos'][number]>(db.from('productos').select('id, nombre, color, codigo, tipo').eq('activo', true).order('nombre')),
     filas<DatosOrden['presentaciones'][number]>(
       db.from('presentaciones').select('id, nombre, litros_equiv').eq('activo', true).order('nombre'),
     ),

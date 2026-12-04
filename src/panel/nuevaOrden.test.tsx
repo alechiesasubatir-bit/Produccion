@@ -14,12 +14,18 @@ const datos: DatosOrden = {
     { tanque_id: 't3', codigo: 'T-03', capacidad_l: 2000, estado: 'para_envasar', fabricacion_id: 'fab3', producto: 'Lavandina', litros_restantes: 300 },
     { tanque_id: 't4', codigo: 'T-04', capacidad_l: 2000, estado: 'libre', fabricacion_id: null, producto: null, litros_restantes: null },
   ],
-  productos: [{ id: 'p1', nombre: 'Lavandina', color: '#0284c7', codigo: null }],
+  productos: [
+    { id: 'p1', nombre: 'Lavandina', color: '#0284c7', codigo: null, tipo: 'liquido' },
+    { id: 'p2', nombre: 'Cloro-test', color: '#65a30d', codigo: null, tipo: 'polvo' },
+  ],
   presentaciones: [{ id: 'pr1', nombre: '5L', litros_equiv: 5 }],
   etiquetas: [{ id: 'et1', nombre: 'Etiqueta test' }],
   operarias: [{ empleado_id: 'E1', nombre: 'Laura Paz' }],
   asignados: { fab3: 200 },
-  estandares: [{ entidad: 'fabricacion', clave: 'Lavandina', velocidad: 7.5, muestras: 2, litros_hora_std: null }],
+  estandares: [
+    { entidad: 'fabricacion', clave: 'Lavandina', velocidad: 7.5, muestras: 2, litros_hora_std: null },
+    { entidad: 'fabricacion', clave: 'Cloro-test', velocidad: 7.5, muestras: 2, litros_hora_std: null },
+  ],
   lotesAbiertos: [],
   fabricacionesAbiertas: [],
 }
@@ -149,6 +155,13 @@ describe('NuevaOrden · proyección', () => {
     cambiar('Producto', 'p1')
     cambiar('Litros', '600')
     expect(screen.getByText('~80 min (histórico 7,5 L/min)')).toBeInTheDocument()
+  })
+  it('un polvo se proyecta en kg/min', async () => {
+    await abrir()
+    cambiar('Tanque', 't1')
+    cambiar('Producto', 'p2')
+    cambiar('Litros', '600')
+    expect(screen.getByText('~80 min (histórico 7,5 kg/min)')).toBeInTheDocument()
   })
 })
 
