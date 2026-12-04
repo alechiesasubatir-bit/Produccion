@@ -19,8 +19,15 @@ export async function cargarFabricacion(fabricacionId: string): Promise<DatosFab
 export async function cargarRecorrido(fabricacionId: string): Promise<EventoRecorrido[]> {
   const envasados = await db.from('envasados').select('id').eq('fabricacion_id', fabricacionId)
   if (envasados.error) throw envasados.error
-  const ids = [fabricacionId, ...(envasados.data ?? []).map((e) => e.id)]
+  return eventosDe([fabricacionId, ...(envasados.data ?? []).map((e) => e.id)])
+}
 
+// Recorrido de cualquier orden: la fabricación con sus envasados; el envasado o fraccionado, solo.
+export function cargarRecorridoOrden(entidad: Entidad, id: string): Promise<EventoRecorrido[]> {
+  return entidad === 'fabricacion' ? cargarRecorrido(id) : eventosDe([id])
+}
+
+async function eventosDe(ids: string[]): Promise<EventoRecorrido[]> {
   const [eventos, operarias] = await Promise.all([
     db.from('eventos').select('at, accion, empleado_id, usuario_id, entidad, datos').in('entidad_id', ids).order('at'),
     db.from('v_nombres_operarias').select('empleado_id, nombre'),

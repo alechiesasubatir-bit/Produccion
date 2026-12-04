@@ -1,15 +1,20 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { filaH } from '../../test/fabricas'
 import { Historial } from './Historial'
 
-const m = vi.hoisted(() => ({ cargar: vi.fn(), descargar: vi.fn() }))
+const m = vi.hoisted(() => ({ cargar: vi.fn(), descargar: vi.fn(), recorrido: vi.fn(), navegar: vi.fn() }))
 
 vi.mock('./datosHistorial', () => ({ cargarHistorial: m.cargar }))
 vi.mock('../../domain/csv', async (original) => ({
   ...(await original<typeof import('../../domain/csv')>()),
   descargarCSV: m.descargar,
+}))
+vi.mock('../datosTanque', () => ({ cargarRecorridoOrden: m.recorrido }))
+vi.mock('react-router-dom', async (original) => ({
+  ...(await original<typeof import('react-router-dom')>()),
+  useNavigate: () => m.navegar,
 }))
 vi.mock('../TablaMp', () => ({ TablaMp: (p: { fabricacionId: string }) => <p>{`mp de ${p.fabricacionId}`}</p> }))
 
@@ -18,6 +23,11 @@ const filas = [
   filaH({ producto: 'Cloro', min_efectivos: 90, dia: '2026-10-15' }),
   filaH({ producto: 'Detergente', min_efectivos: 60, dia: '2026-10-20' }),
 ]
+
+async function abrirFicha(fila: HTMLElement) {
+  await act(async () => fireEvent.click(fila))
+  return screen.getByRole('dialog')
+}
 
 async function montar() {
   render(
@@ -34,6 +44,8 @@ describe('Historial', () => {
     vi.setSystemTime(new Date('2026-10-15T12:00:00-03:00'))
     m.cargar.mockReset().mockResolvedValue(filas)
     m.descargar.mockReset()
+    m.recorrido.mockReset().mockResolvedValue([])
+    m.navegar.mockReset()
   })
   afterEach(() => vi.useRealTimers())
 
@@ -140,7 +152,7 @@ describe('Historial', () => {
     for (const col of ['pH', 'Densidad', 'Viscosidad', 'Perfume', 'Visual', 'Liberó', 'Fecha liberación']) expect(f2[cab.indexOf(col)]).toBe('')
   })
 
-  it('envasado sin tanque muestra «—» y el detalle lista lote del documento y consumibles con quién y cuándo', async () => {
+  it('envasado sin tanque muestra «—»; su ficha lista lote del documento y consumibles con quién y cuándo', async () => {
     m.cargar.mockResolvedValue([
       filaH({
         entidad: 'envasado',
@@ -156,27 +168,92 @@ describe('Historial', () => {
     await montar()
     const fila = screen.getAllByRole('row')[1]
     expect(within(fila).getAllByRole('cell')[6]).toHaveTextContent('—')
-    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle' }))
-    const det = document.querySelector('.fila-detalle') as HTMLElement
-    expect(within(det).getByText(/DOC-77/)).toBeInTheDocument()
-    expect(within(det).getByText('ENV-1').closest('li')).toHaveTextContent(/L-9/)
-    expect(within(det).getByText('ENV-1').closest('li')).toHaveTextContent(/Ana/)
-    expect(within(det).getByText('TAP-2').closest('li')).toHaveTextContent('sin lote')
-    fireEvent.click(screen.getByRole('button', { name: 'Ocultar detalle' }))
-    expect(document.querySelector('.fila-detalle')).toBeNull()
+    const ficha = await abrirFicha(fila)
+    expect(within(ficha).getByText('DOC-77')).toBeInTheDocument()
+    expect(within(ficha).getByText('ENV-1').closest('tr')).toHaveTextContent(/L-9/)
+    expect(within(ficha).getByText('ENV-1').closest('tr')).toHaveTextContent(/Ana/)
+    expect(within(ficha).getByText('TAP-2').closest('tr')).toHaveTextContent('sin lote')
+    expect(m.recorrido).toHaveBeenCalledWith('envasado', expect.any(String))
+    // un envasado no tiene MP ni parámetros de liberación
+    expect(within(ficha).queryByRole('heading', { name: 'Materias primas' })).toBeNull()
+    expect(within(ficha).queryByRole('heading', { name: 'Parámetros de liberación' })).toBeNull()
   })
 
-  it('fabricación de stock muestra «Granel de stock» en el detalle', async () => {
+  it('fabricación de stock dice «Granel de stock» en la ficha', async () => {
     m.cargar.mockResolvedValue([filaH({ origen: 'stock' })])
     await montar()
-    fireEvent.click(screen.getByRole('button', { name: 'Ver detalle' }))
-    expect(screen.getByText('Granel de stock')).toBeInTheDocument()
+    const ficha = await abrirFicha(screen.getAllByRole('row')[1])
+    expect(within(ficha).getByText('Granel de stock')).toBeInTheDocument()
   })
 
-  it('un envasado cargado a mano (sin documento ni consumibles) no ofrece «Ver detalle»', async () => {
-    m.cargar.mockResolvedValue([filaH({ entidad: 'envasado', estado: 'finalizado', lote_doc: null, consumibles: [] })])
+  it('la ficha de una fabricación trae cifras, operarias, liberación, MP y recorrido', async () => {
+    m.recorrido.mockResolvedValue([
+      { at: '2026-10-21T10:00:00Z', accion: 'iniciar', quien: 'Laura Paz', entidad: 'fabricacion' },
+      { at: '2026-10-21T10:20:00Z', accion: 'pausar', quien: 'Laura Paz', entidad: 'fabricacion' },
+      { at: '2026-10-21T10:30:00Z', accion: 'reanudar', quien: 'Laura Paz', entidad: 'fabricacion' },
+    ])
+    const f = filaH({
+      producto: 'Detergente Clásico',
+      litros: 1200,
+      min_efectivos: 50,
+      min_pausa: 10,
+      lote: 'L-12',
+      participaciones: [
+        { empleado_id: 'e1', nombre: 'Laura Paz', desde: '2026-10-21T10:00:00Z', hasta: '2026-10-21T11:00:00Z', cantidad: 1200, unidad: 'L', cantidad_corregida: null, minutos: 50 },
+      ],
+      controles: [
+        {
+          intento: 1, resultado: 'aprobado', con_parametros: true, ph: 7.5, densidad: null, viscosidad: 850, perfume_ok: true,
+          perfume_comentario: null, visual_ok: false, visual_comentario: 'turbio', observaciones: 'ok igual',
+          firmado_nombre: 'María', origen: 'panel', created_at: '2026-10-21T11:05:00Z',
+        },
+      ],
+    })
+    m.cargar.mockResolvedValue([f])
     await montar()
-    expect(screen.queryByRole('button', { name: 'Ver detalle' })).toBeNull()
+    const ficha = await abrirFicha(screen.getAllByRole('row')[1])
+    expect(within(ficha).getByRole('heading', { name: 'Detergente Clásico' })).toBeInTheDocument()
+    expect(within(ficha).getByText('Fabricado').nextElementSibling).toHaveTextContent('1.200L')
+    // 1200 L en 50 min efectivos
+    expect(within(ficha).getByText('Rendimiento').nextElementSibling).toHaveTextContent('1.440L/h')
+    const operarias = within(ficha).getByRole('region', { name: 'Quién trabajó y cuándo' })
+    expect(within(operarias).getByText('Laura Paz')).toBeInTheDocument()
+    expect(within(operarias).getByText('Una pausa')).toBeInTheDocument()
+    const lib = within(ficha).getByRole('region', { name: 'Parámetros de liberación' })
+    expect(within(lib).getByText('Viscosidad').nextElementSibling).toHaveTextContent('850')
+    expect(within(lib).getByText('No OK: turbio')).toBeInTheDocument()
+    expect(within(lib).queryByText('Densidad')).toBeNull()
+    expect(within(ficha).getByText(`mp de ${f.id}`)).toBeInTheDocument()
+    expect(within(ficha).getByText('Laura Paz pausó')).toBeInTheDocument()
+  })
+
+  it('Anterior / Siguiente recorren las filas visibles y Escape cierra', async () => {
+    await montar()
+    const ficha = await abrirFicha(screen.getAllByRole('row')[1])
+    expect(within(ficha).getByText('1 de 3')).toBeInTheDocument()
+    expect(within(ficha).getByRole('button', { name: 'Anterior' })).toBeDisabled()
+    await act(async () => fireEvent.click(within(ficha).getByRole('button', { name: 'Siguiente' })))
+    expect(screen.getByRole('dialog')).toHaveTextContent('2 de 3')
+    await act(async () => fireEvent.keyDown(window, { key: 'ArrowDown' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('3 de 3')
+    await act(async () => fireEvent.keyDown(window, { key: 'Escape' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('una fabricación abierta ofrece «Ver en Planta»; una terminada no', async () => {
+    m.cargar.mockResolvedValue([filaH({ estado: 'fabricando', tanque_codigo: 'T-07' }), filaH({ estado: 'finalizada' })])
+    await montar()
+    const ficha = await abrirFicha(screen.getAllByRole('row')[1])
+    fireEvent.click(within(ficha).getByRole('button', { name: 'Ver en Planta' }))
+    expect(m.navegar).toHaveBeenCalledWith('/panel/tanques?tanque=T-07')
+    await act(async () => fireEvent.click(within(ficha).getByRole('button', { name: 'Siguiente' })))
+    await waitFor(() => expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Ver en Planta' })).toBeNull())
+  })
+
+  it('Enter sobre una fila abre su ficha', async () => {
+    await montar()
+    await act(async () => fireEvent.keyDown(screen.getAllByRole('row')[1], { key: 'Enter' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('el CSV suma lote_doc y consumibles', async () => {
@@ -196,15 +273,6 @@ describe('Historial', () => {
     expect(cab).toMatch(/;Lote documento;Consumibles$/)
     // el texto de consumibles lleva «;» y por eso sale entrecomillado
     expect(f1).toMatch(/;DOC-77;"ENV-1: L-9; TAP-2: —"$/)
-  })
-
-  it('el botón Ver MP de una fabricación despliega la tabla de MP debajo de la fila y se puede ocultar', async () => {
-    await montar()
-    const filaFab = screen.getAllByRole('row')[1]
-    fireEvent.click(within(filaFab).getByRole('button', { name: 'Ver MP' }))
-    expect(screen.getByText(`mp de ${filas[0].id}`)).toBeInTheDocument()
-    fireEvent.click(within(filaFab).getByRole('button', { name: 'Ocultar MP' }))
-    expect(screen.queryByText(`mp de ${filas[0].id}`)).not.toBeInTheDocument()
   })
 
   it('en la vista Mes, elegir un día muestra la tabla de ese día', async () => {

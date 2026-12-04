@@ -1,5 +1,5 @@
 import { unidadDeProducto } from '../../domain/unidades'
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Entidad } from '../../domain/acciones'
 import { aCSV, descargarCSV, type ColumnaCSV } from '../../domain/csv'
@@ -23,8 +23,8 @@ import { cantidadEfectiva } from '../../domain/participaciones'
 import { formatoCronometro } from '../../domain/tareas'
 import { mensajeError } from '../../lib/errores'
 import { Chip } from '../../ui/Chip'
-import { TablaMp } from '../TablaMp'
 import { Calendario, tituloRango } from './Calendario'
+import { FichaOrden } from './FichaOrden'
 import { cargarHistorial } from './datosHistorial'
 import { SelectorRango } from './SelectorRango'
 
@@ -115,30 +115,6 @@ const CSV: ColumnaCSV<FilaCSV>[] = [
   { titulo: 'Consumibles', valor: ({ fila, repetida }) => (repetida ? null : consumiblesTexto(fila)) },
 ]
 
-// Solo si el detalle tiene algo que mostrar (un envasado cargado a mano no tiene nada).
-const tieneDetalle = (f: FilaHistorial) => f.origen === 'stock' || !!f.lote_doc || (f.consumibles ?? []).length > 0
-
-function Detalle({ f }: { f: FilaHistorial }) {
-  const cs = f.consumibles ?? []
-  return (
-    <div className="detalle-historial">
-      {f.origen === 'stock' && <p>Granel de stock</p>}
-      {f.lote_doc && <p>Lote del documento: {f.lote_doc}</p>}
-      {cs.length > 0 && (
-        <ul>
-          {cs.map((c) => (
-            <li key={c.codigo}>
-              <strong>{c.codigo}</strong> {c.descripcion} · {c.cantidad} · {c.lote ? `lote ${c.lote}` : 'sin lote'}
-              {c.cargado_nombre ? ` · ${c.cargado_nombre}` : ''}
-              {c.cargado_at ? ` · ${fechaHora(c.cargado_at)}` : ''}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
 const ABIERTA = ['cola', 'fabricando', 'pausada', 'en_control', 'para_envasar']
 
 export function Historial() {
@@ -152,8 +128,8 @@ export function Historial() {
   const [estado, setEstado] = useState('')
   const [texto, setTexto] = useState('')
   const [orden, setOrden] = useState<{ por: keyof FilaHistorial; asc: boolean } | null>(null)
-  const [verMp, setVerMp] = useState<string | null>(null)
-  const [verDetalle, setVerDetalle] = useState<string | null>(null)
+  // La orden abierta en la ficha (entidad-id): sigue abierta aunque cambien filtros u orden.
+  const [elegida, setElegida] = useState<string | null>(null)
 
   useEffect(() => {
     let vigente = true
@@ -180,6 +156,18 @@ export function Historial() {
     const f = filtrarHistorial(filas, { entidad, estado, texto })
     return orden ? ordenarHistorial(f, orden.por, orden.asc) : f
   }, [filas, entidad, estado, texto, orden])
+
+  const claveDe = (f: FilaHistorial) => `${f.entidad}-${f.id}`
+  const posicion = elegida === null ? -1 : visibles.findIndex((f) => claveDe(f) === elegida)
+  const filaElegida = posicion >= 0 ? visibles[posicion] : null
+  const mover = (d: number) => {
+    const f = visibles[posicion + d]
+    if (f) setElegida(claveDe(f))
+  }
+  const irAlTanque = (f: FilaHistorial) =>
+    f.entidad === 'fabricacion' && ABIERTA.includes(f.estado) && f.tanque_codigo
+      ? () => navegar(`/panel/tanques?tanque=${encodeURIComponent(f.tanque_codigo!)}`)
+      : undefined
 
   const cambiarVista = (v: Vista) => {
     setVista(v)
@@ -272,66 +260,29 @@ export function Historial() {
                     </button>
                   </th>
                 ))}
-                <th scope="col">MP</th>
               </tr>
             </thead>
             <tbody>
               {visibles.map((f) => {
-                const irAlTanque = f.entidad === 'fabricacion' && ABIERTA.includes(f.estado) && f.tanque_codigo
-                const clave = `${f.entidad}-${f.id}`
-                const mpAbierta = verMp === clave
-                const detAbierto = verDetalle === clave
+                const clave = claveDe(f)
                 return (
-                  <Fragment key={clave}>
-                    <tr
-                      className={irAlTanque ? 'fila-enlace' : ''}
-                      onClick={irAlTanque ? () => navegar(`/panel/tanques?tanque=${encodeURIComponent(f.tanque_codigo!)}`) : undefined}
-                    >
-                      {COLUMNAS.map((c) => (
-                        <td key={c.clave}>{c.celda(f)}</td>
-                      ))}
-                      <td>
-                        {f.entidad === 'fabricacion' && (
-                          <button
-                            type="button"
-                            className="boton-mini"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setVerMp(mpAbierta ? null : clave)
-                            }}
-                          >
-                            {mpAbierta ? 'Ocultar MP' : 'Ver MP'}
-                          </button>
-                        )}
-                        {tieneDetalle(f) && (
-                          <button
-                            type="button"
-                            className="boton-mini"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              setVerDetalle(detAbierto ? null : clave)
-                            }}
-                          >
-                            {detAbierto ? 'Ocultar detalle' : 'Ver detalle'}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                    {detAbierto && (
-                      <tr className="fila-mp fila-detalle">
-                        <td colSpan={COLUMNAS.length + 1}>
-                          <Detalle f={f} />
-                        </td>
-                      </tr>
-                    )}
-                    {mpAbierta && (
-                      <tr className="fila-mp">
-                        <td colSpan={COLUMNAS.length + 1}>
-                          <TablaMp fabricacionId={f.id} />
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
+                  <tr
+                    key={clave}
+                    className={`fila-enlace${clave === elegida ? ' fila-elegida' : ''}`}
+                    tabIndex={0}
+                    aria-label={`Abrir la ficha: ${TIPOS[f.entidad]} de ${f.producto ?? 'sin producto'}, ${f.dia.split('-').reverse().join('/')}`}
+                    onClick={() => setElegida(clave)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        setElegida(clave)
+                      }
+                    }}
+                  >
+                    {COLUMNAS.map((c) => (
+                      <td key={c.clave}>{c.celda(f)}</td>
+                    ))}
+                  </tr>
                 )
               })}
             </tbody>
@@ -349,6 +300,16 @@ export function Historial() {
           }}
         />
       )}
+
+      <FichaOrden
+        fila={vista === 'tabla' ? filaElegida : null}
+        posicion={posicion}
+        total={visibles.length}
+        onAnterior={() => mover(-1)}
+        onSiguiente={() => mover(1)}
+        onIrAlTanque={filaElegida ? irAlTanque(filaElegida) : undefined}
+        onCerrar={() => setElegida(null)}
+      />
     </div>
   )
 }

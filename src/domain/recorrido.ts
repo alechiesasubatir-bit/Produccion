@@ -46,6 +46,16 @@ export function textoEventoOperaria(e: EventoRecorrido): string | null {
     const motivo = typeof d.motivo === 'string' ? d.motivo.trim() : ''
     return `${firma} rechazó los parámetros de liberación${motivo ? `: ${motivo}` : ''}`
   }
+  // asignar_tanque (029): {tanque: {antes, despues}} con los códigos
+  const tq = obj(d.tanque)
+  if (e.accion === 'editar' && ('antes' in tq || 'despues' in tq)) {
+    const quien = e.usuario || 'El administrador'
+    const antes = typeof tq.antes === 'string' ? tq.antes : null
+    const despues = typeof tq.despues === 'string' ? tq.despues : null
+    if (despues && antes) return `${quien} cambió el tanque de ${antes} a ${despues}`
+    if (despues) return `${quien} asignó el tanque ${despues}`
+    return `${quien} sacó el tanque${antes ? ` ${antes}` : ''}`
+  }
   const venc = obj(d.vencimiento)
   // puesto por accion() al iniciar, según la vida útil del producto (023)
   if (e.accion === 'editar' && d.auto === true && typeof venc.despues === 'string') {
@@ -57,4 +67,22 @@ export function textoEventoOperaria(e: EventoRecorrido): string | null {
     return `${quien} cambió el vencimiento a ${fechaAr(venc.despues)}`
   }
   return null
+}
+
+const VERBOS: Record<string, string> = {
+  crear: 'creó',
+  iniciar: 'inició',
+  pausar: 'pausó',
+  reanudar: 'reanudó',
+  finalizar: 'finalizó',
+  cancelar: 'canceló',
+  editar: 'editó',
+}
+
+/** Texto de cualquier evento del recorrido: «Laura Paz inició», «Encargada pausó el envasado». */
+export function textoEvento(e: EventoRecorrido): string {
+  const propio = textoEventoOperaria(e)
+  if (propio) return propio
+  const verbo = VERBOS[e.accion] ?? e.accion
+  return `${e.quien} ${verbo}${e.entidad === 'envasado' ? ' el envasado' : ''}`
 }
