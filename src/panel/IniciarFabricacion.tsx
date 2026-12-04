@@ -5,8 +5,9 @@ import { AsignarOperarias } from './AsignarOperarias'
 import type { Candidata } from './asignar'
 import { cargarFabricantes } from './datosFlujo'
 
-// Una fabricación no se inicia sin fabricante (031): desde el panel, «Iniciar» pregunta quién la
-// fabrica (solo fabricantes activas) y la inicia a nombre de esa persona.
+// Una fabricación no se inicia sin fabricante (031) ni se reanuda sin nadie (033): desde el panel,
+// «Iniciar» pregunta quién la fabrica y «Reanudar» de una que quedó sin terminar, quién la retoma
+// (solo fabricantes activas); la acción va a nombre de esa persona.
 export function useIniciarFabricacion({
   id,
   onHecho,
@@ -14,10 +15,12 @@ export function useIniciarFabricacion({
   id: string
   /** null = iniciada; texto = por qué no. */
   onHecho: (error: string | null) => void
-}): { pedir: () => Promise<void>; dialogo: ReactNode } {
+}): { pedir: (accion?: 'iniciar' | 'reanudar') => Promise<void>; dialogo: ReactNode } {
   const [candidatas, setCandidatas] = useState<Candidata[] | null>(null)
+  const [accion, setAccion] = useState<'iniciar' | 'reanudar'>('iniciar')
 
-  const pedir = async () => {
+  const pedir = async (que: 'iniciar' | 'reanudar' = 'iniciar') => {
+    setAccion(que)
     try {
       setCandidatas(await cargarFabricantes())
     } catch (e) {
@@ -28,13 +31,13 @@ export function useIniciarFabricacion({
   const confirmar = async (ids: string[]) => {
     setCandidatas(null)
     if (!ids[0]) return
-    const r = await ejecutarAccion({ entidad: 'fabricacion', id, accion: 'iniciar', empleadoId: ids[0] })
+    const r = await ejecutarAccion({ entidad: 'fabricacion', id, accion, empleadoId: ids[0] })
     onHecho(r.ok ? null : r.texto)
   }
 
   const dialogo = candidatas && (
     <AsignarOperarias
-      titulo="¿Quién la fabrica?"
+      titulo={accion === 'iniciar' ? '¿Quién la fabrica?' : '¿Quién la retoma?'}
       operarias={candidatas}
       multiple={false}
       vacio="No hay fabricantes activas: marcalas en Configuración → Operarias."

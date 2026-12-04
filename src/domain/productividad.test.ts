@@ -56,6 +56,16 @@ describe('productividadMensual', () => {
     )
   })
 
+  it('declarado en unidades (032) va directo a u/h, también en fraccionado y sin presentación conocida', () => {
+    const f = (entidad: 'envasado' | 'fraccionado') =>
+      filaH({ entidad, estado: 'finalizado', litros_equiv: null, participaciones: [tramo('A', 'Ana', '2026-11-02T12:00:00Z', 500, 60, { unidad: 'u' })] })
+    for (const e of ['envasado', 'fraccionado'] as const) {
+      const g = productividadMensual([f(e)], MESES)[0]
+      expect(g).toMatchObject({ unidad: 'u/h' })
+      expect(g.equipo[2]?.porHora).toBe(500)
+    }
+  })
+
   it('polvo envasado en kg también va en u/h; sin unidad en el tramo se usa la del producto', () => {
     const env = (producto_tipo: 'polvo' | 'liquido', unidad: 'kg' | 'L' | null) =>
       filaH({

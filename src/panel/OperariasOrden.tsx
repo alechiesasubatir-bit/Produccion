@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Entidad } from '../domain/acciones'
-import { cantidadEfectiva, esperadoEnvasado, totalDeclarado, type Unidad } from '../domain/participaciones'
+import { cantidadEfectiva, totalDeclarado, type Unidad } from '../domain/participaciones'
 import { parsearCantidad } from '../domain/tareas'
 import { sufijoUnidades } from '../domain/unidades'
 import { corregirCantidad } from '../lib/acciones'
@@ -9,7 +9,7 @@ import { horaMontevideo } from '../lib/hora'
 import { useCambios } from '../lib/useRealtime'
 import { useModoPanel } from './modo'
 import {
-  cargarEsperadoEnvasado,
+  cargarCantidadOrden,
   cargarMpPorOperaria,
   cargarOperariasLegacy,
   cargarParticipaciones,
@@ -18,11 +18,13 @@ import {
 
 const hora = (iso: string) => horaMontevideo(new Date(iso).getTime())
 const nf = new Intl.NumberFormat('es-UY', { maximumFractionDigits: 2 })
+// «480 u», «120 L»; lo viejo en kg de un fraccionado suma «≈ N u» (antes de la 032 se declaraba en kg).
 const texto = (n: number, u: Unidad | null, peso: number | null = null) => `${nf.format(n)} ${u ?? 'L'}${u === 'kg' ? sufijoUnidades(n, peso) : ''}`
 
-function Edicion({ p, onListo, onCancelar }: { p: ParticipacionFila; onListo: () => void; onCancelar: () => void }) {
+// Envasado y fraccionado se corrigen en unidades (032); la fabricación, en L o kg.
+function Edicion({ p, unidades, onListo, onCancelar }: { p: ParticipacionFila; unidades: Unidad[]; onListo: () => void; onCancelar: () => void }) {
   const [valor, setValor] = useState('')
-  const [unidad, setUnidad] = useState<Unidad>(p.unidad ?? 'L')
+  const [unidad, setUnidad] = useState<Unidad>(p.unidad && unidades.includes(p.unidad) ? p.unidad : unidades[0])
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
   const cantidad = parsearCantidad(valor)
@@ -46,10 +48,17 @@ function Edicion({ p, onListo, onCancelar }: { p: ParticipacionFila; onListo: ()
         onChange={(e) => setValor(e.target.value)}
         autoFocus
       />
-      <select aria-label="Unidad" value={unidad} onChange={(e) => setUnidad(e.target.value as Unidad)}>
-        <option value="L">L</option>
-        <option value="kg">kg</option>
-      </select>
+      {unidades.length > 1 ? (
+        <select aria-label="Unidad" value={unidad} onChange={(e) => setUnidad(e.target.value as Unidad)}>
+          {unidades.map((u) => (
+            <option key={u} value={u}>
+              {u}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <span className="operarias-unidad">{unidad}</span>
+      )}
       <button type="button" className="boton-mini principal" disabled={cantidad === null || guardando} onClick={() => void guardar()}>
         Guardar
       </button>
@@ -64,14 +73,12 @@ function Edicion({ p, onListo, onCancelar }: { p: ParticipacionFila; onListo: ()
 export function OperariasOrden({
   entidad,
   id,
-  presentacionLitros,
   cantidad,
   pesoPresentacion = null,
 }: {
   entidad: Entidad
   id: string
-  /** Litros de la presentación (solo envasado); junto con `cantidad` da el esperado. */
-  presentacionLitros?: number
+  /** Unidades de la orden (envasado/fraccionado): lo esperado. Si no viene, se lee. */
   cantidad?: number
   /** kg por unidad de la presentación (solo fraccionado): muestra «30 kg ≈ 10 u». */
   pesoPresentacion?: number | null
@@ -115,11 +122,11 @@ export function OperariasOrden({
   // En vivo: alguien se sumó/salió, se corrigió una cantidad o se marcó una MP.
   useCambios(['participaciones', 'fabricacion_mp'], () => void cargar())
 
-  const esperadoDado = presentacionLitros != null && cantidad != null
+  const esperadoDado = cantidad != null
   useEffect(() => {
-    if (entidad !== 'envasado' || esperadoDado) return
+    if (entidad === 'fabricacion' || esperadoDado) return
     let vigente = true
-    cargarEsperadoEnvasado(id).then(
+    cargarCantidadOrden(entidad, id).then(
       (n) => vigente && setEsperadoCargado(n),
       () => vigente && setEsperadoCargado(null),
     )
@@ -127,7 +134,7 @@ export function OperariasOrden({
       vigente = false
     }
   }, [entidad, id, esperadoDado])
-  const esperado = esperadoDado ? esperadoEnvasado(cantidad, presentacionLitros) : esperadoCargado
+  const esperado = esperadoDado ? cantidad : esperadoCargado
 
   if (aviso)
     return (
@@ -151,8 +158,9 @@ export function OperariasOrden({
   const tot = totalDeclarado(filas)
   const unidades = Object.entries(tot.porUnidad) as [Unidad, number][]
   const totalTxt = unidades.length ? unidades.map(([u, n]) => texto(n, u, peso)).join(' + ') : texto(0, null)
-  const soloLitros = unidades.length > 0 && unidades.every(([u]) => u === 'L')
-  const desvio = soloLitros && esperado !== null && tot.faltan === 0 && Math.abs(tot.total - esperado) > 1e-9
+  // Lo esperado es en unidades: se compara solo si todo lo declarado está en u.
+  const soloUnidades = unidades.length > 0 && unidades.every(([u]) => u === 'u')
+  const desvio = soloUnidades && esperado !== null && tot.faltan === 0 && Math.abs(tot.total - esperado) > 1e-9
 
   return (
     <div className="operarias-orden">
@@ -163,7 +171,10 @@ export function OperariasOrden({
             <th>Desde</th>
             <th>Hasta</th>
             {esFab ? (
-              <th>MP cargadas</th>
+              <>
+                <th>MP cargadas</th>
+                <th>Declaró al salir</th>
+              </>
             ) : (
               <>
                 <th>Declaró</th>
@@ -182,7 +193,11 @@ export function OperariasOrden({
                 <td>{hora(p.desde)}</td>
                 <td>{cerrada ? hora(p.hasta!) : 'sigue'}</td>
                 {esFab ? (
-                  <td>{mp.get(p.empleado_id) ?? 0}</td>
+                  <>
+                    <td>{mp.get(p.empleado_id) ?? 0}</td>
+                    {/* solo declara la fabricante que la dejó a medias (032) */}
+                    <td>{p.cantidad !== null ? texto(cantidadEfectiva(p) ?? p.cantidad, p.unidad) : '—'}</td>
+                  </>
                 ) : (
                   <>
                     <td>
@@ -203,6 +218,7 @@ export function OperariasOrden({
                       {editando === p.id ? (
                         <Edicion
                           p={p}
+                          unidades={['u']}
                           onCancelar={() => setEditando(null)}
                           onListo={() => {
                             setEditando(null)
@@ -235,7 +251,7 @@ export function OperariasOrden({
         <p className={`operarias-total${desvio ? ' aviso' : ''}`}>
           <span>{`Total declarado: ${totalTxt}`}</span>
           {tot.faltan > 0 && <span>{` · Faltan declarar: ${tot.faltan}`}</span>}
-          {entidad === 'envasado' && esperado !== null && <span>{` · Esperado: ${texto(esperado, 'L')}`}</span>}
+          {esperado !== null && <span>{` · Esperado: ${texto(esperado, 'u')}`}</span>}
         </p>
       )}
     </div>

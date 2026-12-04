@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { accionPanel, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarConsumible, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
+import { accionPanel, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
 
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ db: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -190,25 +190,6 @@ describe('registrarControl', () => {
   it('rechazo de negocio', async () => {
     rpc.mockResolvedValue({ data: { ok: false, codigo: 'DATOS_INVALIDOS', detalle: 'falta pH' }, error: null })
     expect(await registrarControl(c)).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
-  })
-})
-
-describe('guardarConsumible', () => {
-  it('llama a cargar_consumible con los parámetros exactos', async () => {
-    rpc.mockResolvedValue({ data: { ok: true }, error: null })
-    expect(await guardarConsumible('c1', 'L9', 'E1')).toEqual({ ok: true })
-    expect(rpc).toHaveBeenLastCalledWith('cargar_consumible', { p_id: 'c1', p_lote: 'L9', p_empleado_id: 'E1' })
-  })
-  it('manda p_registra solo cuando hay registra', async () => {
-    rpc.mockResolvedValue({ data: { ok: true }, error: null })
-    await guardarConsumible('c1', 'L9', 'E1', 'e4')
-    expect(rpc).toHaveBeenLastCalledWith('cargar_consumible', { p_id: 'c1', p_lote: 'L9', p_empleado_id: 'E1', p_registra: 'e4' })
-    await guardarConsumible('c1', 'L9', 'E1')
-    expect(Object.keys(rpc.mock.lastCall![1] as object)).not.toContain('p_registra')
-  })
-  it('rechazo de negocio', async () => {
-    rpc.mockResolvedValue({ data: { ok: false, codigo: 'TRANSICION_INVALIDA' }, error: null })
-    expect(await guardarConsumible('c1', 'L9')).toMatchObject({ ok: false, codigo: 'TRANSICION_INVALIDA' })
   })
 })
 

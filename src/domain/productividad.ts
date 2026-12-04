@@ -87,10 +87,13 @@ function* tramosDeProduccion(filas: FilaHistorial[]): Generator<TramoProduccion>
       if (p.hasta === null || c === null || c <= 0 || p.minutos < MINUTOS_MINIMOS) continue
       const unidadProducto = unidadDeProducto(f.producto_tipo)
       const unidadTramo = p.unidad ?? unidadProducto
-      const enUnidades = porUnidad !== null && unidadTramo === unidadProducto
+      // Desde la 032 envasado y fraccionado ya se declaran en unidades; lo viejo en L se pasa a u si se puede.
+      const declaradoEnU = unidadTramo === 'u'
+      const enUnidades = declaradoEnU || (porUnidad !== null && unidadTramo === unidadProducto)
       const unidad = enUnidades ? 'u/h' : `${unidadTramo}/h`
       const { clave: base, titulo } = produccion(f)
-      yield { clave: `${base}|${unidad}`, entidad: f.entidad, titulo, unidad, cantidad: enUnidades ? c / porUnidad : c, p }
+      const cantidad = declaradoEnU ? c : enUnidades ? c / (porUnidad as number) : c
+      yield { clave: `${base}|${unidad}`, entidad: f.entidad, titulo, unidad, cantidad, p }
     }
   }
 }

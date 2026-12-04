@@ -468,4 +468,44 @@ tfoot .prod-tendencia-fin {
 .prod-operarias { border: 1px solid var(--borde, currentColor); border-radius: 8px; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; }
 .prod-operarias legend { padding: 0 4px; font-size: 0.85em; color: var(--apagado); }
 .campo-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+/* Casillas dentro de un .campo: sin el estilo de los campos de texto (ancho 100 %, relleno, borde)
+   ni el de sus etiquetas (mono en mayúsculas). El tilde queda pegado a su nombre. */
+.campo.campo-check,
+.campo .campo-check {
+  flex-direction: row;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--tinta);
+}
+
+.campo .campo-check input[type='checkbox'],
+.campo.campo-check input[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--marca-oscuro);
+}
+
+/* Operarias de Comparar: columnas parejas, cada tilde con su nombre */
+.campo.prod-operarias {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 6px 16px;
+}
+
+.prod-operarias .campo-check {
+  padding: 4px 6px;
+  border-radius: 6px;
+  transition: background-color 0.15s var(--ease);
+}
+
+.prod-operarias .campo-check:hover {
+  background: var(--papel-2);
+}
 .prod-poca-aviso { color: var(--apagado); font-weight: 400; font-size: 0.8em; }

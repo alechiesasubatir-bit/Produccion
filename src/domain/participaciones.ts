@@ -1,5 +1,7 @@
 // Tipos compartidos de las operarias en una orden (migración 014).
-export type Unidad = 'L' | 'kg'
+// 'u' = unidades: envasado y fraccionado se declaran en unidades (032); L/kg son de la fabricación
+// (y de lo que se declaró antes de la 032).
+export type Unidad = 'L' | 'kg' | 'u'
 
 // Cantidad declarada por una operaria al salir o finalizar.
 export type Cantidad = { empleadoId: string; cantidad: number; unidad: Unidad }

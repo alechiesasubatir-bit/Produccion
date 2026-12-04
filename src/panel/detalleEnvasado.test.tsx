@@ -18,10 +18,10 @@ vi.mock('./datosFlujo', () => ({ cargarCandidatas: m.cargarCandidatas }))
 vi.mock('./OperariasOrden', () => ({ OperariasOrden: () => <p>operarias de la orden</p> }))
 vi.mock('./TablaMp', () => ({ TablaMp: () => null }))
 vi.mock('./ControlesOrden', () => ({ ControlesOrden: () => null }))
-vi.mock('../planta/ChecklistConsumibles', () => ({
-  ChecklistConsumibles: (p: Record<string, unknown>) => {
+vi.mock('../planta/ListaConsumibles', () => ({
+  ListaConsumibles: (p: Record<string, unknown>) => {
     m.checklist(p)
-    return <p>checklist de consumibles</p>
+    return <p>lista de consumibles</p>
   },
 }))
 
@@ -167,7 +167,7 @@ describe.each([
     const d = dialogo('Sacar operaria')
     fireEvent.click(within(d).getByRole('radio', { name: /Inés Gil/ }))
     await clic('Confirmar', d)
-    const c = dialogo(/Cuánto envasó Inés Gil/)
+    const c = dialogo(/Cuántas unidades envasó Inés Gil/)
     expect(within(c).queryByText('Laura Paz')).not.toBeInTheDocument()
     fireEvent.change(within(c).getByRole('textbox'), { target: { value: '40' } })
     await clic('Confirmar', c)
@@ -176,7 +176,7 @@ describe.each([
       id: 'v1',
       accion: 'salir',
       empleadoId: 'e5',
-      cantidades: [{ empleadoId: 'e5', cantidad: 40, unidad: 'L' }],
+      cantidades: [{ empleadoId: 'e5', cantidad: 40, unidad: 'u' }],
       ...extra,
     })
   })
@@ -184,7 +184,7 @@ describe.each([
   it('activo: Finalizar pide la cantidad de todas las que siguen y finaliza', async () => {
     montar(fila({ estado: 'activo', operarias: [laura, ines] }), modo)
     await clic('Finalizar')
-    const c = dialogo(/Cuánto envasó/)
+    const c = dialogo(/Cuántas unidades envasó/)
     const campos = within(c).getAllByRole('textbox')
     expect(campos).toHaveLength(2)
     fireEvent.change(campos[0], { target: { value: '60' } })
@@ -196,17 +196,17 @@ describe.each([
       accion: 'finalizar',
       empleadoId: 'e2',
       cantidades: [
-        { empleadoId: 'e2', cantidad: 60, unidad: 'L' },
-        { empleadoId: 'e5', cantidad: 40, unidad: 'L' },
+        { empleadoId: 'e2', cantidad: 60, unidad: 'u' },
+        { empleadoId: 'e5', cantidad: 40, unidad: 'u' },
       ],
       ...extra,
     })
   })
 
-  it('activo: muestra el checklist de consumibles con la primera operaria', () => {
-    montar(fila({ estado: 'activo', operarias: [laura, ines] }), modo)
-    expect(screen.getByText('checklist de consumibles')).toBeInTheDocument()
-    expect(m.checklist).toHaveBeenCalledWith(expect.objectContaining({ entidad: 'envasado', entidadId: 'v1', empleadoId: 'e2', habilitado: true, ...extra }))
+  it('muestra los consumibles solo para ver (sin lote), en cualquier estado', () => {
+    montar(fila({ estado: 'cola' }), modo)
+    expect(screen.getByText('lista de consumibles')).toBeInTheDocument()
+    expect(m.checklist).toHaveBeenCalledWith({ entidad: 'envasado', entidadId: 'v1' })
   })
 
   it('pausado: Reanudar y Sumar/Sacar operaria', async () => {
@@ -247,12 +247,27 @@ describe('detalle de envasado: pausar y reanudar', () => {
     expect(m.accionPorOperaria).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', accion: 'reanudar', empleadoId: 'e2', registra: 'E1' })
   })
 
-  it('Sacar operaria queda deshabilitado con menos de dos operarias (activo o pausado)', () => {
+  it('a la última también se la puede sacar (queda sin terminar, 033); sin nadie no hay a quién', () => {
     for (const estado of ['activo', 'pausado'] as const) {
       const { unmount } = montar(fila({ estado, operarias: [laura] }), encargada())
-      expect(screen.getByRole('button', { name: 'Sacar operaria' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Sacar operaria' })).toBeEnabled()
       unmount()
     }
+    montar(fila({ estado: 'pausado', operarias: [] }), encargada())
+    expect(screen.getByRole('button', { name: 'Sacar operaria' })).toBeDisabled()
+  })
+
+  it('reanudar un envasado que quedó sin nadie pide quién lo retoma (también el administrador)', async () => {
+    m.cargarCandidatas.mockResolvedValue([{ empleado_id: 'e5', nombre: 'Inés Gil', ocupadaEn: null }])
+    m.accionPorOperaria.mockResolvedValue(OK)
+    m.accionPanel.mockReset()
+    montar(fila({ estado: 'pausado', operarias: [] }))
+    await clic('Reanudar')
+    const d = screen.getByRole('dialog', { name: '¿Quién reanuda?' })
+    fireEvent.click(within(d).getByRole('radio', { name: /Inés Gil/ }))
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Confirmar' })))
+    expect(m.accionPorOperaria).toHaveBeenLastCalledWith(expect.objectContaining({ accion: 'reanudar', empleadoId: 'e5' }))
+    expect(m.accionPanel).not.toHaveBeenCalled()
   })
 
   it('el administrador pausa por el panel, sin operaria', async () => {

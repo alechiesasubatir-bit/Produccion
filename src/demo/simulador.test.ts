@@ -181,7 +181,7 @@ describe('simulador de la demo', () => {
     type Sim = ReturnType<typeof crearSimulador>
     type Part = { id: string; entidad: string; entidad_id: string; empleado_id: string; hasta: string | null; cantidad: number | null; unidad: string | null; cantidad_corregida: number | null }
     type Op = { empleado_id: string; nombre: string }
-    type TareaFila = { id: string; operarias: Op[]; etiqueta: string | null; vencimiento: string | null }
+    type TareaFila = { id: string; estado: string; operarias: Op[]; etiqueta: string | null; vencimiento: string | null }
     const nuevo = () => crearSimulador({ inicio: INICIO, semilla: 21, calentar: 0, autonomo: false })
     const partes = (s: Sim) => s.consultar('participaciones') as Part[]
     const tarea = (s: Sim, id: string) => (s.consultar('v_tareas') as TareaFila[]).find((t) => t.id === id)!
@@ -215,19 +215,26 @@ describe('simulador de la demo', () => {
       expect(s.accion('envasado', env, 'sumarse')).toMatchObject({ ok: false, codigo: 'NO_AUTORIZADO' })
     })
 
-    it('salir exige cantidad declarada, rechaza a la última y a quien no está', () => {
+    it('salir exige cantidad declarada y rechaza a quien no está; la última la deja sin terminar (033)', () => {
       const s = nuevo()
       const { env } = chico(s)
       s.accion('envasado', env, 'iniciar', 'do1')
       s.accion('envasado', env, 'sumarse', 'do2')
       expect(s.accion('envasado', env, 'salir', 'do3')).toMatchObject({ ok: false, codigo: 'NO_PARTICIPA' })
       expect(s.accion('envasado', env, 'salir', 'do2')).toMatchObject({ ok: false, codigo: 'CANTIDAD_REQUERIDA' })
-      expect(s.accion('envasado', env, 'salir', 'do2', [{ empleado_id: 'do2', cantidad: 0, unidad: 'L' }])).toMatchObject({ ok: false, codigo: 'CANTIDAD_REQUERIDA' })
+      expect(s.accion('envasado', env, 'salir', 'do2', [{ empleado_id: 'do2', cantidad: 0, unidad: 'u' }])).toMatchObject({ ok: false, codigo: 'CANTIDAD_REQUERIDA' })
       expect(tarea(s, env).operarias).toHaveLength(2) // nada quedó a medias
-      expect(s.accion('envasado', env, 'salir', 'do2', [{ empleado_id: 'do2', cantidad: 30, unidad: 'L' }])).toMatchObject({ ok: true })
+      expect(s.accion('envasado', env, 'salir', 'do2', [{ empleado_id: 'do2', cantidad: 30, unidad: 'u' }])).toMatchObject({ ok: true })
       expect(tarea(s, env).operarias.map((o) => o.empleado_id)).toEqual(['do1'])
-      expect(partes(s).find((p) => p.empleado_id === 'do2')).toMatchObject({ hasta: expect.any(String), cantidad: 30, unidad: 'L' })
-      expect(s.accion('envasado', env, 'salir', 'do1', [{ empleado_id: 'do1', cantidad: 5, unidad: 'L' }])).toMatchObject({ ok: false, codigo: 'ULTIMA_OPERARIA' })
+      expect(partes(s).find((p) => p.empleado_id === 'do2')).toMatchObject({ hasta: expect.any(String), cantidad: 30, unidad: 'u' })
+      // la última sale: queda pausado, sin nadie, y no se reanuda solo
+      expect(s.accion('envasado', env, 'salir', 'do1', [{ empleado_id: 'do1', cantidad: 5, unidad: 'u' }])).toMatchObject({ ok: true })
+      expect(tarea(s, env)).toMatchObject({ estado: 'pausado', operarias: [] })
+      expect(s.accion('envasado', env, 'reanudar')).toMatchObject({ ok: false, codigo: 'OPERARIA_REQUERIDA' })
+      s.avanzar(60)
+      expect(tarea(s, env).estado).toBe('pausado')
+      expect(s.accion('envasado', env, 'reanudar', 'do2')).toMatchObject({ ok: true })
+      expect(tarea(s, env)).toMatchObject({ estado: 'activo', operarias: [expect.objectContaining({ empleado_id: 'do2' })] })
     })
 
     it('finalizar un envasado desde la tablet pide la cantidad de cada operaria y cierra todas las participaciones', () => {
@@ -235,10 +242,10 @@ describe('simulador de la demo', () => {
       const { env, fab } = chico(s)
       s.accion('envasado', env, 'iniciar', 'do1')
       s.accion('envasado', env, 'sumarse', 'do2')
-      expect(s.accion('envasado', env, 'finalizar', 'do1', [{ empleado_id: 'do1', cantidad: 60, unidad: 'L' }])).toMatchObject({ ok: false, codigo: 'CANTIDAD_REQUERIDA' })
+      expect(s.accion('envasado', env, 'finalizar', 'do1', [{ empleado_id: 'do1', cantidad: 60, unidad: 'u' }])).toMatchObject({ ok: false, codigo: 'CANTIDAD_REQUERIDA' })
       const r = s.accion('envasado', env, 'finalizar', 'do1', [
-        { empleado_id: 'do1', cantidad: 60, unidad: 'L' },
-        { empleado_id: 'do2', cantidad: 40, unidad: 'L' },
+        { empleado_id: 'do1', cantidad: 60, unidad: 'u' },
+        { empleado_id: 'do2', cantidad: 40, unidad: 'u' },
       ])
       expect(r).toMatchObject({ ok: true, fabricacion_cerrada: true })
       expect(partes(s).filter((p) => p.entidad_id === env).map((p) => [p.empleado_id, p.cantidad, p.hasta !== null])).toEqual([
@@ -284,7 +291,7 @@ describe('simulador de la demo', () => {
       s.accion('envasado', env, 'sumarse', 'do2')
       const abierta = partes(s).find((p) => p.empleado_id === 'do2')!
       expect(s.corregirCantidad(abierta.id, 50)).toMatchObject({ ok: false, codigo: 'TRANSICION_INVALIDA' })
-      s.accion('envasado', env, 'salir', 'do2', [{ empleado_id: 'do2', cantidad: 30, unidad: 'L' }])
+      s.accion('envasado', env, 'salir', 'do2', [{ empleado_id: 'do2', cantidad: 30, unidad: 'u' }])
       expect(s.corregirCantidad(abierta.id, 0)).toMatchObject({ ok: false, codigo: 'CANTIDAD_REQUERIDA' })
       expect(s.corregirCantidad('nada', 5)).toMatchObject({ ok: false, codigo: 'NO_ENCONTRADO' })
       expect(s.corregirCantidad(abierta.id, 45, 'kg')).toMatchObject({ ok: true })
@@ -323,7 +330,7 @@ describe('simulador de la demo', () => {
       s.avanzar(4)
       s.accion('envasado', env, 'sumarse', 'do2')
       s.avanzar(2)
-      s.accion('envasado', env, 'salir', 'do2', [{ empleado_id: 'do2', cantidad: 12, unidad: 'L' }])
+      s.accion('envasado', env, 'salir', 'do2', [{ empleado_id: 'do2', cantidad: 12, unidad: 'u' }])
       type H = { id: string; participaciones: { empleado_id: string; cantidad: number | null; minutos: number; hasta: string | null }[] }
       const h = (s.consultar('v_historial') as H[]).find((x) => x.id === env)!
       expect(h.participaciones.map((p) => [p.empleado_id, p.cantidad, p.hasta !== null])).toEqual([
@@ -579,7 +586,7 @@ describe('simulador de la demo', () => {
       s.accion('envasado', id, 'pausar', 'do1')
       expect(s.cargarConsumible(c2.id, 'TAP-2', 'do1')).toEqual({ ok: true })
       s.accion('envasado', id, 'reanudar', 'do1')
-      s.accion('envasado', id, 'finalizar', 'do1', [{ empleado_id: 'do1', cantidad: 900, unidad: 'L' }])
+      s.accion('envasado', id, 'finalizar', 'do1', [{ empleado_id: 'do1', cantidad: 900, unidad: 'u' }])
       expect(s.cargarConsumible(c2.id, 'TAP-3', 'do1')).toMatchObject({ ok: false, codigo: 'TRANSICION_INVALIDA' })
     })
 
@@ -589,10 +596,10 @@ describe('simulador de la demo', () => {
       const a = creado(s.crearEnvasadoDocumento(env({ fabricacion_id: fab, cantidad: 300, litros_granel: 450 }), CONS))
       const b = creado(s.crearEnvasadoDocumento(env({ fabricacion_id: fab, cantidad: 300, litros_granel: 450 }), CONS))
       s.accion('envasado', a, 'iniciar', 'do1')
-      expect(s.accion('envasado', a, 'finalizar', 'do1', [{ empleado_id: 'do1', cantidad: 450, unidad: 'L' }])).toEqual({ ok: true, fabricacion_cerrada: false })
+      expect(s.accion('envasado', a, 'finalizar', 'do1', [{ empleado_id: 'do1', cantidad: 450, unidad: 'u' }])).toEqual({ ok: true, fabricacion_cerrada: false })
       expect(tanques(s).find((t) => t.tanque_id === 'dt1')?.litros_restantes).toBe(450)
       s.accion('envasado', b, 'iniciar', 'do1')
-      expect(s.accion('envasado', b, 'finalizar', 'do1', [{ empleado_id: 'do1', cantidad: 450, unidad: 'L' }])).toEqual({ ok: true, fabricacion_cerrada: true })
+      expect(s.accion('envasado', b, 'finalizar', 'do1', [{ empleado_id: 'do1', cantidad: 450, unidad: 'u' }])).toEqual({ ok: true, fabricacion_cerrada: true })
       expect(tanques(s).find((t) => t.tanque_id === 'dt1')?.estado).toBe('libre')
     })
 
@@ -621,7 +628,7 @@ describe('simulador de la demo', () => {
       s.accion('envasado', id, 'iniciar', 'do1')
       expect(s.editarEnvasado(id, { fabricacion_id: null })).toMatchObject({ ok: false, codigo: 'TANQUE_EN_USO' })
       expect(s.editarEnvasado(id, { cantidad: 10 })).toEqual({ ok: true }) // en curso se puede corregir la cantidad
-      s.accion('envasado', id, 'finalizar', 'do1', [{ empleado_id: 'do1', cantidad: 10, unidad: 'L' }])
+      s.accion('envasado', id, 'finalizar', 'do1', [{ empleado_id: 'do1', cantidad: 10, unidad: 'u' }])
       expect(s.editarEnvasado(id, { cantidad: 11 })).toMatchObject({ ok: false, codigo: 'NO_EDITABLE' })
       expect(s.editarEnvasado(id, { presentacion_id: 'dr5' })).toMatchObject({ ok: false, codigo: 'NO_EDITABLE' })
     })
@@ -642,7 +649,7 @@ describe('simulador de la demo', () => {
       expect(s.accion('fraccionado', id, 'iniciar', 'do1')).toMatchObject({ ok: true })
       const c = (s.consultar('consumibles') as { id: string; entidad: string }[]).find((x) => x.entidad === 'fraccionado')!
       expect(s.cargarConsumible(c.id, 'F-1', 'do1')).toEqual({ ok: true })
-      expect(s.accion('fraccionado', id, 'finalizar', 'do1', [{ empleado_id: 'do1', cantidad: 40, unidad: 'kg' }])).toMatchObject({ ok: true })
+      expect(s.accion('fraccionado', id, 'finalizar', 'do1', [{ empleado_id: 'do1', cantidad: 40, unidad: 'u' }])).toMatchObject({ ok: true })
       expect(fila(s, 'v_historial', id)).toMatchObject({ lote_doc: null, presentacion: null, litros: null })
       expect(s.crearFraccionadoDocumento({ cantidad: 2.5 })).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
       expect(s.crearFraccionadoDocumento({ cantidad: 5, producto_id: 'nada' })).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
@@ -680,9 +687,9 @@ describe('simulador de la demo', () => {
       return { s, listo, env, fab, frac }
     }
     const cantidades = (env: string, frac: string) => [
-      { entidad: 'envasado', entidad_id: env, empleado_id: 'do2', cantidad: 30, unidad: 'L' },
-      { entidad: 'envasado', entidad_id: env, empleado_id: 'do3', cantidad: 20, unidad: 'L' },
-      { entidad: 'fraccionado', entidad_id: frac, empleado_id: 'do4', cantidad: 12, unidad: 'kg' },
+      { entidad: 'envasado', entidad_id: env, empleado_id: 'do2', cantidad: 30, unidad: 'u' },
+      { entidad: 'envasado', entidad_id: env, empleado_id: 'do3', cantidad: 20, unidad: 'u' },
+      { entidad: 'fraccionado', entidad_id: frac, empleado_id: 'do4', cantidad: 12, unidad: 'u' },
     ]
 
     it('pausa las órdenes en marcha, cierra las participaciones con su cantidad y guarda la pausa', () => {
@@ -693,8 +700,8 @@ describe('simulador de la demo', () => {
       expect([estado(s, env), estado(s, fab), estado(s, frac)]).toEqual(['pausado', 'pausada', 'pausado'])
       expect(abiertas(s, env)).toEqual([])
       expect(partes(s).filter((p) => p.entidad_id === env).map((p) => [p.empleado_id, p.cantidad, p.unidad])).toEqual([
-        ['do2', 30, 'L'],
-        ['do3', 20, 'L'],
+        ['do2', 30, 'u'],
+        ['do3', 20, 'u'],
       ])
       expect(partes(s).find((p) => p.entidad_id === fab)).toMatchObject({ empleado_id: 'do1', cantidad: null, hasta: expect.any(String) })
       expect(s.consultar('pausas_generales')).toEqual([
@@ -709,7 +716,7 @@ describe('simulador de la demo', () => {
       )
       const evs = (s.consultar('eventos') as Ev[]).filter((e) => e.datos.pausa_general === id)
       expect(evs.filter((e) => e.accion === 'pausar')).toHaveLength(3)
-      expect(evs.find((e) => e.accion === 'salir' && e.empleado_id === 'do4')?.datos).toEqual({ pausa_general: id, cantidad: 12, unidad: 'kg' })
+      expect(evs.find((e) => e.accion === 'salir' && e.empleado_id === 'do4')?.datos).toEqual({ pausa_general: id, cantidad: 12, unidad: 'u' })
       expect(evs.find((e) => e.accion === 'salir' && e.empleado_id === 'do1')?.datos).toEqual({ pausa_general: id })
     })
 
@@ -738,7 +745,7 @@ describe('simulador de la demo', () => {
       ) as { ok: true; pausa_id: string }
       expect(r.ok).toBe(true)
       const ev = (s.consultar('eventos') as Ev[]).find((e) => e.datos.pausa_general === r.pausa_id && e.accion === 'salir' && e.empleado_id === 'do4')
-      expect(ev?.datos).toEqual({ pausa_general: r.pausa_id, cantidad: 0, unidad: 'kg', motivo: 'recién empezaba' })
+      expect(ev?.datos).toEqual({ pausa_general: r.pausa_id, cantidad: 0, unidad: 'u', motivo: 'recién empezaba' })
       const parte = (s.consultar('participaciones') as { entidad_id: string; empleado_id: string; motivo?: string | null; cantidad: number | null }[]).find(
         (p) => p.entidad_id === frac && p.empleado_id === 'do4',
       )
@@ -765,7 +772,8 @@ describe('simulador de la demo', () => {
       expect(s.cargarMp(mp, 'X-1', true, 'do5')).toEqual(no('PAUSA_GENERAL', hora))
       expect(s.cargarConsumible('nada', 'B-1', 'do2')).toEqual(no('PAUSA_GENERAL', hora))
       expect(s.cargarMp(mp, 'X-1', true)).toEqual({ ok: true })
-      expect(s.accion('fabricacion', fab, 'reanudar')).toMatchObject({ ok: true })
+      // el panel no queda bloqueado, pero sin nadie en la orden tiene que elegir quién la retoma (033)
+      expect(s.accion('fabricacion', fab, 'reanudar')).toMatchObject({ ok: false, codigo: 'FABRICANTE_REQUERIDA' })
     })
 
     it('el modo autónomo no actúa mientras hay pausa', () => {
@@ -774,7 +782,7 @@ describe('simulador de la demo', () => {
       const enMarcha = (flujo(s) as Orden[]).filter((o) => ['fabricando', 'activo', 'pausada', 'pausado'].includes(o.estado))
       const lista = enMarcha
         .filter((o) => o.entidad !== 'fabricacion')
-        .flatMap((o) => o.operarias.map((op) => ({ entidad: o.entidad, entidad_id: o.id, empleado_id: op.empleado_id, cantidad: 5, unidad: 'L' })))
+        .flatMap((o) => o.operarias.map((op) => ({ entidad: o.entidad, entidad_id: o.id, empleado_id: op.empleado_id, cantidad: 5, unidad: 'u' })))
       expect(s.pausaGeneral(lista)).toMatchObject({ ok: true })
       const antes = s.consultar('eventos').length
       const tareas = () => (s.consultar('v_tareas') as { id: string; estado: string }[]).map((f) => [f.id, f.estado])
@@ -825,7 +833,7 @@ describe('simulador de la demo', () => {
       s.insertar('envasados', { fabricacion_id: listo, presentacion_id: 'dr4', cantidad: 5 })
       const otro = flujo(s).filter((f) => f.entidad === 'envasado').find((f) => f.id !== env)!.id
       s.accion('envasado', otro, 'iniciar', 'do6')
-      s.pausaGeneral([...cantidades(env, frac), { entidad: 'envasado', entidad_id: otro, empleado_id: 'do6', cantidad: 3, unidad: 'L' }])
+      s.pausaGeneral([...cantidades(env, frac), { entidad: 'envasado', entidad_id: otro, empleado_id: 'do6', cantidad: 3, unidad: 'u' }])
       const nombreFab = `${flujo(s).find((f) => f.id === fab)!.producto} T-02`
       expect(s.arranqueGeneral([{ entidad: 'fabricacion', entidad_id: fab, empleados: [] }])).toEqual(no('SIN_OPERARIAS', nombreFab))
       expect(s.arranqueGeneral([{ entidad: 'fabricacion', entidad_id: fab, empleados: ['nadie'] }])).toEqual(no('OPERARIA_INACTIVA'))
@@ -837,10 +845,8 @@ describe('simulador de la demo', () => {
           { entidad: 'envasado', entidad_id: otro, empleados: ['do2'] },
         ]),
       ).toEqual(no('OPERARIA_OCUPADA', 'Suavizante Clasico (Granel) 5L'))
-      // un envasado que la encargada reanudó a mano en la noche (sin participaciones: cuenta su operaria_1)
-      s.accion('envasado', otro, 'reanudar')
-      expect(s.arranqueGeneral([{ entidad: 'envasado', entidad_id: env, empleados: ['do6'] }])).toEqual(no('OPERARIA_OCUPADA', 'Suavizante Clasico (Granel) 5L'))
-      expect(s.arranqueGeneral([{ entidad: 'envasado', entidad_id: otro, empleados: ['do6'] }])).toEqual(no('TRANSICION_INVALIDA', 'Suavizante Clasico (Granel) 5L'))
+      // desde la 033 la encargada ya no reanuda a mano un envasado sin nadie: tiene que elegir quién
+      expect(s.accion('envasado', otro, 'reanudar')).toMatchObject({ ok: false, codigo: 'OPERARIA_REQUERIDA' })
       // la encargada cancela una orden en la noche
       s.accion('fraccionado', frac, 'cancelar')
       expect(s.arranqueGeneral([{ entidad: 'fraccionado', entidad_id: frac, empleados: ['do4'] }])).toEqual(no('TRANSICION_INVALIDA', 'Percarbonato 1kg'))

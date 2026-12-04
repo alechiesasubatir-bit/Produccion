@@ -116,7 +116,7 @@ test('demo: una fabricación «En liberación» aparece en el flujo', async ({ p
 
 // PDF de envasado inventado (e2e/fixtures/ENVASADO-PRUEBA.pdf, hecho con scripts/pdf-desde-fragmentos.mjs): 600 × 1.5 L
 // es todo el granel de stock de la demo (900 L en T-16), así que al finalizar el envasado la fabricación se cierra.
-test('demo: envasado desde el PDF → tanque sugerido → crear → panel: asignar, lote del consumible, finalizar → se cierra la fabricación', async ({ page }) => {
+test('demo: envasado desde el PDF → tanque sugerido → crear → panel: asignar, ver consumibles, finalizar → se cierra la fabricación', async ({ page }) => {
   test.setTimeout(60_000) // leer el PDF con pdf.js y recorrer el panel puede pasar de los 30 s en una máquina cargada
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('demo')
@@ -146,7 +146,7 @@ test('demo: envasado desde el PDF → tanque sugerido → crear → panel: asign
   await page.keyboard.press('Escape')
 
   // el envasado lo maneja la encargada desde el panel (la tablet es solo de fabricaciones):
-  // asigna una operaria, carga el lote de un consumible y finaliza declarando lo envasado
+  // asigna una operaria, ve los consumibles (no llevan lote) y finaliza declarando lo envasado
   const nuevo = page.getByRole('article', { name: /Limpiador Prueba x 1\.5 L/ })
   await nuevo.getByRole('button', { name: /^Ver detalle de / }).click()
   let detalle = page.getByRole('dialog', { name: /^Detalle de / })
@@ -160,10 +160,9 @@ test('demo: envasado desde el PDF → tanque sugerido → crear → panel: asign
   detalle = page.getByRole('dialog', { name: /^Detalle de / })
 
   const consumibles = detalle.getByRole('region', { name: 'Consumibles' })
-  await expect(consumibles.getByText('0 de 3 con lote')).toBeVisible()
-  await consumibles.getByLabel('Lote de 900201').fill('BOT-4471')
-  await consumibles.getByLabel('Lote de 900202').focus()
-  await expect(consumibles.getByText('1 de 3 con lote')).toBeVisible()
+  await expect(consumibles.getByRole('listitem')).toHaveCount(3)
+  await expect(consumibles.getByText('900201')).toBeVisible()
+  await expect(consumibles.getByRole('textbox')).toHaveCount(0)
   await page.screenshot({ path: 'test-results/demo-envasado-consumibles-1440.png', fullPage: true })
   await detalle.getByRole('button', { name: 'Finalizar' }).click()
   const cuanto = page.getByRole('dialog').filter({ has: page.locator('.declarar-input') })
@@ -338,4 +337,53 @@ test('demo: al crear una fabricación se le carga el envasado desde la misma ven
   await d.getByRole('button', { name: 'Cargar a mano' }).click()
   await expect(d.getByLabel('Fabricación a envasar').locator('option:checked')).toContainText('L-CON-ENV')
   await page.screenshot({ path: 'test-results/demo-envasado-de-fabricacion-1440.png' })
+})
+
+test('demo: la última deja un fraccionado sin terminar (declara en u) y otra lo retoma (032/033)', async ({ page }) => {
+  await page.goto('demo')
+  await page.getByRole('button', { name: 'Pausa', exact: true }).click()
+  const col = page.getByRole('region', { name: 'Fraccionado' })
+  // una tarjeta con nombre único en el tablero (hay fraccionados del mismo producto)
+  let nombre = ''
+  for (const t of await col.getByRole('article').filter({ hasNotText: /En cola|Sin nadie/i }).all()) {
+    const n = (await t.getAttribute('aria-label'))!
+    if ((await page.getByRole('article', { name: n, exact: true }).count()) === 1) {
+      nombre = n
+      break
+    }
+  }
+  expect(nombre).not.toBe('')
+  const laTarjeta = () => page.getByRole('article', { name: nombre, exact: true })
+
+  // se saca a cada operaria (la última incluida) declarando unidades
+  for (let i = 0; i < 4; i++) {
+    await laTarjeta().getByRole('button', { name: /^Ver detalle de / }).click()
+    const detalle = page.getByRole('dialog', { name: /^Detalle de / })
+    const sacar = detalle.getByRole('button', { name: 'Sacar operaria' })
+    // sin nadie ya no hay a quién sacar
+    if (await sacar.isDisabled()) {
+      await page.keyboard.press('Escape')
+      break
+    }
+    await sacar.click()
+    const quien = page.getByRole('dialog', { name: 'Sacar operaria' })
+    await quien.getByRole('radio').first().check()
+    await quien.getByRole('button', { name: 'Confirmar' }).click()
+    const cuanto = page.getByRole('dialog', { name: /^¿Cuántas unidades fraccionó / })
+    await expect(cuanto.getByText('u', { exact: true })).toBeVisible()
+    await cuanto.getByRole('textbox').fill('10')
+    await cuanto.getByRole('button', { name: 'Confirmar' }).click()
+    await page.keyboard.press('Escape')
+  }
+  await expect(laTarjeta().getByText('Sin nadie: asigná quién sigue')).toBeVisible()
+  await page.screenshot({ path: 'test-results/demo-sin-terminar-1440.png' })
+
+  // otra operaria lo retoma
+  await laTarjeta().getByRole('button', { name: /^Ver detalle de / }).click()
+  await page.getByRole('dialog', { name: /^Detalle de / }).getByRole('button', { name: 'Reanudar' }).click()
+  const retoma = page.getByRole('dialog', { name: '¿Quién reanuda?' })
+  await retoma.getByRole('radio', { disabled: false }).first().check()
+  await retoma.getByRole('button', { name: 'Confirmar' }).click()
+  await page.keyboard.press('Escape')
+  await expect(laTarjeta().getByText('Sin nadie: asigná quién sigue')).toHaveCount(0)
 })

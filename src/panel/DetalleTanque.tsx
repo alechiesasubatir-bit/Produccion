@@ -98,7 +98,8 @@ function Acciones({
       setConfirmando(null)
       return iniciar.pedir()
     }
-    if (esOperaria && (a === 'finalizar' || (esEncargada && (a === 'pausar' || a === 'reanudar')))) {
+    // reanudar envasado/fraccionado va siempre por una operaria: si quedó sin nadie, se elige quién (033)
+    if (esOperaria && (a === 'finalizar' || a === 'reanudar' || (esEncargada && a === 'pausar'))) {
       setConfirmando(null)
       return gestion.ejecutar(a as 'pausar' | 'reanudar' | 'finalizar')
     }
@@ -107,6 +108,12 @@ function Acciones({
       return
     }
     setConfirmando(null)
+    if (entidad === 'fabricacion' && a === 'reanudar') {
+      // quedó sin nadie (033): la base pide quién la retoma
+      const r = await accionPanel({ entidad, id, accion: a })
+      if (!r.ok && r.codigo === 'FABRICANTE_REQUERIDA') return iniciar.pedir('reanudar')
+      return onHecho(r.ok ? null : r.texto)
+    }
     return accionar(a)
   }
 

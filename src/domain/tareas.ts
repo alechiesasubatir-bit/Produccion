@@ -25,12 +25,26 @@ export function esUltima(t: Tarea, empleadoId: string): boolean {
   return quienes.length === 1 && quienes[0] === empleadoId
 }
 
-export function unidadPorDefecto(t: Pick<Tarea, 'producto_tipo'>): Unidad {
+// En qué se declara (032): envasado y fraccionado en unidades; la fabricación en L, o kg si es polvo.
+export function unidadDeclarada(t: { entidad: Entidad; producto_tipo: Tarea['producto_tipo'] }): Unidad {
+  if (t.entidad !== 'fabricacion') return 'u'
   return t.producto_tipo === 'polvo' ? 'kg' : 'L'
 }
 
-export function pideCantidad(entidad: Entidad): boolean {
-  return entidad === 'envasado' || entidad === 'fraccionado'
+// Quién declara cuánto hizo: en envasado y fraccionado, al salir y al finalizar; en la fabricación,
+// solo la fabricante que la deja a medias (al finalizar la cuenta es la de la orden).
+export function pideCantidad(entidad: Entidad, accion: Accion = 'finalizar'): boolean {
+  if (entidad === 'fabricacion') return accion === 'salir'
+  return accion === 'salir' || accion === 'finalizar'
+}
+
+// «¿Cuántas unidades envasaste?», «¿Cuántos litros fabricaste?»… `quien`: nombre, o null para «cada una».
+export function preguntaCantidad(entidad: Entidad, unidad: Unidad, quien: 'yo' | 'cada una' | string): string {
+  const verbo = entidad === 'fabricacion' ? 'fabric' : entidad === 'envasado' ? 'envas' : 'fraccion'
+  const que = unidad === 'u' ? 'Cuántas unidades' : unidad === 'kg' ? 'Cuántos kg' : 'Cuántos litros'
+  if (quien === 'yo') return `¿${que} ${verbo}aste?`
+  if (quien === 'cada una') return `¿${que} ${verbo}ó cada una?`
+  return `¿${que} ${verbo}ó ${quien}?`
 }
 
 // Al tomar una orden: la tablet pide la fecha solo si no tiene y el producto no tiene plazo

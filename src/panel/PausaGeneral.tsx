@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Entidad } from '../domain/acciones'
 import type { FilaFlujo } from '../domain/flujo'
-import type { Unidad } from '../domain/participaciones'
 import {
   armarArranque,
   erroresArranque,
@@ -110,7 +109,6 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
   const [textos, setTextos] = useState<Record<string, string>>({})
   // Motivo de cada cantidad en 0 (misma clave que textos): sin motivo, el 0 no cuenta como declarado.
   const [motivos, setMotivos] = useState<Record<string, string>>({})
-  const [unidades, setUnidades] = useState<Record<string, Unidad>>({})
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -126,7 +124,8 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
   }, [])
 
   const lista = ordenes ?? []
-  const unidad = (o: FilaFlujo) => unidades[clave(o)] ?? unidadPorDefecto(o)
+  // envasado y fraccionado se declaran en unidades (032)
+  const unidad = (o: FilaFlujo) => unidadPorDefecto(o)
   const cantidades: CantidadOrden[] = lista.filter(pideCantidad).flatMap((o) =>
     o.operarias.flatMap((op) => {
       const k = `${clave(o)}:${op.empleado_id}`
@@ -139,8 +138,7 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
   const puedeConfirmar = lista.length > 0 && faltanCantidades(lista, cantidades).length === 0 && !enviando
   const sucio =
     Object.values(textos).some((t) => t.trim() !== '') ||
-    Object.values(motivos).some((t) => t.trim() !== '') ||
-    Object.keys(unidades).length > 0
+    Object.values(motivos).some((t) => t.trim() !== '')
   const cierre = useCierreSeguro(sucio, onCerrar, 'las cantidades cargadas')
 
   const confirmar = async () => {
@@ -222,15 +220,7 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
                           </div>
                         )
                       })}
-                      <select
-                        className="pg-unidad"
-                        aria-label={`Unidad de ${nombreOrden(o) ?? 'la orden'}`}
-                        value={unidad(o)}
-                        onChange={(e) => setUnidades((u) => ({ ...u, [clave(o)]: e.target.value as Unidad }))}
-                      >
-                        <option value="L">L</option>
-                        <option value="kg">kg</option>
-                      </select>
+                      <span className="pg-unidad">unidades</span>
                     </div>
                   )}
                 </li>

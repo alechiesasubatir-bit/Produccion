@@ -62,7 +62,7 @@ const TEXTOS: Record<CodigoError, (detalle: string | null) => string> = {
   DATOS_INVALIDOS: () => 'Faltan datos o hay datos inválidos en la orden.',
   YA_PARTICIPA: () => 'Ya estás en esta orden.',
   NO_PARTICIPA: () => 'No estás en esta orden.',
-  ULTIMA_OPERARIA: () => 'Sos la última: pausá o finalizá.',
+  ULTIMA_OPERARIA: () => 'Sos la última: dejala sin terminar o finalizala.',
   // detalle solo desde pausa_general(): «<operaria> en <producto> <presentación>»
   MOTIVO_REQUERIDO: (d) => (d ? `Falta explicar por qué es 0 lo de ${d}.` : 'Falta explicar por qué la cantidad es 0.'),
   CANTIDAD_REQUERIDA: (d) => (d ? `Falta la cantidad de ${d}.` : 'Falta declarar cuánto se envasó.'),

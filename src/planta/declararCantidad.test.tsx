@@ -8,12 +8,12 @@ const personas = [
 ]
 
 describe('DeclararCantidad', () => {
-  it('confirma recién con todos los campos y manda la unidad elegida', () => {
+  it('confirma recién con todos los campos y manda la unidad de la orden', () => {
     const onConfirmar = vi.fn()
     render(
       <DeclararCantidad
         personas={personas}
-        unidadInicial="L"
+        unidad="u"
         titulo="¿Cuánto envasaste?"
         onConfirmar={onConfirmar}
         onCancelar={() => {}}
@@ -25,19 +25,20 @@ describe('DeclararCantidad', () => {
     expect(confirmar).toBeDisabled()
     fireEvent.change(screen.getByLabelText('Bea'), { target: { value: '8' } })
     expect(confirmar).toBeEnabled()
-    fireEvent.click(screen.getByRole('button', { name: 'kg' }))
-    expect(screen.getByRole('button', { name: 'kg' })).toHaveAttribute('aria-pressed', 'true')
+    // la unidad la fija la orden: no hay selector L/kg
+    expect(screen.queryByRole('button', { name: 'kg' })).toBeNull()
+    expect(screen.getAllByText('u')).toHaveLength(2) // el sufijo junto a cada campo
     fireEvent.click(confirmar)
     expect(onConfirmar).toHaveBeenCalledWith([
-      { empleadoId: 'E1', cantidad: 12.5, unidad: 'kg' },
-      { empleadoId: 'E2', cantidad: 8, unidad: 'kg' },
+      { empleadoId: 'E1', cantidad: 12.5, unidad: 'u' },
+      { empleadoId: 'E2', cantidad: 8, unidad: 'u' },
     ])
   })
 
   it('cancelar avisa', () => {
     const onCancelar = vi.fn()
     render(
-      <DeclararCantidad personas={personas.slice(0, 1)} unidadInicial="L" titulo="t" onConfirmar={() => {}} onCancelar={onCancelar} />,
+      <DeclararCantidad personas={personas.slice(0, 1)} unidad="u" titulo="t" onConfirmar={() => {}} onCancelar={onCancelar} />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     expect(onCancelar).toHaveBeenCalled()
@@ -45,7 +46,7 @@ describe('DeclararCantidad', () => {
 
   it.each(['0', '-3'])('«%s» no habilita Confirmar', (valor) => {
     render(
-      <DeclararCantidad personas={personas.slice(0, 1)} unidadInicial="L" titulo="t" onConfirmar={() => {}} onCancelar={() => {}} />,
+      <DeclararCantidad personas={personas.slice(0, 1)} unidad="u" titulo="t" onConfirmar={() => {}} onCancelar={() => {}} />,
     )
     fireEvent.change(screen.getByLabelText('Ana'), { target: { value: valor } })
     expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()

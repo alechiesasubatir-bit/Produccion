@@ -69,7 +69,7 @@ vi.mock('./datosTanque', () => ({
   cargarParticipaciones: () => Promise.resolve([]),
   cargarOperariasLegacy: () => Promise.resolve(['Laura Paz']),
   cargarMpPorOperaria: () => Promise.resolve(new Map()),
-  cargarEsperadoEnvasado: () => Promise.resolve(null),
+  cargarCantidadOrden: () => Promise.resolve(null),
   cargarControles: () => Promise.resolve([]),
 }))
 
@@ -387,6 +387,22 @@ describe('Flujo', () => {
     expect(m.ejecutarAccion).toHaveBeenCalledWith({ entidad: 'fabricacion', id: (m.filas[0] as FilaFlujo).id, accion: 'iniciar', empleadoId: 'E1' })
     expect(m.accionPanel).not.toHaveBeenCalled()
     expect(m.recargar).toHaveBeenCalled()
+  })
+
+  it('una fabricación que quedó sin nadie lo muestra y «Reanudar» pide quién la retoma (033)', async () => {
+    m.cargarFabricantes.mockReset().mockResolvedValue([{ empleado_id: 'E1', nombre: 'Laura Paz', ocupadaEn: null }])
+    m.ejecutarAccion.mockReset().mockResolvedValue({ ok: true, fabricacionCerrada: false })
+    m.accionPanel.mockReset()
+    m.filas = [fila({ estado: 'pausada', operarias: [] })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(within(screen.getByRole('article', { name: /Lavandina/ })).getByText('Sin nadie: asigná quién sigue')).toBeInTheDocument()
+    await abrir()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Reanudar' })))
+    const dialogo = screen.getByRole('dialog', { name: '¿Quién la retoma?' })
+    fireEvent.click(within(dialogo).getByRole('radio', { name: /Laura Paz/ }))
+    await act(async () => fireEvent.click(within(dialogo).getByRole('button', { name: 'Confirmar' })))
+    expect(m.ejecutarAccion).toHaveBeenCalledWith({ entidad: 'fabricacion', id: (m.filas[0] as FilaFlujo).id, accion: 'reanudar', empleadoId: 'E1' })
+    expect(m.accionPanel).not.toHaveBeenCalled()
   })
 
   it('sin fabricantes activas lo dice y no inicia nada', async () => {

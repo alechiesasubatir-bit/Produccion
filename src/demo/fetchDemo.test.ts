@@ -166,7 +166,7 @@ describe('fetch de la demo (contrato PostgREST sobre el simulador)', () => {
     const ya = await db.rpc('accion', { p_entidad: 'fabricacion', p_id: fab, p_accion: 'sumarse', p_empleado_id: 'do1' } as never)
     expect(ya.data).toMatchObject({ ok: false, codigo: 'YA_PARTICIPA' })
     await db.rpc('accion', { p_entidad: 'fabricacion', p_id: fab, p_accion: 'sumarse', p_empleado_id: 'do2' } as never)
-    const salir = await db.rpc('accion', { p_entidad: 'fabricacion', p_id: fab, p_accion: 'salir', p_empleado_id: 'do2', p_cantidades: [] } as never)
+    const salir = await db.rpc('accion', { p_entidad: 'fabricacion', p_id: fab, p_accion: 'salir', p_empleado_id: 'do2', p_cantidades: [{ empleado_id: 'do2', cantidad: 120, unidad: 'L' }] } as never)
     expect(salir.data).toMatchObject({ ok: true })
 
     const partes = await db.from('participaciones').select('*').eq('entidad', 'fabricacion').eq('entidad_id', fab).order('desde')

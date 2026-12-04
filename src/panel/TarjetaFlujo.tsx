@@ -85,6 +85,8 @@ export function TarjetaFlujo({
   const clave = `${fila.entidad}-${fila.id}`
   const tarjeta = useSalto<HTMLElement>(fila.estado, clave)
   const operarias = nombresOperarias(fila, nombres)
+  // la dejaron sin terminar (033): pausada y sin nadie trabajando (no cuenta la asignada de origen)
+  const sinNadie = (fila.estado === 'pausada' || fila.estado === 'pausado') && (fila.operarias ?? []).length === 0
   const titulo = tituloTarea(fila)
   const etapas = etapasDe(fila.entidad, fila.estado)
   const enControl = fila.entidad === 'fabricacion' && fila.estado === 'en_control'
@@ -118,10 +120,14 @@ export function TarjetaFlujo({
         </span>
         <Cronometro tarea={fila} cargadoEn={cargadoEn} />
       </span>
-      {operarias.length > 0 && (
-        <span className="tf-operarias" title={operarias.join(' · ')}>
-          {operarias.join(' · ')}
-        </span>
+      {sinNadie ? (
+        <span className="tf-sin-nadie">Sin nadie: asigná quién sigue</span>
+      ) : (
+        operarias.length > 0 && (
+          <span className="tf-operarias" title={operarias.join(' · ')}>
+            {operarias.join(' · ')}
+          </span>
+        )
       )}
       {etapas && <Etapas etapas={etapas} />}
       {fila.corriendo && proyeccionMin ? (

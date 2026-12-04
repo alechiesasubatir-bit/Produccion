@@ -152,7 +152,7 @@ describe('Historial', () => {
     for (const col of ['pH', 'Densidad', 'Viscosidad', 'Perfume', 'Visual', 'Liberó', 'Fecha liberación']) expect(f2[cab.indexOf(col)]).toBe('')
   })
 
-  it('envasado sin tanque muestra «—»; su ficha lista lote del documento y consumibles con quién y cuándo', async () => {
+  it('envasado sin tanque muestra «—»; su ficha lista lote del documento y los consumibles sin lote', async () => {
     m.cargar.mockResolvedValue([
       filaH({
         entidad: 'envasado',
@@ -170,9 +170,10 @@ describe('Historial', () => {
     expect(within(fila).getAllByRole('cell')[6]).toHaveTextContent('—')
     const ficha = await abrirFicha(fila)
     expect(within(ficha).getByText('DOC-77')).toBeInTheDocument()
-    expect(within(ficha).getByText('ENV-1').closest('tr')).toHaveTextContent(/L-9/)
-    expect(within(ficha).getByText('ENV-1').closest('tr')).toHaveTextContent(/Ana/)
-    expect(within(ficha).getByText('TAP-2').closest('tr')).toHaveTextContent('sin lote')
+    expect(within(ficha).getByText('ENV-1').closest('tr')).toHaveTextContent(/Envase 1 L.*100/)
+    // los consumibles no llevan lote: ni la columna ni quién lo cargó
+    expect(within(ficha).getByText('ENV-1').closest('tr')).not.toHaveTextContent(/L-9|Ana/)
+    expect(within(ficha).queryByRole('columnheader', { name: 'Lote' })).toBeNull()
     expect(m.recorrido).toHaveBeenCalledWith('envasado', expect.any(String))
     // un envasado no tiene MP ni parámetros de liberación
     expect(within(ficha).queryByRole('heading', { name: 'Materias primas' })).toBeNull()
@@ -272,7 +273,7 @@ describe('Historial', () => {
     const [cab, f1] = (m.descargar.mock.calls[0][1] as string).split('\r\n')
     expect(cab).toMatch(/;Lote documento;Consumibles$/)
     // el texto de consumibles lleva «;» y por eso sale entrecomillado
-    expect(f1).toMatch(/;DOC-77;"ENV-1: L-9; TAP-2: —"$/)
+    expect(f1).toMatch(/;DOC-77;"ENV-1 ×1; TAP-2 ×1"$/)
   })
 
   it('en la vista Mes, elegir un día muestra la tabla de ese día', async () => {

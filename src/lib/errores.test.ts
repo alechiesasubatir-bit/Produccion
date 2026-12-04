@@ -113,7 +113,7 @@ describe('mensajeError: operarias múltiples', () => {
   it.each([
     ['YA_PARTICIPA', 'Ya estás en esta orden.'],
     ['NO_PARTICIPA', 'No estás en esta orden.'],
-    ['ULTIMA_OPERARIA', 'Sos la última: pausá o finalizá.'],
+    ['ULTIMA_OPERARIA', 'Sos la última: dejala sin terminar o finalizala.'],
     ['CANTIDAD_REQUERIDA', 'Falta declarar cuánto se envasó.'],
     ['ETIQUETA_INACTIVA', 'Esa etiqueta está desactivada.'],
   ])('%s', (codigo, texto) => {

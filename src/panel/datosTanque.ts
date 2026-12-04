@@ -1,7 +1,7 @@
 import { db } from '../lib/supabase'
 import { listarUsuarios } from './config/datosPersonas'
 import type { Entidad } from '../domain/acciones'
-import { esperadoEnvasado, type Unidad } from '../domain/participaciones'
+import type { Unidad } from '../domain/participaciones'
 import type { EventoRecorrido } from '../domain/recorrido'
 import type { ControlHistorial } from '../domain/control'
 
@@ -126,16 +126,15 @@ export async function cargarOperariasLegacy(entidad: Entidad, id: string): Promi
 }
 
 // Litros que debería sumar un envasado: cantidad × litros de la presentación.
-export async function cargarEsperadoEnvasado(envasadoId: string): Promise<number | null> {
+// Unidades pedidas en un envasado o fraccionado: lo esperado de lo que declaran (032).
+export async function cargarCantidadOrden(entidad: 'envasado' | 'fraccionado', id: string): Promise<number | null> {
   const { data, error } = await db
-    .from('envasados')
-    .select('cantidad, presentaciones(litros_equiv)')
-    .eq('id', envasadoId)
+    .from(entidad === 'envasado' ? 'envasados' : 'fraccionados')
+    .select('cantidad')
+    .eq('id', id)
     .maybeSingle()
   if (error) throw error
-  const pres = data?.presentaciones as { litros_equiv: number } | { litros_equiv: number }[] | null | undefined
-  const litros = Array.isArray(pres) ? pres[0]?.litros_equiv : pres?.litros_equiv
-  return data && litros != null ? esperadoEnvasado(data.cantidad, litros) : null
+  return (data as { cantidad: number } | null)?.cantidad ?? null
 }
 
 // Todos los controles de una fabricación, del primer intento al último.

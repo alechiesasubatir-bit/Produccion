@@ -24,7 +24,7 @@ vi.mock('./datosTanque', () => ({
   cargarParticipaciones: () => Promise.resolve(m.filas),
   cargarOperariasLegacy: () => Promise.resolve(m.legacy),
   cargarMpPorOperaria: () => Promise.resolve(m.mp),
-  cargarEsperadoEnvasado: () => Promise.resolve(null),
+  cargarCantidadOrden: () => Promise.resolve(null),
 }))
 
 const part = (over: Partial<ParticipacionFila>): ParticipacionFila => ({
@@ -34,7 +34,7 @@ const part = (over: Partial<ParticipacionFila>): ParticipacionFila => ({
   desde: '2026-10-21T13:15:00Z',
   hasta: '2026-10-21T14:00:00Z',
   cantidad: 100,
-  unidad: 'L',
+  unidad: 'u',
   cantidad_corregida: null,
   corregida_at: null,
   corregida_por_nombre: null,
@@ -85,15 +85,15 @@ describe('OperariasOrden', () => {
     fireEvent.change(screen.getByLabelText('Cantidad de Laura Paz'), { target: { value: '115,5' } })
     expect(guardar.disabled).toBe(false)
     await act(async () => fireEvent.click(guardar))
-    expect(m.corregir).toHaveBeenCalledWith({ participacionId: 'p1', cantidad: 115.5, unidad: 'L' })
+    expect(m.corregir).toHaveBeenCalledWith({ participacionId: 'p1', cantidad: 115.5, unidad: 'u' })
     expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull()
   })
 
   it('muestra el original tachado y quién corrigió', async () => {
     m.filas = [part({ cantidad: 120, cantidad_corregida: 115, corregida_por_nombre: 'Juana', corregida_at: '2026-10-21T14:02:00Z' })]
     await montar()
-    expect(screen.getByText('120 L').tagName).toBe('S')
-    expect(screen.getByText('115 L · corregido por Juana 11:02')).toBeTruthy()
+    expect(screen.getByText('120 u').tagName).toBe('S')
+    expect(screen.getByText('115 u · corregido por Juana 11:02')).toBeTruthy()
   })
 
   it('cerrada sin cantidad: «Falta declarar» y «Cargar»', async () => {
@@ -104,28 +104,36 @@ describe('OperariasOrden', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cargar' }))
     fireEvent.change(screen.getByLabelText('Cantidad de Laura Paz'), { target: { value: '30' } })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Guardar' })))
-    expect(m.corregir).toHaveBeenCalledWith({ participacionId: 'p1', cantidad: 30, unidad: 'L' })
+    expect(m.corregir).toHaveBeenCalledWith({ participacionId: 'p1', cantidad: 30, unidad: 'u' })
   })
 
   it('total igual al esperado sin ámbar; distinto, con ámbar', async () => {
     m.filas = [part({ cantidad: 100 })]
-    const { unmount } = render(<OperariasOrden entidad="envasado" id="e1" cantidad={100} presentacionLitros={1} />)
+    const { unmount } = render(<OperariasOrden entidad="envasado" id="e1" cantidad={100} />)
     await act(async () => {})
-    const total = screen.getByText(/Total declarado: 100 L/).closest('p')!
-    expect(total.textContent).toContain('Esperado: 100 L')
+    const total = screen.getByText(/Total declarado: 100 u/).closest('p')!
+    expect(total.textContent).toContain('Esperado: 100 u')
     expect(total.className).not.toContain('aviso')
     unmount()
     m.filas = [part({ cantidad: 90 })]
-    render(<OperariasOrden entidad="envasado" id="e1" cantidad={100} presentacionLitros={1} />)
+    render(<OperariasOrden entidad="envasado" id="e1" cantidad={100} />)
     await act(async () => {})
-    expect(screen.getByText(/Total declarado: 90 L/).closest('p')!.className).toContain('aviso')
+    expect(screen.getByText(/Total declarado: 90 u/).closest('p')!.className).toContain('aviso')
   })
 
-  it('con el total declarado en kg no marca desvío contra el esperado en L', async () => {
+  it('lo declarado antes en kg (previo a la 032) no marca desvío contra el esperado en u', async () => {
     m.filas = [part({ cantidad: 90, unidad: 'kg' })]
-    render(<OperariasOrden entidad="envasado" id="e1" cantidad={100} presentacionLitros={1} />)
+    render(<OperariasOrden entidad="envasado" id="e1" cantidad={100} />)
     await act(async () => {})
     expect(screen.getByText(/Total declarado: 90 kg/).closest('p')!.className).not.toContain('aviso')
+  })
+
+  it('fabricación: la que la dejó a medias muestra lo que declaró, en L', async () => {
+    m.filas = [part({ cantidad: 120, unidad: 'L' })]
+    await montar({ entidad: 'fabricacion', id: 'f1' })
+    expect(screen.getByText('Declaró al salir')).toBeTruthy()
+    expect(within(screen.getByRole('row', { name: /Laura Paz/ })).getByText('120 L')).toBeTruthy()
+    expect(screen.queryByText(/Total declarado/)).toBeNull()
   })
 
   it('fabricación: columna «MP cargadas»', async () => {

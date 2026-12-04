@@ -327,8 +327,6 @@ function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: bool
                     <th scope="col">Código</th>
                     <th scope="col">Descripción</th>
                     <th scope="col">Cantidad</th>
-                    <th scope="col">Lote</th>
-                    <th scope="col">Cargó</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -337,8 +335,6 @@ function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: bool
                       <td className="ficha-codigo">{c.codigo}</td>
                       <td>{c.descripcion}</td>
                       <td className="ficha-num">{nf.format(c.cantidad)}</td>
-                      <td>{c.lote ?? <span className="ficha-falta">sin lote</span>}</td>
-                      <td>{c.cargado_nombre ? `${c.cargado_nombre}${c.cargado_at ? `, ${fechaHora(c.cargado_at)}` : ''}` : '—'}</td>
                     </tr>
                   ))}
                 </tbody>

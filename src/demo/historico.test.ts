@@ -56,10 +56,10 @@ describe('histórico de la demo (meses anteriores para KPIs y Productividad)', (
     expect(f.some((x) => x.entidad === 'envasado' && x.producto_tipo === 'liquido')).toBe(true)
   })
 
-  it('los tramos de envasado de polvo se registran en kg y los demás en L', () => {
-    const env = filas().filter((x) => x.entidad === 'envasado')
+  it('los tramos de envasado y fraccionado se registran en unidades (032)', () => {
+    const env = filas().filter((x) => x.entidad === 'envasado' || x.entidad === 'fraccionado')
     expect(env.length).toBeGreaterThan(0)
-    for (const x of env) for (const p of x.participaciones ?? []) expect(p.unidad).toBe(x.producto_tipo === 'polvo' ? 'kg' : 'L')
+    for (const x of env) for (const p of x.participaciones ?? []) expect(p.unidad).toBe('u')
   })
 
   it('el simulador lo suma a v_historial solo si se pide', () => {

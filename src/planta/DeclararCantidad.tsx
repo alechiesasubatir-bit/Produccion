@@ -2,23 +2,23 @@ import { useState } from 'react'
 import { parsearCantidad } from '../domain/tareas'
 import type { Cantidad, OperariaEnOrden, Unidad } from '../domain/participaciones'
 
-const UNIDADES: Unidad[] = ['L', 'kg']
+const SUFIJO: Record<Unidad, string> = { u: 'u', L: 'L', kg: 'kg' }
 
-// Teclado numérico grande para declarar cuánto envasó/fraccionó cada persona (una sola al salir).
+// Teclado numérico grande para declarar cuánto hizo cada persona (una sola al salir). La unidad la
+// fija la orden (032): unidades en envasado/fraccionado; L o kg en fabricación.
 export function DeclararCantidad({
   personas,
-  unidadInicial,
+  unidad,
   titulo,
   onConfirmar,
   onCancelar,
 }: {
   personas: OperariaEnOrden[]
-  unidadInicial: Unidad
+  unidad: Unidad
   titulo: string
   onConfirmar: (c: Cantidad[]) => void
   onCancelar: () => void
 }) {
-  const [unidad, setUnidad] = useState<Unidad>(unidadInicial)
   const [textos, setTextos] = useState<Record<string, string>>({})
 
   const valores = personas.map((p) => parsearCantidad(textos[p.empleado_id] ?? ''))
@@ -32,30 +32,23 @@ export function DeclararCantidad({
   return (
     <div className="declarar" role="dialog" aria-label={titulo}>
       <h2 className="declarar-titulo">{titulo}</h2>
-      <div className="declarar-unidad" role="group" aria-label="Unidad">
-        {UNIDADES.map((u) => (
-          <button
-            key={u}
-            type="button"
-            className="declarar-unidad-boton"
-            aria-pressed={unidad === u}
-            onClick={() => setUnidad(u)}
-          >
-            {u}
-          </button>
-        ))}
-      </div>
       {personas.map((p) => (
         <label key={p.empleado_id} className="declarar-campo">
           <span className="declarar-nombre">{p.nombre}</span>
-          <input
-            className="declarar-input"
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            value={textos[p.empleado_id] ?? ''}
-            onChange={(e) => setTextos((t) => ({ ...t, [p.empleado_id]: e.target.value }))}
-          />
+          <span className="declarar-con-unidad">
+            <input
+              className="declarar-input"
+              aria-label={p.nombre}
+              type="text"
+              inputMode={unidad === 'u' ? 'numeric' : 'decimal'}
+              autoComplete="off"
+              value={textos[p.empleado_id] ?? ''}
+              onChange={(e) => setTextos((t) => ({ ...t, [p.empleado_id]: e.target.value }))}
+            />
+            <span className="declarar-sufijo" aria-hidden="true">
+              {SUFIJO[unidad]}
+            </span>
+          </span>
         </label>
       ))}
       <div className="declarar-acciones">

@@ -200,24 +200,25 @@ export function TarjetaTarea({
           </button>
         )}
         {acciones.map((a) => {
-          const salirUltima = a === 'salir' && ultima
-          const bloqueada = (a === 'finalizar' && !!bloqueoFinalizar) || salirUltima
+          // la última no queda atrapada: deja la orden sin terminar y otra la sigue (033)
+          const dejar = a === 'salir' && ultima
+          const bloqueada = a === 'finalizar' && !!bloqueoFinalizar
           return (
             <button
               key={a}
               type="button"
               className={`accion accion-${a}`}
               disabled={!habilitado || bloqueada || bloqueadaPorPausa}
-              aria-describedby={salirUltima ? idUltima : bloqueada ? idBloqueo : undefined}
+              aria-describedby={dejar ? idUltima : bloqueada ? idBloqueo : undefined}
               onClick={() => onAccion(a)}
             >
-              {etiquetaAccion(a, disponible)}
+              {dejar ? 'Dejar sin terminar' : etiquetaAccion(a, disponible)}
             </button>
           )
         })}
         {ultima && acciones.includes('salir') && (
           <span id={idUltima} className="bloqueo-finalizar">
-            Sos la última: pausá o finalizá
+            Si la dejás, queda pausada para que otra la siga
           </span>
         )}
         {bloqueoFinalizar && acciones.includes('finalizar') && (

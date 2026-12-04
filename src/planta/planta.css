@@ -697,3 +697,29 @@
 .tarea-intento { font-weight: 600; }
 
 .tarea-rechazo { color: var(--error, var(--error-tinta)); font-weight: 600; }
+
+/* Consumibles: solo para ver (no llevan lote) — código, descripción y cantidad */
+.lista-consumibles .mp-fila {
+  grid-template-columns: 80px minmax(0, 1fr) 72px;
+}
+
+/* Declarar: la unidad (u, L o kg) la fija la orden y va al lado del número (032) */
+.declarar-con-unidad {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.declarar-con-unidad .declarar-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.declarar-sufijo {
+  flex: none;
+  min-width: 2ch;
+  color: var(--tinta-2);
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 600;
+}

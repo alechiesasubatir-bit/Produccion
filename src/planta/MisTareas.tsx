@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Accion } from '../domain/acciones'
 import type { Cantidad, OperariaEnOrden } from '../domain/participaciones'
-import { clasificarTareas, pideCantidad, pideVencimiento, tituloTarea, unidadPorDefecto, type Tarea } from '../domain/tareas'
+import { clasificarTareas, pideCantidad, pideVencimiento, preguntaCantidad, tituloTarea, unidadDeclarada, type Tarea } from '../domain/tareas'
 import { datosControl, type FormControl } from '../domain/control'
 import { registrarControl, setVencimientoOrden } from '../lib/acciones'
 import { FormularioControl } from '../ui/FormularioControl'
@@ -124,7 +124,7 @@ export function MisTareas({
   const accionar = (t: Tarea, a: Accion) => {
     if (a === 'iniciar' && pideVencimiento(t)) return setPaso({ tipo: 'vencimiento', t })
     if (a === 'sumarse') return setPaso({ tipo: 'confirmar', t, accion: a, texto: `¿Sumarte a ${tituloTarea(t)}?` })
-    if ((a === 'salir' || a === 'finalizar') && pideCantidad(t.entidad)) return setPaso({ tipo: 'cantidad', t, accion: a })
+    if ((a === 'salir' || a === 'finalizar') && pideCantidad(t.entidad, a)) return setPaso({ tipo: 'cantidad', t, accion: a })
     if (a === 'salir') {
       return setPaso({ tipo: 'confirmar', t, accion: a, texto: 'Tus MP cargadas quedan registradas a tu nombre' })
     }
@@ -245,8 +245,8 @@ export function MisTareas({
       {paso?.tipo === 'cantidad' && (
         <DeclararCantidad
           personas={personasDe(paso.t, paso.accion)}
-          unidadInicial={unidadPorDefecto(paso.t)}
-          titulo={paso.accion === 'salir' ? '¿Cuánto envasaste?' : '¿Cuánto envasó cada una?'}
+          unidad={unidadDeclarada(paso.t)}
+          titulo={preguntaCantidad(paso.t.entidad, unidadDeclarada(paso.t), paso.accion === 'salir' ? 'yo' : 'cada una')}
           onConfirmar={(c) => {
             setPaso(null)
             onAccion(paso.t, paso.accion, c)

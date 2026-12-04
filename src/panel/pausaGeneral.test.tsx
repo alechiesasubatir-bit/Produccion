@@ -169,8 +169,8 @@ describe('BotonPausaGeneral', () => {
         fireEvent.click(confirmar)
       })
       expect(m.pausaGeneral).toHaveBeenCalledWith([
-        { entidad: 'envasado', id: 'v1', empleadoId: 'e2', cantidad: 120, unidad: 'L' },
-        { entidad: 'envasado', id: 'v1', empleadoId: 'e3', cantidad: 80.5, unidad: 'L' },
+        { entidad: 'envasado', id: 'v1', empleadoId: 'e2', cantidad: 120, unidad: 'u' },
+        { entidad: 'envasado', id: 'v1', empleadoId: 'e3', cantidad: 80.5, unidad: 'u' },
       ])
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
@@ -208,20 +208,21 @@ describe('BotonPausaGeneral', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
-    it('un producto polvo arranca en kg', async () => {
+    it('envasado y fraccionado se declaran en unidades, aunque el producto sea polvo (032)', async () => {
       m.flujo = [
         fila({ entidad: 'fraccionado', id: 'r1', estado: 'activo', producto: 'Detergente polvo', producto_tipo: 'polvo', operarias: [op('e1', 'Ana')] }),
       ]
       await montar(null)
       await abrir('Pausa General')
       expect(screen.getByRole('heading', { name: 'Fraccionado' })).toBeInTheDocument()
-      expect(screen.getByLabelText('Unidad de Detergente polvo')).toHaveValue('kg')
+      expect(screen.queryByLabelText('Unidad de Detergente polvo')).toBeNull()
+      expect(screen.getByText('unidades')).toBeInTheDocument()
       fireEvent.change(screen.getByLabelText('Cantidad de Ana'), { target: { value: '3' } })
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: 'Confirmar pausa' }))
       })
       expect(m.pausaGeneral).toHaveBeenCalledWith([
-        { entidad: 'fraccionado', id: 'r1', empleadoId: 'e1', cantidad: 3, unidad: 'kg' },
+        { entidad: 'fraccionado', id: 'r1', empleadoId: 'e1', cantidad: 3, unidad: 'u' },
       ])
     })
 
@@ -243,7 +244,7 @@ describe('BotonPausaGeneral', () => {
         fireEvent.click(confirmar)
       })
       expect(m.pausaGeneral).toHaveBeenCalledWith([
-        { entidad: 'envasado', id: 'v1', empleadoId: 'e2', cantidad: 0, unidad: 'L', motivo: 'recién empezaba' },
+        { entidad: 'envasado', id: 'v1', empleadoId: 'e2', cantidad: 0, unidad: 'u', motivo: 'recién empezaba' },
       ])
     })
 
@@ -255,7 +256,7 @@ describe('BotonPausaGeneral', () => {
       await abrir('Pausa General')
       expect(screen.getByText('Pulidor pote')).toBeInTheDocument()
       expect(screen.queryByText('Sin producto')).not.toBeInTheDocument()
-      expect(screen.getByLabelText('Unidad de Pulidor pote')).toBeInTheDocument()
+      expect(screen.getByLabelText('Cantidad de Ana')).toBeInTheDocument()
     })
 
     it('muestra el error del servidor', async () => {

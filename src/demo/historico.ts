@@ -1,7 +1,6 @@
 // Histórico de la DEMO: tareas ya terminadas en los meses anteriores al día simulado, con las mismas
 // columnas que v_historial. Solo alimenta KPIs (Productividad compara mes a mes); no toca el flujo vivo.
 // Cada operaria tiene su ritmo y una tendencia mensual, así la comparación muestra quién mejora y quién no.
-import { unidadDeProducto } from '../domain/unidades'
 import { azarCon } from './azar'
 import {
   LITROS_ENV_POR_MIN,
@@ -62,7 +61,7 @@ export function generarHistorico(opts: { hasta: number; semilla: number; meses: 
     base: Fila & { entidad: string },
     inicio: number,
     cantidad: number,
-    unidad: 'L' | 'kg',
+    unidad: 'L' | 'kg' | 'u',
     porMin: number,
     mes: number,
     equipo: string[],
@@ -133,7 +132,8 @@ export function generarHistorico(opts: { hasta: number; semilla: number; meses: 
           entidad: 'envasado', estado: 'finalizado', producto: p.nombre, color: p.color, producto_tipo: p.tipo, presentacion: pr.nombre, cantidad: unidades,
           litros, litros_equiv: pr.litros_equiv, lote: `L-${lote - entre(0, 3)}`, etiqueta: 'Etiqueta Demo A',
         },
-        inicio, litros, unidadDeProducto(p.tipo), (LITROS_ENV_POR_MIN / 2) * ids.length, mes, ids,
+        // envasado en unidades (032): el ritmo en u/min sale de los litros por minuto y la presentación
+        inicio, unidades, 'u', ((LITROS_ENV_POR_MIN / 2) * ids.length) / pr.litros_equiv, mes, ids,
       )
       fijar(ids, fin)
     }
@@ -143,7 +143,7 @@ export function generarHistorico(opts: { hasta: number; semilla: number; meses: 
       const { ids, inicio } = tomar(libresOp, 1)
       const fin = tarea(
         { entidad: 'fraccionado', estado: 'finalizado', producto: p.nombre, color: p.color, producto_tipo: p.tipo, presentacion: '1kg', cantidad: kg, litros: kg, litros_equiv: 1, lote: `F-${lote}` },
-        inicio, kg, 'kg', UNIDADES_FRAC_POR_MIN, mes, ids,
+        inicio, kg, 'u', UNIDADES_FRAC_POR_MIN, mes, ids,
       )
       fijar(ids, fin)
     }

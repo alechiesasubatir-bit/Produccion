@@ -152,7 +152,7 @@ type Consumible = {
 type PausaGeneral = { id: string; inicio: number; fin: number | null; iniciada_por: string; terminada_por: string | null }
 type PausaOrden = { pausa_id: string; entidad: Entidad; entidad_id: string; estaba: 'en_curso' | 'pausada'; operarias: string[] }
 type Evento = { entidad: Entidad; entidad_id: string; accion: string; at: string; empleado_id: string | null; usuario_id: string | null; registra_empleado: string | null; datos: Fila }
-type Unidad = 'L' | 'kg'
+type Unidad = 'L' | 'kg' | 'u'
 // Tramo de una operaria en una orden, como produccion.participaciones.
 type Participacion = {
   id: string
@@ -272,7 +272,6 @@ export function crearSimulador(opts: {
   const presentacion = (id: string) => PRESENTACIONES.find((p) => p.id === id)!
   // Presentación opcional (un fraccionado del PDF puede venir sin ella).
   const presOpc = (id: string | null) => (id === null ? undefined : PRESENTACIONES.find((p) => p.id === id))
-  const equivDe = (id: string | null) => presOpc(id)?.litros_equiv ?? 1
   const tanque = (id: string) => TANQUES.find((x) => x.id === id)!
   const codigoTanque = (id: string | null) => (id ? tanque(id).codigo : null)
   const fabDe = (id: string) => fabs.find((f) => f.id === id)!
@@ -635,7 +634,7 @@ export function crearSimulador(opts: {
         const c = (cantidades ?? []).find(
           (y) => y !== null && typeof y === 'object' && y.entidad === entidad && y.entidad_id === x.id && y.empleado_id === p.empleado_id,
         )
-        if (!c || typeof c.cantidad !== 'number' || !(c.cantidad >= 0) || (c.unidad !== 'L' && c.unidad !== 'kg')) {
+        if (!c || typeof c.cantidad !== 'number' || !(c.cantidad >= 0) || c.unidad !== 'u') {
           return rech('CANTIDAD_REQUERIDA', `${nombreOperaria(p.empleado_id)} en ${nombreOrden(entidad, x)}`)
         }
         // 0 solo con motivo (como la RPC desde la 021)
@@ -787,8 +786,11 @@ export function crearSimulador(opts: {
   const unidadDe = (productoId: string | null): Unidad => (productoId === null || producto(productoId)?.tipo === 'polvo' ? 'kg' : 'L')
   const productoDe = (entidad: Entidad, x: Base) =>
     entidad === 'fabricacion' ? (x as Fab).producto_id : entidad === 'envasado' ? granelDe(x as Env) : (x as Frac).producto_id
-  const cantidadValida = (c: CantidadDeclarada | undefined) =>
-    !!c && typeof c.cantidad === 'number' && c.cantidad > 0 && (c.unidad === 'L' || c.unidad === 'kg')
+  // Como la 032: envasado/fraccionado en unidades; la fabricante que sale, en L o kg.
+  const unidadDeclaradaDe = (entidad: Entidad, x: Base): Unidad => (entidad === 'fabricacion' ? unidadDe(productoDe(entidad, x)) : 'u')
+  const cantidadValida = (c: CantidadDeclarada | undefined, entidad: Entidad) =>
+    !!c && typeof c.cantidad === 'number' && c.cantidad > 0 &&
+    (entidad === 'fabricacion' ? c.unidad === 'L' || c.unidad === 'kg' : c.unidad === 'u')
   const rechazo = (codigo: CodigoError, detalle = ''): ResultadoAccion => ({ ok: false, codigo, detalle })
 
   function accion(entidad: Entidad, id: string, a: Accion, empleadoId: string | null = null, cantidades: CantidadDeclarada[] | null = null, registra: string | null = null): ResultadoAccion {
@@ -819,10 +821,12 @@ export function crearSimulador(opts: {
     const en = abiertas(entidad, id)
     const participa = en.some((p) => p.empleado_id === empleadoId)
     if (a === 'sumarse' && participa) return rechazo('YA_PARTICIPA')
-    if (a === 'salir') {
-      if (!participa) return rechazo('NO_PARTICIPA')
-      if (en.length === 1) return rechazo('ULTIMA_OPERARIA')
-    }
+    if (a === 'salir' && !participa) return rechazo('NO_PARTICIPA')
+    // como la 033: la última puede dejarla sin terminar (queda pausada y sin nadie)
+    const deja = a === 'salir' && en.length === 1
+    // reanudar una orden sin nadie desde el panel: entra quien la retoma, que hay que elegir
+    const retoma = !planta && a === 'reanudar' && en.length === 0
+    if (retoma && !empleadoId) return rechazo(entidad === 'fabricacion' ? 'FABRICANTE_REQUERIDA' : 'OPERARIA_REQUERIDA')
     // desde la tablet solo pausa/reanuda/finaliza quien está en la orden; si no hay nadie, entra quien acciona
     const trabaja = a === 'pausar' || a === 'reanudar' || a === 'finalizar'
     if (planta && trabaja && en.length > 0 && !participa) return rechazo('NO_PARTICIPA')
@@ -854,13 +858,14 @@ export function crearSimulador(opts: {
     const declarado = new Map<string, CantidadDeclarada>()
     if (a === 'salir' || a === 'finalizar' || a === 'cancelar') {
       if (cantidades !== null && !Array.isArray(cantidades)) return rechazo('CANTIDAD_REQUERIDA')
-      if (!fab && a !== 'cancelar') {
+      // envasado/fraccionado al salir o finalizar; la fabricación, solo quien sale (032)
+      if ((!fab && a !== 'cancelar') || (fab && a === 'salir')) {
         for (const p of en) {
           if (a === 'salir' && p.empleado_id !== empleadoId) continue
           const c = (cantidades ?? []).find((y) => y.empleado_id === p.empleado_id)
           if (!c) {
             if (planta) return rechazo('CANTIDAD_REQUERIDA')
-          } else if (!cantidadValida(c)) {
+          } else if (!cantidadValida(c, entidad)) {
             return rechazo('CANTIDAD_REQUERIDA')
           } else {
             declarado.set(p.empleado_id, c)
@@ -869,7 +874,7 @@ export function crearSimulador(opts: {
       }
     }
 
-    if (abreQuienAcciona) abrirParte(entidad, id, empleadoId)
+    if (abreQuienAcciona || retoma) abrirParte(entidad, id, empleadoId)
     let quienInicia: string | null = null
     if (a === 'sumarse' || a === 'salir') {
       // no cambian el estado
@@ -908,7 +913,15 @@ export function crearSimulador(opts: {
 
     if (a === 'iniciar') abrirParte(entidad, id, quienInicia)
     else if (a === 'sumarse') abrirParte(entidad, id, empleadoId)
-    else if (a === 'salir') cerrarPartes(entidad, id, declarado, empleadoId ?? undefined)
+    else if (a === 'salir') {
+      cerrarPartes(entidad, id, declarado, empleadoId ?? undefined)
+      if (deja && CORRIENDO.has(x.estado)) {
+        // el tiempo efectivo se corta acá y no se reanuda sola: espera que alguien la retome
+        x.estado = fab ? 'pausada' : 'pausado'
+        x.reanudarEn = null
+        evento(entidad, id, 'pausar', empleadoId, { deja: true }, null, registra)
+      }
+    }
     else if (a === 'finalizar' || a === 'cancelar') cerrarPartes(entidad, id, declarado)
 
     const propia = declarado.get(empleadoId as string)
@@ -923,13 +936,13 @@ export function crearSimulador(opts: {
   }
 
   function corregirCantidad(participacionId: string, cantidad: number, unidad: string | null = null): { ok: true } | Rechazo {
-    if (!(cantidad > 0) || (unidad !== null && unidad !== 'L' && unidad !== 'kg')) return { ok: false, codigo: 'CANTIDAD_REQUERIDA', detalle: null }
+    if (!(cantidad > 0) || (unidad !== null && unidad !== 'L' && unidad !== 'kg' && unidad !== 'u')) return { ok: false, codigo: 'CANTIDAD_REQUERIDA', detalle: null }
     const p = partes.find((y) => y.id === participacionId)
     if (!p) return { ok: false, codigo: 'NO_ENCONTRADO', detalle: null }
     if (p.hasta === null) return { ok: false, codigo: 'TRANSICION_INVALIDA', detalle: 'la participación sigue abierta' }
     const lista: Base[] = p.entidad === 'fabricacion' ? fabs : p.entidad === 'envasado' ? envs : fracs
     const orden = lista.find((y) => y.id === p.entidad_id)
-    const uni = (unidad as Unidad | null) ?? p.unidad ?? (orden ? unidadDe(productoDe(p.entidad, orden)) : 'L')
+    const uni = (unidad as Unidad | null) ?? p.unidad ?? (orden ? unidadDeclaradaDe(p.entidad, orden) : 'L')
     evento(p.entidad, p.entidad_id, 'corregir', null, {
       participacion_id: p.id, empleado_id: p.empleado_id, antes: p.cantidad_corregida ?? p.cantidad, despues: cantidad, unidad: uni,
     }, ENCARGADA.id)
@@ -1072,8 +1085,9 @@ export function crearSimulador(opts: {
     const yaDeclarado = partes
       .filter((p) => p.entidad === entidad && p.entidad_id === x.id && p.hasta !== null)
       .reduce((suma, p) => suma + (p.cantidad_corregida ?? p.cantidad ?? 0), 0)
-    const resto = Math.max(en.length, Math.round(x.cantidad * equivDe(x.presentacion_id) - yaDeclarado))
-    const unidad = unidadDe(productoDe(entidad, x))
+    // en unidades (032)
+    const resto = Math.max(en.length, Math.round(x.cantidad - yaDeclarado))
+    const unidad = unidadDeclaradaDe(entidad, x)
     const porCabeza = Math.max(1, Math.floor(resto / Math.max(1, en.length)))
     return new Map(
       en.map((p, i) => [p.empleado_id, { empleado_id: p.empleado_id, cantidad: i === en.length - 1 ? Math.max(1, resto - porCabeza * i) : porCabeza, unidad }]),
@@ -1091,14 +1105,12 @@ export function crearSimulador(opts: {
           if (libre) accion(entidad, x.id, 'sumarse', libre)
         } else if (en.length >= 2 && azar() < 0.02) {
           const sale = en[en.length - 1].empleado_id
-          if (entidad === 'fabricacion') {
-            accion(entidad, x.id, 'salir', sale)
-          } else {
-            const o = x as Env | Frac
-            const hecho = o.hechas * equivDe(o.presentacion_id)
-            const cantidad = Math.max(1, Math.round(hecho * (0.2 + azar() * 0.3)))
-            accion(entidad, x.id, 'salir', sale, [{ empleado_id: sale, cantidad, unidad: unidadDe(productoDe(entidad, x)) }])
-          }
+          // quien sale declara lo que hizo: la fabricante en L/kg, la operaria en unidades (032)
+          const cantidad =
+            entidad === 'fabricacion'
+              ? Math.max(1, Math.round((x as Fab).litros * (0.1 + azar() * 0.2)))
+              : Math.max(1, Math.round((x as Env | Frac).hechas * (0.2 + azar() * 0.3)))
+          accion(entidad, x.id, 'salir', sale, [{ empleado_id: sale, cantidad, unidad: unidadDeclaradaDe(entidad, x) }])
         }
       }
     }

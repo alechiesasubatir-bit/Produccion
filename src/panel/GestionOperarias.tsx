@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { FilaFlujo } from '../domain/flujo'
 import type { OperariaEnOrden, Cantidad } from '../domain/participaciones'
-import { unidadPorDefecto } from '../domain/tareas'
+import { preguntaCantidad } from '../domain/tareas'
 import { accionPorOperaria } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
 import { DeclararCantidad } from '../planta/DeclararCantidad'
@@ -116,7 +116,6 @@ export function useGestionOperarias({
     terminar(await llamar(p.que === 'sacar' ? 'salir' : 'finalizar', p.personas[0].empleado_id, cantidades))
   }
 
-  const verbo = orden.entidad === 'envasado' ? 'envasó' : 'fraccionó'
   const dialogos = paso && (
     <>
       {paso.tipo === 'elegir' && (
@@ -132,8 +131,8 @@ export function useGestionOperarias({
         <Modal clase="modal-declarar" onCerrar={() => setPaso(null)}>
           <DeclararCantidad
             personas={paso.personas}
-            unidadInicial={unidadPorDefecto(orden)}
-            titulo={paso.que === 'sacar' ? `¿Cuánto ${verbo} ${paso.personas[0].nombre}?` : `¿Cuánto ${verbo} cada una?`}
+            unidad="u"
+            titulo={preguntaCantidad(orden.entidad, 'u', paso.que === 'sacar' ? paso.personas[0].nombre : 'cada una')}
             onConfirmar={(c) => void confirmarCantidades(paso, c)}
             onCancelar={() => setPaso(null)}
           />

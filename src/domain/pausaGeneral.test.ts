@@ -40,9 +40,9 @@ describe('pideCantidad / unidadPorDefecto', () => {
     expect(pideCantidad(fila({ entidad: 'fraccionado', id: 'a', estado: 'activo' }))).toBe(true)
   })
 
-  it('kg para polvo, L para el resto', () => {
-    expect(unidadPorDefecto(fila({ entidad: 'envasado', id: 'a', estado: 'activo', producto_tipo: 'polvo' }))).toBe('kg')
-    expect(unidadPorDefecto(fila({ entidad: 'envasado', id: 'a', estado: 'activo', producto_tipo: 'denso' }))).toBe('L')
+  it('en unidades, sea polvo o líquido (032)', () => {
+    expect(unidadPorDefecto(fila({ entidad: 'envasado', id: 'a', estado: 'activo', producto_tipo: 'polvo' }))).toBe('u')
+    expect(unidadPorDefecto(fila({ entidad: 'fraccionado', id: 'a', estado: 'activo', producto_tipo: 'denso' }))).toBe('u')
   })
 })
 

@@ -3,7 +3,7 @@ import { accionesPosibles, type Accion } from '../domain/acciones'
 import type { FilaFlujo } from '../domain/flujo'
 import { unidadDeProducto } from '../domain/unidades'
 import { confirmacionPanel, etiquetaPanel, tituloTarea } from '../domain/tareas'
-import { ChecklistConsumibles } from '../planta/ChecklistConsumibles'
+import { ListaConsumibles } from '../planta/ListaConsumibles'
 import { Cronometro } from '../planta/TarjetaTarea'
 import { etapasDe } from '../domain/etapas'
 import { Chip } from '../ui/Chip'
@@ -93,14 +93,17 @@ export function DetalleFlujo({
   const enMarcha = esOperaria && (fila.estado === 'activo' || fila.estado === 'pausado')
   const botonesPropios = acciones.filter((a) => !(esOperaria && a === 'iniciar') && !(sinTanque && a === 'iniciar'))
   // Quien no es encargada pausa y reanuda por el panel (sin operaria); finalizar con operarias pide sus cantidades.
+  // Reanudar va siempre por una operaria: si quedó sin nadie (033) se elige quién lo retoma.
   const porOperaria = (a: Accion) =>
-    esOperaria && (a === 'finalizar' ? activas.length > 0 || esEncargada : esEncargada && (a === 'pausar' || a === 'reanudar'))
+    esOperaria &&
+    (a === 'finalizar' ? activas.length > 0 || esEncargada : a === 'reanudar' ? esEncargada || activas.length === 0 : esEncargada && a === 'pausar')
 
   const tocar = (a: Accion) => {
-    if (esFab && a === 'iniciar') {
+    // fabricación: iniciar, o reanudar una que quedó sin nadie, pide la fabricante (031/033)
+    if (esFab && (a === 'iniciar' || (a === 'reanudar' && activas.length === 0))) {
       setConfirmando(null)
       setAvisoInicio(null)
-      void iniciar.pedir()
+      void iniciar.pedir(a)
       return
     }
     if (porOperaria(a)) {
@@ -245,8 +248,8 @@ export function DetalleFlujo({
                 <button
                   type="button"
                   className="boton-mini"
-                  // la última operaria no se saca: se pausa o se finaliza
-                  disabled={!habilitado || activas.length < 2}
+                  // a la última también se la saca: el envasado queda pausado para que siga otra (033)
+                  disabled={!habilitado || activas.length === 0}
                   onClick={() => void gestion.ejecutar('sacar')}
                 >
                   Sacar operaria
@@ -296,19 +299,10 @@ export function DetalleFlujo({
         <OperariasOrden entidad={fila.entidad} id={fila.id} pesoPresentacion={fila.peso_presentacion} />
       </section>
 
-      {esOperaria && fila.estado === 'activo' && activas.length > 0 && (
+      {esOperaria && (
         <section className="detalle-seccion" aria-label="Consumibles">
           <h3>Consumibles</h3>
-          <ChecklistConsumibles
-            entidad={fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado'}
-            entidadId={fila.id}
-            empleadoId={activas[0].empleado_id}
-            habilitado={habilitado}
-            nombres={Object.fromEntries(nombres)}
-            // quién firma lo que carga la encargada en nombre de la operaria
-            registra={modo.modo === 'encargada' ? modo.encargada.empleado_id : undefined}
-            onNoAutorizado={modo.modo === 'encargada' ? modo.olvidar : undefined}
-          />
+          <ListaConsumibles entidad={fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado'} entidadId={fila.id} />
         </section>
       )}
 

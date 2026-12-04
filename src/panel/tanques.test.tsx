@@ -39,7 +39,7 @@ vi.mock('./datosTanque', () => ({
   cargarParticipaciones: () => Promise.resolve([]),
   cargarOperariasLegacy: () => Promise.resolve([]),
   cargarMpPorOperaria: () => Promise.resolve(new Map()),
-  cargarEsperadoEnvasado: () => Promise.resolve(null),
+  cargarCantidadOrden: () => Promise.resolve(null),
   cargarControles: () => Promise.resolve(m2.controles),
 }))
 vi.mock('./TablaMp', () => ({

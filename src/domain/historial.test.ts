@@ -132,8 +132,8 @@ describe('controlTexto', () => {
 
 describe('consumiblesTexto', () => {
   const c = (codigo: string, lote: string | null) => ({ codigo, descripcion: codigo, cantidad: 1, lote, cargado_nombre: null, cargado_at: null })
-  it('une «codigo: lote» en orden; sin lote queda «codigo: —»', () => {
-    expect(consumiblesTexto(filaH({ consumibles: [c('ENV-1', 'L1'), c('TAP-2', null)] }))).toBe('ENV-1: L1; TAP-2: —')
+  it('une «codigo ×cantidad» en orden, sin lote', () => {
+    expect(consumiblesTexto(filaH({ consumibles: [{ ...c('ENV-1', 'L1'), cantidad: 120 }, c('TAP-2', null)] }))).toBe('ENV-1 ×120; TAP-2 ×1')
   })
   it('vacío si no hay consumibles', () => {
     expect(consumiblesTexto(filaH())).toBe('')

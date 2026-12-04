@@ -20,7 +20,7 @@ vi.mock('./datosTanque', () => ({
   cargarParticipaciones: () => Promise.resolve(m.participaciones),
   cargarOperariasLegacy: () => Promise.resolve([]),
   cargarMpPorOperaria: () => Promise.resolve(new Map()),
-  cargarEsperadoEnvasado: () => Promise.resolve(null),
+  cargarCantidadOrden: () => Promise.resolve(null),
   cargarControles: () => Promise.resolve([]),
 }))
 vi.mock('../lib/useRealtime', () => ({ useCambios: () => {}, useRealtime: vi.fn() }))
@@ -75,7 +75,7 @@ describe('DetalleTanque: envasado de la encargada', () => {
   it('finaliza declarando la cantidad de las que siguen', async () => {
     montar('envasando')
     await clic('Finalizar')
-    const c = screen.getByRole('dialog', { name: '¿Cuánto envasó cada una?' })
+    const c = screen.getByRole('dialog', { name: '¿Cuántas unidades envasó cada una?' })
     const campos = within(c).getAllByRole('textbox')
     expect(campos).toHaveLength(2)
     fireEvent.change(campos[0], { target: { value: '30' } })
@@ -87,8 +87,8 @@ describe('DetalleTanque: envasado de la encargada', () => {
       accion: 'finalizar',
       empleadoId: 'e2',
       cantidades: [
-        { empleadoId: 'e2', cantidad: 30, unidad: 'L' },
-        { empleadoId: 'e5', cantidad: 20, unidad: 'L' },
+        { empleadoId: 'e2', cantidad: 30, unidad: 'u' },
+        { empleadoId: 'e5', cantidad: 20, unidad: 'u' },
       ],
       registra: 'E1',
     })

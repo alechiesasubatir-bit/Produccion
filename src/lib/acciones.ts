@@ -20,7 +20,6 @@ async function llamar(
   nombre:
     | 'accion'
     | 'cargar_mp'
-    | 'cargar_consumible'
     | 'corregir_cantidad'
     | 'set_vencimiento_orden'
     | 'registrar_control'
@@ -75,22 +74,6 @@ export async function guardarMp(p: {
     p_lote: p.lote,
     p_pesado: p.pesado,
     p_empleado_id: p.empleadoId,
-  })
-  return r && 'codigo' in r ? r : { ok: true }
-}
-
-// Carga el lote de un consumible (envase, tapa, etiqueta…) de un envasado o fraccionado.
-export async function guardarConsumible(
-  id: string,
-  lote: string,
-  empleadoId?: string,
-  registra?: string,
-): Promise<Resultado> {
-  const r = await llamar('cargar_consumible', {
-    p_id: id,
-    p_lote: lote,
-    p_empleado_id: empleadoId,
-    ...(registra && { p_registra: registra }),
   })
   return r && 'codigo' in r ? r : { ok: true }
 }

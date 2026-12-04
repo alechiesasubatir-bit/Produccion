@@ -43,9 +43,9 @@ export function controlTexto(f: FilaHistorial): string {
   return `${c.resultado === 'aprobado' ? 'Aprobado' : 'Rechazado'} (${quien}, ${c.intento}.º intento)`
 }
 
-/** «codigo: lote; …» en orden; un consumible sin lote queda «codigo: —». */
+/** «codigo ×cantidad; …» en orden (los consumibles no llevan lote). */
 export function consumiblesTexto(f: FilaHistorial): string {
-  return (f.consumibles ?? []).map((c) => `${c.codigo}: ${c.lote ?? '—'}`).join('; ')
+  return (f.consumibles ?? []).map((c) => `${c.codigo} ×${c.cantidad}`).join('; ')
 }
 
 /** Control aprobado de la fábricación (el que la liberó), si lo hay. */

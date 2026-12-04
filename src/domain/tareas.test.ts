@@ -7,7 +7,8 @@ import {
   parsearCantidad,
   pideCantidad,
   pideVencimiento,
-  unidadPorDefecto,
+  unidadDeclarada,
+  preguntaCantidad,
   etiquetaPanel,
   etiquetaAccion,
   formatoCronometro,
@@ -194,15 +195,24 @@ describe('clasificación por participación', () => {
 })
 
 describe('cantidades', () => {
-  it('unidad por defecto', () => {
-    expect(unidadPorDefecto({ producto_tipo: 'polvo' })).toBe('kg')
-    expect(unidadPorDefecto({ producto_tipo: 'liquido' })).toBe('L')
-    expect(unidadPorDefecto({ producto_tipo: null })).toBe('L')
+  it('envasado y fraccionado se declaran en unidades; la fabricación en L, o kg si es polvo (032)', () => {
+    expect(unidadDeclarada({ entidad: 'envasado', producto_tipo: 'polvo' })).toBe('u')
+    expect(unidadDeclarada({ entidad: 'fraccionado', producto_tipo: 'polvo' })).toBe('u')
+    expect(unidadDeclarada({ entidad: 'fabricacion', producto_tipo: 'polvo' })).toBe('kg')
+    expect(unidadDeclarada({ entidad: 'fabricacion', producto_tipo: 'liquido' })).toBe('L')
+    expect(unidadDeclarada({ entidad: 'fabricacion', producto_tipo: null })).toBe('L')
   })
-  it('pideCantidad', () => {
-    expect(pideCantidad('envasado')).toBe(true)
-    expect(pideCantidad('fraccionado')).toBe(true)
-    expect(pideCantidad('fabricacion')).toBe(false)
+  it('pideCantidad: envasado/fraccionado al salir y finalizar; la fabricación solo al dejarla a medias', () => {
+    expect(pideCantidad('envasado', 'finalizar')).toBe(true)
+    expect(pideCantidad('fraccionado', 'salir')).toBe(true)
+    expect(pideCantidad('fabricacion', 'finalizar')).toBe(false)
+    expect(pideCantidad('fabricacion', 'salir')).toBe(true)
+  })
+  it('preguntaCantidad', () => {
+    expect(preguntaCantidad('fraccionado', 'u', 'yo')).toBe('¿Cuántas unidades fraccionaste?')
+    expect(preguntaCantidad('envasado', 'u', 'cada una')).toBe('¿Cuántas unidades envasó cada una?')
+    expect(preguntaCantidad('fabricacion', 'L', 'yo')).toBe('¿Cuántos litros fabricaste?')
+    expect(preguntaCantidad('fabricacion', 'kg', 'Ana')).toBe('¿Cuántos kg fabricó Ana?')
   })
   it('parsearCantidad', () => {
     expect(parsearCantidad('12,5')).toBe(12.5)

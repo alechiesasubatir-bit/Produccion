@@ -34,8 +34,9 @@ export function pideCantidad(o: FilaFlujo): boolean {
   return o.entidad === 'envasado' || o.entidad === 'fraccionado'
 }
 
-export function unidadPorDefecto(o: FilaFlujo): Unidad {
-  return o.producto_tipo === 'polvo' ? 'kg' : 'L'
+// Lo que se declara en la Pausa General es de envasado/fraccionado: en unidades (032).
+export function unidadPorDefecto(_o: FilaFlujo): Unidad {
+  return 'u'
 }
 
 // Órdenes que piden cantidad y donde alguna operaria todavía no la declaró.
