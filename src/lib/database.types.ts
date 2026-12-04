@@ -131,12 +131,18 @@ export type Database = {
           fin: Ts | null
           creado_por: Uuid | null
           created_at: Ts
+          /** Marcada «Prioridad alta» al crearla: entró primera en la cola (030). */
+          prioritaria: boolean
+          /** Posición en la cola (menor = antes). La pone la base; solo cambia con ordenar_cola (030). */
+          orden_cola: number | null
         },
         | 'id'
         | 'lote'
         | 'vencimiento'
         | 'fecha_formula'
         | 'origen'
+        | 'prioritaria'
+        | 'orden_cola'
         | 'estado'
         | 'operaria_id'
         | 'inicio'
@@ -411,6 +417,10 @@ export type Database = {
         origen: 'formula' | 'stock' | null
         /** litros_equiv de la presentación de la orden (kg/L por unidad); null sin presentación. */
         peso_presentacion: number | null
+        /** Posición en la cola (solo fabricaciones; menor = antes). */
+        orden_cola: number | null
+        /** Fabricación marcada «Prioridad alta» al crearla. */
+        prioritaria: boolean
       }>
       v_tareas: Vista<{
         entidad: EntidadEvento
@@ -444,6 +454,9 @@ export type Database = {
         consumibles_con_lote: number
         /** Plazo del producto (meses); null = sin plazo: la tablet pide la fecha. */
         vida_util_meses: number | null
+        /** Posición en la cola (solo fabricaciones; menor = antes): la tablet sigue el orden del panel. */
+        orden_cola: number | null
+        prioritaria: boolean
       }>
       v_historial: Vista<{
         entidad: EntidadEvento
@@ -569,6 +582,10 @@ export type Database = {
       }
       asignar_tanque: {
         Args: { p_fab_id: Uuid; p_tanque_id: Uuid | null }
+        Returns: Json
+      }
+      ordenar_cola: {
+        Args: { p_ids: Uuid[] }
         Returns: Json
       }
       crear_granel_stock: {

@@ -8,6 +8,8 @@ export type NuevaFabricacion = {
   operaria_id: string | null
   /** Opcional en la carga manual (YYYY-MM-DD). */
   vencimiento?: string | null
+  /** «Prioridad alta»: entra primera en la cola (030). Solo al crearla. */
+  prioritaria?: boolean
 }
 // Fabricación creada desde la fórmula leída del PDF: suma vencimiento (opcional: '' = sin cargar,
 // se pide en la tablet al iniciar), fecha de la fórmula y el código de producto.

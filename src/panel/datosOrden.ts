@@ -183,6 +183,7 @@ export async function crearFabricacionFormula(fab: NuevaFabricacionFormula, mp: 
         fecha_formula: fab.fecha_formula,
         operaria_id: fab.operaria_id,
         codigo_producto: fab.codigo_producto,
+        prioritaria: fab.prioritaria ?? false,
       },
       p_mp: mp,
     } as never)

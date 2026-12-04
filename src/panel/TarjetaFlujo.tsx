@@ -6,6 +6,7 @@ import { tituloTarea } from '../domain/tareas'
 import { Cronometro } from '../planta/TarjetaTarea'
 import { etapasDe } from '../domain/etapas'
 import { Chip } from '../ui/Chip'
+import { ChipPrioridad } from '../ui/ChipPrioridad'
 import { Etapas } from '../ui/Etapas'
 import { Tanque } from '../ui/Tanque'
 import { useSalto } from '../ui/useSalto'
@@ -110,6 +111,7 @@ export function TarjetaFlujo({
           </span>
           <span className="tf-meta">
             <Chip estado={fila.entidad === 'fraccionado' && fila.estado === 'activo' ? 'fraccionado' : fila.estado} clave={clave} />
+            <ChipPrioridad fila={fila} />
             {fila.tanque_codigo && <span className="mono">{fila.tanque_codigo}</span>}
             {sinTanque && <span className="tf-sin-tanque">Sin tanque</span>}
           </span>

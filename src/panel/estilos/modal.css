@@ -79,6 +79,11 @@
   color: var(--tinta);
 }
 
+.segmento:not([aria-pressed='true']):hover {
+  background: var(--tarjeta);
+  box-shadow: 0 0 0 1px var(--linea);
+}
+
 .segmento[aria-pressed='true'] {
   background: var(--tinta);
   color: var(--boton-tinta);
@@ -251,4 +256,44 @@
 /* el tanque a envasar lleva producto y litros que quedan: ocupa todo el ancho para leerse entero */
 .formulario .campo:has(> #o-fab) {
   grid-column: 1 / -1;
+}
+
+/* «Prioridad alta» al crear una fabricación (030): ocupa todo el ancho del formulario */
+.casilla-prioridad {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+  background: var(--tarjeta);
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+
+.casilla-prioridad:hover {
+  border-color: var(--linea-2);
+  background: var(--papel);
+}
+
+.casilla-prioridad:has(input:checked) {
+  border-color: var(--error-tinta);
+  background: var(--error-fondo);
+}
+
+.casilla-prioridad input {
+  margin: 2px 0 0;
+  accent-color: var(--error-tinta);
+}
+
+.casilla-prioridad span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.casilla-prioridad small {
+  color: var(--tinta-2);
+  font-size: 12px;
 }

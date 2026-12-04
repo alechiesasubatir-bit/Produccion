@@ -256,6 +256,7 @@ describe('SubirFormula', () => {
       vencimiento: '2028-10-21',
       fecha_formula: '2026-10-21',
       codigo_producto: 'F8',
+      prioritaria: false,
     })
     expect(mp).toHaveLength(4)
     expect(within(t).getByText('Creada')).toBeInTheDocument()

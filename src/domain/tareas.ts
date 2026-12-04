@@ -1,3 +1,4 @@
+import { compararCola } from './flujo'
 import { unidadDeProducto } from './unidades'
 import type { Database } from '../lib/database.types'
 import type { Accion, Entidad } from './acciones'
@@ -45,13 +46,15 @@ export function parsearCantidad(texto: string, permitirCero = false): number | n
   return Number.isFinite(n) && (n > 0 || (permitirCero && n === 0)) ? n : null
 }
 
-// Orden: primero el tanque del QR, después lo que está corriendo, después por antigüedad.
+// Orden: primero el tanque del QR, después lo que está corriendo; las en cola siguen el orden que el
+// panel le dio a la cola (030) y el resto va por antigüedad.
 function ordenar(tareas: Tarea[], tanque: string | null | undefined): Tarea[] {
   return [...tareas].sort((a, b) => {
     const qr = Number(!!tanque && b.tanque_codigo === tanque) - Number(!!tanque && a.tanque_codigo === tanque)
     if (qr) return qr
     const corriendo = Number(b.corriendo) - Number(a.corriendo)
     if (corriendo) return corriendo
+    if (a.estado === 'cola' && b.estado === 'cola') return compararCola(a, b)
     return a.created_at.localeCompare(b.created_at)
   })
 }

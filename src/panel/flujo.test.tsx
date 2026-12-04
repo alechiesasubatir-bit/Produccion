@@ -14,12 +14,18 @@ const m = vi.hoisted(() => ({
   accionPanel: vi.fn(),
   registrarControl: vi.fn(),
   asignarTanque: vi.fn(),
+  ordenarCola: vi.fn(),
   recargar: vi.fn(),
   canales: {} as Record<string, string[]>,
 }))
 
 vi.mock('../lib/supabase', () => ({ db: {}, fetchAll: vi.fn() }))
-vi.mock('../lib/acciones', () => ({ accionPanel: m.accionPanel, registrarControl: m.registrarControl, asignarTanque: m.asignarTanque }))
+vi.mock('../lib/acciones', () => ({
+  accionPanel: m.accionPanel,
+  registrarControl: m.registrarControl,
+  asignarTanque: m.asignarTanque,
+  ordenarCola: m.ordenarCola,
+}))
 vi.mock('./datosAsignarTanque', () => ({
   cargarTanques: () =>
     Promise.resolve([
@@ -76,7 +82,7 @@ function fila(over: Partial<FilaFlujo> = {}): FilaFlujo {
     control_rechazo: null,
     lote_doc: null,
     granel_id: null,
-    origen: null, peso_presentacion: null,
+    origen: null, peso_presentacion: null, orden_cola: null, prioritaria: false,
     tanque_codigo: 'T-01',
     presentacion: null,
     cantidad: null,
@@ -109,6 +115,49 @@ describe('Flujo', () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
   })
   afterEach(() => vi.unstubAllGlobals())
+
+  it('la cola sigue el orden guardado y la prioritaria lleva el chip «Alta»', () => {
+    m.filas = [
+      fila({ producto: 'Cloro', orden_cola: 2 }),
+      fila({ producto: 'Jabón', orden_cola: 0, prioritaria: true }),
+      fila({ producto: 'Suavizante', orden_cola: 1 }),
+    ]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const tarjetas = within(columna('Cola')).getAllByRole('article')
+    expect(tarjetas.map((t) => t.getAttribute('aria-label'))).toEqual([
+      expect.stringMatching(/Jabón/),
+      expect.stringMatching(/Suavizante/),
+      expect.stringMatching(/Cloro/),
+    ])
+    expect(within(tarjetas[0]).getByText('Alta')).toBeInTheDocument()
+    expect(within(tarjetas[1]).queryByText('Alta')).toBeNull()
+  })
+
+  it('el administrador mueve una orden de la cola con las flechas desde el asa y se guarda el orden', async () => {
+    m.ordenarCola.mockReset().mockResolvedValue({ ok: true })
+    m.recargar.mockReset()
+    const [a, b, c] = [fila({ producto: 'Cloro', orden_cola: 1 }), fila({ producto: 'Jabón', orden_cola: 2 }), fila({ producto: 'Suavizante', orden_cola: 3 })]
+    m.filas = [a, b, c]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const asa = within(columna('Cola')).getByRole('button', { name: /^Mover Cloro.*puesto 1 de 3/ })
+    await act(async () => fireEvent.keyDown(asa, { key: 'ArrowDown' }))
+    expect(m.ordenarCola).toHaveBeenCalledWith([b.id, a.id, c.id])
+    expect(m.recargar).toHaveBeenCalled()
+    // la primera no sube más
+    m.ordenarCola.mockClear()
+    await act(async () => fireEvent.keyDown(within(columna('Cola')).getByRole('button', { name: /^Mover Jabón/ }), { key: 'ArrowUp' }))
+    expect(m.ordenarCola).not.toHaveBeenCalled()
+  })
+
+  it('si la cola cambió mientras se ordenaba, avisa y recarga', async () => {
+    m.ordenarCola.mockReset().mockResolvedValue({ ok: false, codigo: 'COLA_CAMBIO', texto: 'La cola cambió mientras la ordenabas.' })
+    m.recargar.mockReset()
+    m.filas = [fila({ orden_cola: 1 }), fila({ orden_cola: 2 })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    await act(async () => fireEvent.keyDown(within(columna('Cola')).getAllByRole('button', { name: /^Mover / })[0], { key: 'ArrowDown' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('La cola cambió')
+    expect(m.recargar).toHaveBeenCalled()
+  })
 
   it('fabricación en cola sin tanque: «Sin tanque», sin Iniciar, y Asignar tanque elige uno libre que alcance', async () => {
     m.asignarTanque.mockReset().mockResolvedValue({ ok: true })

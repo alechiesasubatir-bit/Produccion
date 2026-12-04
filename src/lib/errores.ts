@@ -26,6 +26,7 @@ export type CodigoError =
   | 'ETIQUETA_INACTIVA'
   | 'SIN_TANQUE'
   | 'CAPACIDAD_EXCEDIDA'
+  | 'COLA_CAMBIO'
   | 'GRANEL_DISTINTO'
   | 'NO_EDITABLE'
   | 'TANQUE_EN_USO'
@@ -67,6 +68,7 @@ const TEXTOS: Record<CodigoError, (detalle: string | null) => string> = {
   SIN_TANQUE: () => 'Esta orden todavía no tiene tanque: asignale uno primero.',
   // detalle de asignar_tanque(): la capacidad del tanque en litros
   CAPACIDAD_EXCEDIDA: (d) => (d ? `No entra: ese tanque es de ${d} L.` : 'No entra en ese tanque.'),
+  COLA_CAMBIO: () => 'La cola cambió mientras la ordenabas: ya está actualizada, probá de nuevo.',
   GRANEL_DISTINTO: () => 'Ese tanque tiene otro granel.',
   NO_EDITABLE: () => 'Este envasado ya terminó: no se puede modificar.',
   TANQUE_EN_USO: () => 'El envasado ya empezó: para cambiar de tanque cancelalo y creá uno nuevo.',

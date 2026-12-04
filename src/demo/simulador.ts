@@ -56,6 +56,8 @@ type Fab = Base & {
   fecha_formula: string | null
   controlEn: number | null // cuándo la encargada demo controla (solo en en_control)
   minExtra: number // minutos extra de fabricación por controles rechazados
+  prioritaria: boolean // «Prioridad alta» al crearla: entra primera en la cola (030)
+  ordenCola: number | null // posición en la cola, como fabricaciones.orden_cola
 }
 // Control para liberación, como produccion.controles.
 type Control = {
@@ -199,6 +201,8 @@ export type Simulador = {
   registrarControl(d: DatosControl): { ok: true; intento: number } | Rechazo
   /** Como la RPC asignar_tanque (029). */
   asignarTanque(fabId: string, tanqueId: string | null): { ok: true } | Rechazo
+  /** Como la RPC ordenar_cola (030): todas las fabricaciones en cola, en el orden nuevo. */
+  ordenarCola(ids: string[]): { ok: true } | Rechazo
   /** Como la RPC listar_liberadoras. */
   liberadoras(): { id: string; nombre: string }[]
   /** Como la RPC crear_granel_stock: granel que no se fabricó en la app, el tanque queda para envasar. */
@@ -330,7 +334,14 @@ export function crearSimulador(opts: {
         fecha_formula: (d.fecha_formula as string | null) ?? null,
         controlEn: null,
         minExtra: 0,
+        prioritaria: d.prioritaria === true,
+        ordenCola: null,
       }
+      // como el trigger orden_cola_al_crear: la prioritaria primera, el resto al final
+      const posiciones = fabs.filter((x) => x.estado === 'cola' && x.ordenCola !== null).map((x) => x.ordenCola as number)
+      f.ordenCola = f.prioritaria
+        ? (posiciones.length ? Math.min(...posiciones) : 1) - 1
+        : (posiciones.length ? Math.max(...posiciones) : 0) + 1
       fabs.push(f)
       evento('fabricacion', f.id, 'crear')
     } else if (tabla === 'envasados') {
@@ -459,6 +470,7 @@ export function crearSimulador(opts: {
       estado: 'para_envasar', creado: t, inicio: t, fin: t, efectivos: 0, reanudarEn: null,
       id: nuevoId('df'), tanque_id: tq.id, producto_id: d.producto_id, litros: Number(d.litros), lote: textoONulo(d.lote), origen: 'stock',
       operaria: null, envasado: 0, vencimiento: null, fecha_formula: null, controlEn: null, minExtra: 0,
+      prioritaria: false, ordenCola: null,
     }
     fabs.push(f)
     evento('fabricacion', f.id, 'crear')
@@ -568,6 +580,20 @@ export function crearSimulador(opts: {
     const antes = codigoTanque(f.tanque_id)
     f.tanque_id = tanqueId
     evento('fabricacion', f.id, 'editar', null, { tanque: { antes, despues: codigoTanque(tanqueId) } }, ENCARGADA.id)
+    return { ok: true }
+  }
+
+  // Como la RPC ordenar_cola (030): recibe toda la cola; si no coincide, COLA_CAMBIO.
+  function ordenarCola(ids: string[]): { ok: true } | Rechazo {
+    const cola = fabs.filter((f) => f.estado === 'cola')
+    const distintos = new Set(ids)
+    if (ids.length !== cola.length || distintos.size !== ids.length || cola.some((f) => !distintos.has(f.id))) {
+      return rech('COLA_CAMBIO')
+    }
+    ids.forEach((id, i) => {
+      const f = cola.find((x) => x.id === id)
+      if (f) f.ordenCola = i + 1
+    })
     return { ok: true }
   }
 
@@ -1207,6 +1233,7 @@ export function crearSimulador(opts: {
         min_efectivos: f.inicio === null ? null : f.efectivos, corriendo: f.estado === 'fabricando',
         created_at: iso(f.creado), fin: iso(f.fin), fabricacion_id: null, litros_restantes: restante(f),
         operarias: operariasDe('fabricacion', f.id), etiqueta: null, ...estadoControl(f), lote_doc: null, granel_id: null, origen: f.origen,
+        orden_cola: f.ordenCola, prioritaria: f.prioritaria,
       })
     }
     for (const e of envs) {
@@ -1224,6 +1251,7 @@ export function crearSimulador(opts: {
         created_at: iso(e.creado), fin: iso(e.fin), fabricacion_id: f?.id ?? null, litros_restantes: f ? restante(f) : null,
         operarias: operariasDe('envasado', e.id), etiqueta: nombreEtiqueta(e.etiqueta_id),
         control_intento: null, control_rechazo: null, lote_doc: e.lote, granel_id: granelDe(e), origen: null,
+        orden_cola: null, prioritaria: false,
       })
     }
     for (const x of fracs) {
@@ -1238,6 +1266,7 @@ export function crearSimulador(opts: {
         fin: iso(x.fin), fabricacion_id: null, litros_restantes: null,
         operarias: operariasDe('fraccionado', x.id), etiqueta: nombreEtiqueta(x.etiqueta_id),
         control_intento: null, control_rechazo: null, lote_doc: x.lote, granel_id: null, origen: null,
+        orden_cola: null, prioritaria: false,
       })
     }
     return filas.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
@@ -1284,6 +1313,7 @@ export function crearSimulador(opts: {
         mp_total: mp.length, mp_completas: mp.filter(mpCompleta).length,
         operarias: operariasDe('fabricacion', f.id), etiqueta: null, vencimiento: f.vencimiento, ...estadoControl(f),
         lote_doc: null, consumibles_total: 0, consumibles_con_lote: 0, vida_util_meses: vidaUtil(f.producto_id),
+        orden_cola: f.ordenCola, prioritaria: f.prioritaria,
       })
     }
     for (const e of envs) {
@@ -1302,6 +1332,7 @@ export function crearSimulador(opts: {
         control_intento: null, control_rechazo: null,
         lote_doc: e.lote, consumibles_total: cons.length, consumibles_con_lote: cons.filter((c) => c.lote !== null).length,
         vida_util_meses: vidaUtil(f.producto_id),
+        orden_cola: null, prioritaria: false,
       })
     }
     for (const x of fracs) {
@@ -1318,6 +1349,7 @@ export function crearSimulador(opts: {
         control_intento: null, control_rechazo: null,
         lote_doc: x.lote, consumibles_total: cons.length, consumibles_con_lote: cons.filter((c) => c.lote !== null).length,
         vida_util_meses: vidaUtil(x.producto_id),
+        orden_cola: null, prioritaria: false,
       })
     }
     return filas
@@ -1438,6 +1470,7 @@ export function crearSimulador(opts: {
         return fabs.map((f) => ({
           id: f.id, tanque_id: f.tanque_id, producto_id: f.producto_id, litros: f.litros, lote: f.lote, estado: f.estado,
           operaria_id: f.operaria, vencimiento: f.vencimiento, fecha_formula: f.fecha_formula, created_at: iso(f.creado), origen: f.origen,
+          prioritaria: f.prioritaria, orden_cola: f.ordenCola,
         }))
       case 'v_operarias':
         return OPERARIAS.map((o) => ({ ...o, foto_url: null, activo: true }))
@@ -1505,6 +1538,6 @@ export function crearSimulador(opts: {
     registrarControl,
     liberadoras: () => [{ id: ENCARGADA.id, nombre: ENCARGADA.nombre }],
     crearGranelStock, crearEnvasadoDocumento, crearFraccionadoDocumento, cargarConsumible, editarEnvasado,
-    pausaGeneral, arranqueGeneral, asignarTanque,
+    pausaGeneral, arranqueGeneral, asignarTanque, ordenarCola,
   }
 }

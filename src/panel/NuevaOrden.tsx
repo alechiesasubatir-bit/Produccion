@@ -14,6 +14,7 @@ import { proyeccionEnvasado, proyeccionFabricacion, textoProyeccion } from '../d
 import { mensajeError } from '../lib/errores'
 import { useEnLinea } from '../lib/useEnLinea'
 import { cargarDatosOrden, crearOrden, type DatosOrden } from './datosOrden'
+import { CasillaPrioridad } from './CasillaPrioridad'
 import { SubirEnvasado } from './SubirEnvasado'
 import { SubirFormula, type ArchivoInicial } from './SubirFormula'
 
@@ -33,6 +34,7 @@ const vacioFab = (tanque = ''): NuevaFabricacion => ({
   lote: '',
   operaria_id: null,
   vencimiento: null,
+  prioritaria: false,
 })
 const vacioEnv = (): NuevoEnvasado => ({
   fabricacion_id: '',
@@ -338,6 +340,7 @@ export function NuevaOrden({
                     {operariasOpciones}
                   </select>
                 </Campo>
+                <CasillaPrioridad marcada={!!fab.prioritaria} onCambio={(v) => setFab({ ...fab, prioritaria: v })} />
               </>
             )}
 

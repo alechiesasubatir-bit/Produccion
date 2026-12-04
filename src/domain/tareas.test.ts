@@ -35,7 +35,7 @@ function tarea(over: Partial<Tarea> = {}): Tarea {
     consumibles_total: 0,
     consumibles_con_lote: 0,
     vencimiento: null,
-    vida_util_meses: null,
+    vida_util_meses: null, orden_cola: null, prioritaria: false,
     tanque_codigo: 'T-01',
     presentacion: null,
     cantidad: null,
@@ -97,6 +97,12 @@ describe('clasificarTareas', () => {
     const vieja = tarea({ tanque_codigo: 'T-01' })
     const delQr = tarea({ tanque_codigo: 'T-03' })
     expect(clasificarTareas([vieja, delQr], 'E1', 'T-03').disponibles.map((t) => t.id)).toEqual([delQr.id, vieja.id])
+  })
+
+  it('las disponibles siguen el orden de la cola del panel', () => {
+    const vieja = tarea({ orden_cola: 2 })
+    const primera = tarea({ orden_cola: 1, prioritaria: true })
+    expect(clasificarTareas([vieja, primera], 'E1').disponibles.map((t) => t.id)).toEqual([primera.id, vieja.id])
   })
 })
 

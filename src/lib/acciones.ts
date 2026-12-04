@@ -26,7 +26,8 @@ async function llamar(
     | 'registrar_control'
     | 'pausa_general'
     | 'arranque_general'
-    | 'asignar_tanque',
+    | 'asignar_tanque'
+    | 'ordenar_cola',
   args: Record<string, unknown>,
 ): Promise<Respuesta | Resultado> {
   try {
@@ -194,6 +195,13 @@ export async function registrarControl(p: {
 // Le pone, cambia o saca (null) el tanque a una fabricación en cola. Solo el administrador (029).
 export async function asignarTanque(fabricacionId: string, tanqueId: string | null): Promise<Resultado> {
   const r = await llamar('asignar_tanque', { p_fab_id: fabricacionId, p_tanque_id: tanqueId })
+  return r && 'codigo' in r ? r : { ok: true }
+}
+
+// Deja la cola de fabricaciones en este orden (todas las en cola, la primera arriba). Solo el
+// administrador (030). Si la cola cambió mientras se arrastraba: COLA_CAMBIO.
+export async function ordenarCola(ids: string[]): Promise<Resultado> {
+  const r = await llamar('ordenar_cola', { p_ids: ids })
   return r && 'codigo' in r ? r : { ok: true }
 }
 

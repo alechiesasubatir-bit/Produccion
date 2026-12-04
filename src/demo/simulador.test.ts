@@ -55,6 +55,20 @@ describe('simulador de la demo', () => {
     expect(s.asignarTanque(id, null)).toMatchObject({ ok: false, codigo: 'TRANSICION_INVALIDA' })
   })
 
+  it('cola con prioridad y orden manual (030): la prioritaria entra primera y ordenarCola guarda el orden', () => {
+    const s = crearSimulador({ inicio: INICIO, semilla: 11, calentar: 0, autonomo: false })
+    const cola = () => flujo(s).filter((f) => f.entidad === 'fabricacion' && f.estado === 'cola').sort((a, b) => (a.orden_cola ?? 0) - (b.orden_cola ?? 0))
+    s.insertar('fabricaciones', { tanque_id: null, producto_id: 'dp1', litros: 400, lote: 'L-NORMAL' })
+    s.insertar('fabricaciones', { tanque_id: null, producto_id: 'dp1', litros: 400, lote: 'L-ALTA', prioritaria: true })
+    expect(cola()[0]).toMatchObject({ lote: 'L-ALTA', prioritaria: true })
+    expect(cola().at(-1)).toMatchObject({ lote: 'L-NORMAL', prioritaria: false })
+    const invertida = cola().map((f) => f.id).reverse()
+    expect(s.ordenarCola(invertida.slice(1))).toMatchObject({ ok: false, codigo: 'COLA_CAMBIO' })
+    expect(s.ordenarCola(invertida)).toEqual({ ok: true })
+    expect(cola().map((f) => f.id)).toEqual(invertida)
+    expect(cola()[0].lote).toBe('L-NORMAL')
+  })
+
   it('una fabricación recorre cola → fabricando → para envasar → envasado → finalizada y libera el tanque', () => {
     const s = crearSimulador({ inicio: INICIO, semilla: 11, calentar: 0, autonomo: false })
     s.insertar('fabricaciones', { tanque_id: 'dt1', producto_id: 'dp1', litros: 400, lote: 'L-1' })

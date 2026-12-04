@@ -120,8 +120,20 @@ describe('NuevaOrden · fabricación', () => {
       lote: 'L-1',
       operaria_id: null,
       vencimiento: '2028-01-31',
+      prioritaria: false,
     })
     expect(onCreada).toHaveBeenCalled()
+  })
+
+  it('«Prioridad alta» viaja con la fabricación (030)', async () => {
+    m.crearOrden.mockReset().mockResolvedValue({ error: null })
+    await abrir()
+    cambiar('Tanque', 't1')
+    cambiar('Producto', 'p1')
+    cambiar('Litros', '500')
+    fireEvent.click(screen.getByRole('checkbox', { name: /Prioridad alta/ }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
+    expect(m.crearOrden).toHaveBeenCalledWith('fabricacion', expect.objectContaining({ prioritaria: true }))
   })
 })
 

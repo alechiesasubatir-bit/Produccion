@@ -17,7 +17,7 @@ export function fila(over: Partial<FilaFlujo> = {}): FilaFlujo {
     control_rechazo: null,
     lote_doc: null,
     granel_id: null,
-    origen: null, peso_presentacion: null,
+    origen: null, peso_presentacion: null, orden_cola: null, prioritaria: false,
     tanque_codigo: 'T-01',
     presentacion: null,
     cantidad: null,
@@ -62,6 +62,20 @@ describe('columnaFlujo', () => {
 })
 
 describe('agruparFlujo', () => {
+  it('la cola sigue el orden guardado (orden_cola), no la antigüedad', () => {
+    const vieja = fila({ orden_cola: 3 })
+    const nueva = fila({ orden_cola: 1 })
+    const media = fila({ orden_cola: 2 })
+    expect(agruparFlujo([vieja, nueva, media]).cola.map((f) => f.id)).toEqual([nueva.id, media.id, vieja.id])
+  })
+
+  it('en la cola, una sin posición va al final y empatadas por antigüedad', () => {
+    const sin = fila({ orden_cola: null })
+    const a = fila({ orden_cola: 1 })
+    const b = fila({ orden_cola: 1 })
+    expect(agruparFlujo([sin, b, a]).cola.map((f) => f.id)).toEqual([a.id, b.id, sin.id])
+  })
+
   it('en terminadas la más reciente va primero', () => {
     const vieja = fila({ estado: 'finalizada', fin: '2026-10-21T09:00:00Z' })
     const nueva = fila({ estado: 'finalizada', fin: '2026-10-21T11:00:00Z' })

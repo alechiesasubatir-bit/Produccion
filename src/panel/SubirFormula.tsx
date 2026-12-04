@@ -5,6 +5,7 @@ import { leerFormulas, type Formula } from '../domain/formulaPdf'
 import { validarFabricacionFormula, type NuevaFabricacionFormula, SIN_TANQUE } from '../domain/ordenes'
 import { useEnLinea } from '../lib/useEnLinea'
 import { CrearProducto } from './CrearProducto'
+import { CasillaPrioridad } from './CasillaPrioridad'
 import { crearFabricacionFormula, type DatosOrden } from './datosOrden'
 import { extraerFragmentos } from './leerPdf'
 
@@ -82,6 +83,7 @@ function nuevaTarjeta(formula: Formula, productos: DatosOrden['productos']): Tar
       vencimiento: '',
       fecha_formula: formula.fecha,
       codigo_producto: segura ? formula.granel.codigo : '',
+      prioritaria: false,
     },
     productoEncontrado: Boolean(producto),
     parecidos,
@@ -386,6 +388,7 @@ export function SubirFormula({
                   ))}
                 </select>
               </div>
+              <CasillaPrioridad marcada={!!t.fab.prioritaria} onCambio={(v) => cambiar(i, { prioritaria: v })} />
             </fieldset>
 
             {t.error && (

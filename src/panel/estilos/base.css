@@ -10,18 +10,23 @@
 .pestanas {
   align-self: stretch;
   display: flex;
-  gap: 2px;
+  align-items: center;
+  gap: 6px;
 }
 
+/* cada pestaña es un botón recuadrado; la activa lleva el naranja */
 .pestana {
   position: relative;
   display: flex;
   align-items: center;
-  padding: 0 11px;
+  padding: 6px 12px;
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+  background: var(--tarjeta);
   color: var(--tinta-2);
   font-weight: 500;
   text-decoration: none;
-  transition: color 0.15s var(--ease);
+  transition: color 0.15s var(--ease), background-color 0.15s var(--ease), border-color 0.15s var(--ease);
 }
 
 .pestana::after {
@@ -30,7 +35,8 @@
   left: 10px;
   right: 10px;
   bottom: -1px;
-  height: 3px;
+  height: 2px;
+  border-radius: 2px;
   background: var(--senal);
   transform: scaleX(0);
   transform-origin: left;
@@ -38,15 +44,14 @@
 }
 
 .pestana:hover {
+  border-color: var(--linea-2);
+  background: var(--papel);
   color: var(--tinta);
 }
 
-.pestana:hover::after {
-  transform: scaleX(0.35);
-  background: var(--linea-2);
-}
-
 .pestana[aria-current='page'] {
+  border-color: var(--marca-linea);
+  background: var(--marca-suave);
   color: var(--marca-oscuro);
   font-weight: 600;
 }
@@ -58,8 +63,7 @@
 
 .pestana:focus-visible {
   outline: 2px solid var(--foco);
-  outline-offset: -6px;
-  border-radius: 6px;
+  outline-offset: 2px;
 }
 
 .titulo-panel {

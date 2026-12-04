@@ -29,6 +29,16 @@ export function columnaFlujo(f: FilaFlujo): Columna {
   return 'fabricando'
 }
 
+// Posición en la cola (030): menor primero; sin posición al final; empate por antigüedad.
+export function compararCola(
+  a: { orden_cola: number | null; created_at: string },
+  b: { orden_cola: number | null; created_at: string },
+): number {
+  const pa = a.orden_cola ?? Number.POSITIVE_INFINITY
+  const pb = b.orden_cola ?? Number.POSITIVE_INFINITY
+  return pa !== pb ? (pa < pb ? -1 : 1) : a.created_at.localeCompare(b.created_at)
+}
+
 export function agruparFlujo(filas: FilaFlujo[]): Record<Columna, FilaFlujo[]> {
   const grupos = Object.fromEntries(COLUMNAS.map((c) => [c.id, [] as FilaFlujo[]])) as Record<Columna, FilaFlujo[]>
   for (const f of filas.filter((x) => !esperandoFabricacion(x))) grupos[columnaFlujo(f)].push(f)
@@ -36,7 +46,9 @@ export function agruparFlujo(filas: FilaFlujo[]): Record<Columna, FilaFlujo[]> {
     grupos[c.id].sort((a, b) =>
       c.id === 'terminadas'
         ? (b.fin ?? '').localeCompare(a.fin ?? '')
-        : Number(b.corriendo) - Number(a.corriendo) || a.created_at.localeCompare(b.created_at),
+        : c.id === 'cola'
+          ? compararCola(a, b)
+          : Number(b.corriendo) - Number(a.corriendo) || a.created_at.localeCompare(b.created_at),
     )
   }
   return grupos

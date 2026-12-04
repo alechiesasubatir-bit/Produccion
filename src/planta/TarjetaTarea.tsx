@@ -4,6 +4,7 @@ import { nivelTanque, type EstadoTanque } from '../domain/tanque'
 import { esUltima, etiquetaAccion, formatoCronometro, segundosTranscurridos, tituloTarea, type Tarea } from '../domain/tareas'
 import { setVencimientoOrden } from '../lib/acciones'
 import { etapasDe } from '../domain/etapas'
+import { ChipPrioridad } from '../ui/ChipPrioridad'
 import { Chip } from '../ui/Chip'
 import { Etapas } from '../ui/Etapas'
 import { Tanque } from '../ui/Tanque'
@@ -169,6 +170,7 @@ export function TarjetaTarea({
         <span className="tarea-meta">
           {tarea.tanque_codigo && <span className="tarea-tanque">{tarea.tanque_codigo}</span>}
           <Chip estado={tarea.entidad === 'fraccionado' && tarea.estado === 'activo' ? 'fraccionado' : tarea.estado} clave={clave} />
+          <ChipPrioridad fila={tarea} />
           {tarea.lote && <span className="tarea-lote">Lote {tarea.lote}</span>}
           {tarea.lote_doc && tarea.lote_doc !== tarea.lote && <span className="tarea-lote">Lote doc. {tarea.lote_doc}</span>}
           {enControl && tarea.control_intento !== null && <span className="tarea-intento">Intento {tarea.control_intento}</span>}

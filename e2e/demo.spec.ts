@@ -270,3 +270,45 @@ test('demo: una fabricación queda en cola sin tanque y después se le asigna un
   await expect(asignar).toHaveCount(0)
   await expect(page.getByRole('article').filter({ hasText: codigo }).filter({ hasText: /En cola/i }).first()).toBeVisible()
 })
+
+test('demo: una fabricación con «Prioridad alta» entra primera en la cola y se reordena arrastrando (030)', async ({ page }) => {
+  await page.goto('demo')
+  await page.getByRole('button', { name: 'Pausa', exact: true }).click()
+  await page.getByRole('button', { name: '+ Nueva orden' }).click()
+  const d = page.getByRole('dialog', { name: 'Nueva orden' })
+  await d.getByLabel('Tanque').selectOption('sin-tanque')
+  await d.getByLabel('Producto').selectOption({ index: 1 })
+  await d.getByLabel('Litros').fill('600')
+  await d.getByLabel('Lote').fill('L-ALTA')
+  await d.getByRole('checkbox', { name: /Prioridad alta/ }).check()
+  await d.getByRole('button', { name: 'Crear orden' }).click()
+  await expect(d).toHaveCount(0)
+
+  const cola = page.getByRole('region', { name: 'Cola' })
+  const tarjetas = cola.getByRole('article')
+  await expect(tarjetas.first()).toContainText('Alta')
+  expect(await tarjetas.count()).toBeGreaterThan(1)
+  await page.screenshot({ path: 'test-results/demo-cola-prioridad-1440.png' })
+
+  // arrastrar la primera (la prioritaria) por su asa hasta debajo de la segunda
+  const primera = (await tarjetas.nth(0).getAttribute('aria-label'))!
+  const segunda = (await tarjetas.nth(1).getAttribute('aria-label'))!
+  const asa = cola.getByRole('button', { name: /^Mover / }).first()
+  const desde = (await asa.boundingBox())!
+  const hasta = (await tarjetas.nth(1).boundingBox())!
+  await page.mouse.move(desde.x + desde.width / 2, desde.y + desde.height / 2)
+  await page.mouse.down()
+  for (let i = 1; i <= 10; i++) {
+    // una tarjeta más abajo: lo que mide la segunda más el espacio entre tarjetas
+    await page.mouse.move(desde.x + desde.width / 2, desde.y + desde.height / 2 + ((hasta.height + 8) * i) / 10)
+  }
+  await page.mouse.up()
+  await expect(tarjetas.nth(0)).toHaveAttribute('aria-label', segunda)
+  await expect(tarjetas.nth(1)).toHaveAttribute('aria-label', primera)
+  // quedó guardado: sigue así después de que el flujo se recarga solo
+  await page.getByRole('button', { name: '60×' }).click()
+  await page.waitForTimeout(1500)
+  await page.getByRole('button', { name: 'Pausa', exact: true }).click()
+  await expect(tarjetas.nth(1)).toHaveAttribute('aria-label', primera)
+  await page.screenshot({ path: 'test-results/demo-cola-arrastre-1440.png' })
+})

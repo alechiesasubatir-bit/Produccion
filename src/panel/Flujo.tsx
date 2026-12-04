@@ -7,7 +7,7 @@ import { resumenDia } from '../domain/flujoDia'
 import { estacionesDe } from '../domain/linea'
 import type { Estandar } from '../domain/kpis'
 import { proyeccionEnvasado, proyeccionFabricacion } from '../domain/proyecciones'
-import { accionPanel } from '../lib/acciones'
+import { accionPanel, ordenarCola } from '../lib/acciones'
 import { useRealtime } from '../lib/useRealtime'
 import { useTanques } from '../pages/ParedTanques'
 import { cargarFlujo, cargarOperarias } from './datosFlujo'
@@ -113,6 +113,13 @@ export function Flujo() {
     if (!r.ok) flujo.recargar()
   }
 
+  // Solo el administrador ordena la cola (030); la encargada la ve en el orden que él dejó.
+  const ordenar = async (ids: string[]) => {
+    const r = await ordenarCola(ids)
+    setAviso(r.ok ? null : r.texto)
+    flujo.recargar()
+  }
+
   const tarjeta = (f: FilaFlujo) => (
     <TarjetaFlujo
       key={`${f.entidad}-${f.id}`}
@@ -159,6 +166,7 @@ export function Flujo() {
           estaciones={estaciones}
           cargado={flujo.cargado}
           tarjeta={tarjeta}
+          onOrdenarCola={esEncargada || !flujo.conectado ? undefined : (ids) => void ordenar(ids)}
         />
         {estacionTerminadas && (
           <CajonTerminadas

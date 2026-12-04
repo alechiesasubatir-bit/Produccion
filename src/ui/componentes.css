@@ -187,8 +187,8 @@
 
 .tabla th {
   padding: 10px 14px;
-  border-bottom: 1px solid var(--linea);
-  background: var(--tarjeta);
+  border-bottom: 1px solid var(--linea-2);
+  background: var(--papel);
   color: var(--apagado);
   font-size: 10px;
   font-weight: 600;
@@ -199,9 +199,15 @@
 
 .tabla td {
   padding: 9px 14px;
-  border-bottom: 1px solid var(--papel-2);
+  border-bottom: 1px solid var(--linea);
   vertical-align: middle;
   font-variant-numeric: tabular-nums;
+  transition: background-color 0.12s var(--ease);
+}
+
+/* resaltado sutil de la fila bajo el mouse */
+.tabla tbody tr:hover td {
+  background: var(--papel);
 }
 
 .tabla tr:last-child td {
@@ -261,4 +267,20 @@
 
 .pulso-vivo.apagado::before {
   background: var(--vacio);
+}
+
+/* ---------- prioridad alta (030): chip en la tarjeta mientras espera en cola ---------- */
+.chip-prioridad {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--error-tinta);
+  border-radius: 999px;
+  background: var(--error-fondo);
+  color: var(--error-tinta);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+  text-transform: uppercase;
 }

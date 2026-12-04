@@ -72,7 +72,7 @@ function fila(over: Partial<FilaFlujo> = {}): FilaFlujo {
     control_rechazo: null,
     lote_doc: null,
     granel_id: null,
-    origen: null, peso_presentacion: null,
+    origen: null, peso_presentacion: null, orden_cola: null, prioritaria: false,
     tanque_codigo: 'T-01',
     presentacion: null,
     cantidad: null,
@@ -168,6 +168,15 @@ describe('PanelApp en modo encargada', () => {
     await elegirMarta()
     expect(screen.queryByRole('region', { name: 'Esperando fabricación' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Asignar tanque|Editar|Cancelar/ })).not.toBeInTheDocument()
+  })
+
+  it('la cola se ve en el orden del administrador pero no se puede reordenar', async () => {
+    m.filas = [fila({ estado: 'cola', orden_cola: 1, prioritaria: true }), fila({ estado: 'cola', orden_cola: 2 })]
+    montar()
+    await elegirMarta()
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    expect(screen.getByText('Alta')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Mover / })).not.toBeInTheDocument()
   })
 
   it('en el detalle de una fabricación: sin acciones, Cargar envasado, Editar ni Controlar', async () => {

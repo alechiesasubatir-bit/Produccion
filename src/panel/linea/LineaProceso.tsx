@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { FilaFlujo } from '../../domain/flujo'
 import type { Estacion } from '../../domain/linea'
+import { ColaOrdenable } from './ColaOrdenable'
 import { EstacionLinea } from './EstacionLinea'
 
 // La línea de proceso: las estaciones arriba y, debajo de cada una, la columna con sus tarjetas.
@@ -12,6 +13,7 @@ export function LineaProceso({
   limite,
   cargado = true,
   conEstaciones = true,
+  onOrdenarCola,
 }: {
   estaciones: Estacion[]
   tarjeta: (f: FilaFlujo) => ReactNode
@@ -21,6 +23,8 @@ export function LineaProceso({
   cargado?: boolean
   /** Falso (Monitor): sin la fila de estaciones numeradas arriba; solo las columnas. */
   conEstaciones?: boolean
+  /** Solo el administrador: la Cola se reordena arrastrando (030). Recibe todos los ids en orden. */
+  onOrdenarCola?: (ids: string[]) => void
 }) {
   const visibles = estaciones.filter((e) => e.id !== 'terminadas')
   return (
@@ -34,14 +38,24 @@ export function LineaProceso({
       )}
       <div className="linea-columnas">
         {visibles.map((e) => (
-          <Columna key={e.id} estacion={e} tarjeta={tarjeta} limite={limite} />
+          <Columna key={e.id} estacion={e} tarjeta={tarjeta} limite={limite} onOrdenar={e.id === 'cola' ? onOrdenarCola : undefined} />
         ))}
       </div>
     </div>
   )
 }
 
-function Columna({ estacion: e, tarjeta, limite }: { estacion: Estacion; tarjeta: (f: FilaFlujo) => ReactNode; limite?: number }) {
+function Columna({
+  estacion: e,
+  tarjeta,
+  limite,
+  onOrdenar,
+}: {
+  estacion: Estacion
+  tarjeta: (f: FilaFlujo) => ReactNode
+  limite?: number
+  onOrdenar?: (ids: string[]) => void
+}) {
   const recortar = (ordenes: FilaFlujo[]) => (limite === undefined ? ordenes : ordenes.slice(0, limite))
   const mas = (ordenes: FilaFlujo[]) => {
     const resto = ordenes.length - recortar(ordenes).length
@@ -62,7 +76,12 @@ function Columna({ estacion: e, tarjeta, limite }: { estacion: Estacion; tarjeta
               {mas(s.ordenes)}
             </section>
           ))
-        : e.ordenes.length > 0 && <div className="linea-tarjetas">{recortar(e.ordenes).map(tarjeta)}</div>}
+        : e.ordenes.length > 0 &&
+          (onOrdenar && limite === undefined ? (
+            <ColaOrdenable ordenes={e.ordenes} tarjeta={tarjeta} onOrdenar={onOrdenar} />
+          ) : (
+            <div className="linea-tarjetas">{recortar(e.ordenes).map(tarjeta)}</div>
+          ))}
       {e.ordenes.length === 0 && (
         <p className="linea-vacia" aria-hidden="true">
           —

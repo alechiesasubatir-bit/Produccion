@@ -416,6 +416,10 @@
   border-bottom: 1px solid var(--linea);
 }
 
+.hoy-tabla tbody tr:hover td {
+  background: var(--papel);
+}
+
 .hoy-tabla tr:last-child td {
   border-bottom: 0;
 }

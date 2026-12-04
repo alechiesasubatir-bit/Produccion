@@ -285,3 +285,56 @@
     transition: none;
   }
 }
+
+/* ---------- Cola ordenable (030): asa a la izquierda de cada tarjeta ---------- */
+.cola-item {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  border-radius: var(--radio-chico);
+}
+
+.cola-item > .tarjeta-flujo {
+  flex: 1;
+  min-width: 0;
+}
+
+.cola-asa {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radio-chico);
+  background: transparent;
+  color: var(--apagado);
+  cursor: grab;
+  touch-action: none;
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.cola-asa svg {
+  fill: currentColor;
+}
+
+.cola-asa:hover {
+  border-color: var(--linea);
+  background: var(--papel-2);
+  color: var(--tinta);
+}
+
+.cola-asa:active {
+  cursor: grabbing;
+}
+
+.cola-asa:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 1px;
+}
+
+.cola-item:has(.cola-asa:active) > .tarjeta-flujo {
+  box-shadow: var(--sombra-levantada);
+}
