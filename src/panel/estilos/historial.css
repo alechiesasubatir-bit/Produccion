@@ -223,14 +223,42 @@ th[aria-sort='descending'] .th-orden::after {
   justify-content: flex-end;
 }
 
-.modal-comprobante {
-  width: min(960px, 96vw);
+/* Vista previa del comprobante a pantalla completa: el PDF toma todo el alto que deja la cabecera */
+.modal-fondo:has(> .modal-comprobante) {
+  padding: 8px;
+}
+
+.modal.modal-comprobante {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: calc(100vh - 16px);
+  height: calc(100dvh - 16px);
+  max-height: none;
+  padding: 12px 16px 0;
+  overflow: hidden;
+}
+
+.modal-comprobante .modal-cabecera {
+  flex: none;
+  margin-bottom: 8px;
+}
+
+.modal-comprobante .modal-cabecera h2 {
+  font-size: 22px;
+}
+
+.modal-comprobante .modal-pie {
+  flex: none;
+  margin: 8px -16px 0;
+  padding: 10px 16px 12px;
 }
 
 .comprobante-visor {
   display: block;
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  height: min(76vh, 1000px);
   border: 1px solid var(--linea);
   border-radius: 8px;
   background: var(--tarjeta);

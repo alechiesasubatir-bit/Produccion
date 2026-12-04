@@ -28,6 +28,11 @@ test('subir la fórmula → crearla → Historial → Comprobante de Producción
   await fila.getByRole('button', { name: 'Ver' }).click()
   const vista = page.getByRole('dialog', { name: 'Comprobante de Producción' })
   await expect(vista.getByTitle('Comprobante')).toBeVisible()
+  // a pantalla completa: la ventana y el PDF ocupan casi todo el alto
+  const alto = page.viewportSize()!.height
+  expect((await vista.boundingBox())!.height).toBeGreaterThan(alto - 24)
+  expect((await vista.getByTitle('Comprobante').boundingBox())!.height).toBeGreaterThan(alto * 0.75)
+  await page.screenshot({ path: process.env.CAPTURA ?? 'test-results/comprobante-completo.png' })
   await page.screenshot({ path: 'test-results/comprobante-1440.png' })
   await page.keyboard.press('Escape')
 
