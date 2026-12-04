@@ -1,4 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { nombreArchivo } from '../comprobante/datosComprobante'
+import { VistaComprobante } from './VistaComprobante'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { ControlHistorial } from '../../domain/control'
@@ -178,6 +180,8 @@ function Flecha({ arriba = false }: { arriba?: boolean }) {
   )
 }
 
+const TIPO_COMPROBANTE = { fabricacion: 'Fabricación', envasado: 'Envasado', fraccionado: 'Fraccionado' } as const
+
 function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: boolean; onIrAlTanque?: () => void }) {
   const [eventos, setEventos] = useState<EventoRecorrido[] | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -203,6 +207,7 @@ function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: bool
   const consumibles = f.consumibles ?? []
   const controles = f.entidad === 'fabricacion' ? (f.controles ?? []) : []
   const motivos = (f.participaciones ?? []).filter((p) => p.motivo)
+  const [comprobante, setComprobante] = useState(false)
 
   return (
     <>
@@ -219,12 +224,24 @@ function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: bool
           {f.lote && <span className="ficha-lote">Lote {f.lote}</span>}
           {f.tanque_codigo && <span className="ficha-lote">{f.tanque_codigo}</span>}
         </div>
-        {onIrAlTanque && (
-          <button type="button" className="boton ficha-ir" onClick={onIrAlTanque}>
-            Ver en Planta
+        <div className="ficha-botones">
+          <button type="button" className="boton boton-sec" onClick={() => setComprobante(true)}>
+            Comprobante
           </button>
-        )}
+          {onIrAlTanque && (
+            <button type="button" className="boton ficha-ir" onClick={onIrAlTanque}>
+              Ver en Planta
+            </button>
+          )}
+        </div>
       </header>
+      {comprobante && (
+        <VistaComprobante
+          refComprobante={{ entidad: f.entidad, id: f.id }}
+          nombre={nombreArchivo({ tipo: TIPO_COMPROBANTE[f.entidad], lote: f.lote_doc ?? f.lote })}
+          onCerrar={() => setComprobante(false)}
+        />
+      )}
 
       <dl className="ficha-cifras">
         <div>

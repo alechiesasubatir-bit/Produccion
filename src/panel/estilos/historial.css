@@ -196,3 +196,54 @@ th[aria-sort='descending'] .th-orden::after {
   gap: 4px;
   font-size: 11px;
 }
+
+/* ---------- Comprobante de Producción (034) ---------- */
+.th-plano {
+  padding: 9px 10px !important;
+}
+
+.comprobante-estado {
+  padding: 1px 8px;
+  border: 1px solid var(--linea-2);
+  border-radius: 999px;
+  color: var(--tinta-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.comprobante-estado.completo {
+  border-color: var(--verde-linea);
+  background: var(--verde-suave);
+  color: var(--verde-arranque-700);
+}
+
+.comprobante-acciones {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.modal-comprobante {
+  width: min(960px, 96vw);
+}
+
+.comprobante-visor {
+  display: block;
+  width: 100%;
+  height: min(76vh, 1000px);
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+  background: var(--tarjeta);
+}
+
+.comprobante-generando {
+  padding: 40px 0;
+  color: var(--tinta-2);
+  text-align: center;
+}
+
+.ficha-botones {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

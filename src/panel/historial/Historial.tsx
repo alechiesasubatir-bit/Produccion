@@ -24,11 +24,12 @@ import { formatoCronometro } from '../../domain/tareas'
 import { mensajeError } from '../../lib/errores'
 import { Chip } from '../../ui/Chip'
 import { Calendario, tituloRango } from './Calendario'
+import { Comprobantes } from './Comprobantes'
 import { FichaOrden } from './FichaOrden'
 import { cargarHistorial } from './datosHistorial'
 import { SelectorRango } from './SelectorRango'
 
-type Vista = 'tabla' | 'mes' | 'semana'
+type Vista = 'tabla' | 'mes' | 'semana' | 'comprobantes'
 
 const TIPOS: Record<Entidad, string> = { fabricacion: 'Fabricación', envasado: 'Envasado', fraccionado: 'Fraccionado' }
 const ESTADOS = ['cola', 'fabricando', 'pausada', 'en_control', 'para_envasar', 'finalizada', 'activo', 'pausado', 'finalizado', 'cancelada', 'cancelado']
@@ -171,7 +172,7 @@ export function Historial() {
 
   const cambiarVista = (v: Vista) => {
     setVista(v)
-    if (v !== 'tabla') setRango(moverRango(rango, v, 0))
+    if (v === 'mes' || v === 'semana') setRango(moverRango(rango, v, 0))
   }
 
   const ordenarPor = (por: keyof FilaHistorial) =>
@@ -185,9 +186,9 @@ export function Historial() {
       <div className="vista-barra">
         <h1 className="titulo-panel">Historial</h1>
         <div className="segmentos" role="group" aria-label="Vista">
-          {(['tabla', 'mes', 'semana'] as const).map((v) => (
+          {(['tabla', 'mes', 'semana', 'comprobantes'] as const).map((v) => (
             <button key={v} type="button" className="segmento" aria-pressed={vista === v} onClick={() => cambiarVista(v)}>
-              {v === 'tabla' ? 'Tabla' : v === 'mes' ? 'Mes' : 'Semana'}
+              {v === 'tabla' ? 'Tabla' : v === 'mes' ? 'Mes' : v === 'semana' ? 'Semana' : 'Comprobante de Producción'}
             </button>
           ))}
         </div>
@@ -197,7 +198,7 @@ export function Historial() {
       </div>
 
       <div className="filtros">
-        {vista === 'tabla' ? (
+        {vista === 'tabla' || vista === 'comprobantes' ? (
           <SelectorRango rango={rango} onCambiar={setRango} />
         ) : (
           <div className="navegador-periodo">
@@ -244,7 +245,9 @@ export function Historial() {
         </p>
       )}
 
-      {vista === 'tabla' ? (
+      {vista === 'comprobantes' ? (
+        <Comprobantes rango={rango} texto={texto} />
+      ) : vista === 'tabla' ? (
         <div className="tabla-scroll">
           <table className="tabla tabla-densa">
             <thead>

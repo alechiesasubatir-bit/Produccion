@@ -17,6 +17,12 @@ vi.mock('react-router-dom', async (original) => ({
   useNavigate: () => m.navegar,
 }))
 vi.mock('../TablaMp', () => ({ TablaMp: (p: { fabricacionId: string }) => <p>{`mp de ${p.fabricacionId}`}</p> }))
+vi.mock('./Comprobantes', () => ({
+  Comprobantes: (p: { rango: { desde: string; hasta: string }; texto: string }) => <p>{`comprobantes ${p.rango.desde} ${p.rango.hasta} «${p.texto}»`}</p>,
+}))
+vi.mock('./VistaComprobante', () => ({
+  VistaComprobante: (p: { refComprobante: object; nombre: string }) => <p>{`vista ${JSON.stringify(p.refComprobante)} ${p.nombre}`}</p>,
+}))
 
 const filas = [
   filaH({ producto: 'Lavandina', min_efectivos: 30, dia: '2026-10-15' }),
@@ -37,6 +43,25 @@ async function montar() {
   )
   await act(async () => {})
 }
+
+describe('Historial · Comprobante de Producción (034)', () => {
+  it('la pestaña muestra los comprobantes del rango y del buscador', async () => {
+    m.cargar.mockResolvedValue([])
+    await montar()
+    fireEvent.click(screen.getByRole('button', { name: 'Comprobante de Producción' }))
+    fireEvent.change(screen.getByLabelText(/Buscar/), { target: { value: '99001' } })
+    expect(screen.getByText(/^comprobantes \d{4}-\d{2}-\d{2} \d{4}-\d{2}-\d{2} «99001»$/)).toBeInTheDocument()
+  })
+
+  it('la ficha de la orden abre su comprobante', async () => {
+    m.recorrido.mockResolvedValue([])
+    m.cargar.mockResolvedValue([filaH({ entidad: 'envasado', id: 'e7', lote_doc: '99001', producto: 'Limpiador' })])
+    await montar()
+    const ficha = await abrirFicha(screen.getAllByRole('row')[1])
+    fireEvent.click(within(ficha).getByRole('button', { name: 'Comprobante' }))
+    expect(screen.getByText('vista {"entidad":"envasado","id":"e7"} Comprobante-Envasado-99001.pdf')).toBeInTheDocument()
+  })
+})
 
 describe('Historial', () => {
   beforeEach(() => {

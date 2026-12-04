@@ -2,7 +2,7 @@ import type { Fragmento } from '../domain/formulaPdf'
 
 // Extrae los fragmentos de texto (str, x, y, pagina) de un PDF en el navegador, con el mismo
 // mapeo que scripts/fragmentos-pdf.mjs. Import dinámico para no sumar pdf.js al bundle principal.
-export async function extraerFragmentos(archivo: File): Promise<Fragmento[]> {
+export async function extraerFragmentos(archivo: Blob): Promise<Fragmento[]> {
   const pdfjs = await import('pdfjs-dist')
   const workerUrl = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
   pdfjs.GlobalWorkerOptions.workerSrc = workerUrl.default
