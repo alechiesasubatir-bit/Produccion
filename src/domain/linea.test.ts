@@ -44,6 +44,21 @@ describe('estacionesDe', () => {
     expect(de([fila({ litros: null })], 'cola').dato).toBe('0 L esperando')
   })
 
+  it('cola: litros y kilos van por separado, kg solo si hay', () => {
+    expect(de([fila({ litros: 1200 }), fila({ litros: 300, producto_tipo: 'polvo' })], 'cola').dato).toBe('1.200 L · 300 kg esperando')
+    expect(de([fila({ litros: 300, producto_tipo: 'polvo' })], 'cola').dato).toBe('300 kg esperando')
+  })
+
+  it('terminadas: litros, kilos y unidades', () => {
+    const f = [
+      fila({ estado: 'finalizada', litros: 1000, fin: '2026-11-30T12:00:00Z' }),
+      fila({ estado: 'finalizada', litros: 200, producto_tipo: 'polvo', fin: '2026-11-30T12:10:00Z' }),
+      fila({ entidad: 'envasado', estado: 'finalizado', cantidad: 50, fabricacion_id: 'x', fin: '2026-11-30T12:20:00Z' }),
+    ]
+    expect(de(f, 'terminadas').dato).toBe('1.000 L · 200 kg · 50 u')
+    expect(de([fila({ estado: 'finalizada', litros: 1000, fin: '2026-11-30T12:00:00Z' })], 'terminadas').dato).toBe('1.000 L · 0 u')
+  })
+
   it('tanques junta fabricando y para envasar con sus subgrupos', () => {
     const t = de(
       [

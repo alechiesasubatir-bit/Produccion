@@ -25,7 +25,7 @@ describe('rankingOperarias', () => {
 describe('porProducto', () => {
   it('agrupa por producto y presentación', () => {
     const r = porProducto([env({ cantidad: 100, min_efectivos: 50 }), env({ cantidad: 50, litros: 250, min_efectivos: 50 })])
-    expect(r).toEqual([{ producto: 'Lavandina', presentacion: '5L', tareas: 2, unidades: 150, litros: 750, unidadesPorMin: 1.5 }])
+    expect(r).toEqual([{ producto: 'Lavandina', presentacion: '5L', unidad: 'L', tareas: 2, unidades: 150, cantidad: 750, unidadesPorMin: 1.5 }])
   })
 })
 
@@ -41,7 +41,12 @@ describe('resumenOperaciones', () => {
       envasados: 1,
       fraccionados: 0,
       litrosFabricados: 1000,
+      kilosFabricados: 0,
       unidadesEnvasadas: 100,
+      litrosEnvasados: 500,
+      kilosEnvasados: 0,
+      kilosFraccionados: 0,
+      litrosFraccionados: 0,
       minutosEfectivos: 110,
       minutosPausa: 15,
     })
@@ -55,14 +60,68 @@ describe('tiemposVsEstandar', () => {
       [filaH({ litros: 1000, min_efectivos: 100 })],
       [{ entidad: 'fabricacion', clave: 'Lavandina', velocidad: 12, muestras: 4, litros_hora_std: 900 }],
     )
-    expect(r).toEqual([{ producto: 'Lavandina', real: 10, estandar: 15, desvioPct: 33 }])
+    expect(r).toEqual([{ producto: 'Lavandina', unidad: 'L', real: 600, estandar: 900, desvioPct: 33 }])
   })
   it('sin estándar configurado usa la velocidad histórica', () => {
     const r = tiemposVsEstandar(
       [filaH({ litros: 1200, min_efectivos: 100 })],
       [{ entidad: 'fabricacion', clave: 'Lavandina', velocidad: 12, muestras: 4, litros_hora_std: null }],
     )
-    expect(r[0]).toMatchObject({ real: 12, estandar: 12, desvioPct: 0 })
+    expect(r[0]).toMatchObject({ real: 720, estandar: 720, desvioPct: 0 })
+  })
+})
+
+describe('litros y kilos por separado', () => {
+  const polvo = { producto: 'Cloro-test', producto_tipo: 'polvo' as const }
+  it('fabricación: líquido en litros, polvo en kilos', () => {
+    const r = resumenOperaciones([
+      filaH({ litros: 1000, producto_tipo: 'liquido' }),
+      filaH({ ...polvo, litros: 200 }),
+      filaH({ litros: 300, producto_tipo: 'denso' }),
+    ])
+    expect(r.litrosFabricados).toBe(1300)
+    expect(r.kilosFabricados).toBe(200)
+  })
+  it('envasado de polvo: unidades × kg de la presentación van a kilos envasados', () => {
+    const r = resumenOperaciones([
+      env({ ...polvo, presentacion: '3u', litros_equiv: 0.6, cantidad: 10, litros: 6 }),
+      env({ producto_tipo: 'liquido', cantidad: 100, litros: 500 }),
+    ])
+    expect(r.unidadesEnvasadas).toBe(110)
+    expect(r.kilosEnvasados).toBe(6)
+    expect(r.litrosEnvasados).toBe(500)
+  })
+  it('fraccionado: kilos declarados', () => {
+    const r = resumenOperaciones([
+      filaH({
+        entidad: 'fraccionado',
+        estado: 'finalizado',
+        participaciones: [
+          { empleado_id: 'E1', nombre: 'Laura', desde: '2026-10-21T10:00:00Z', hasta: '2026-10-21T11:00:00Z', cantidad: 30, cantidad_corregida: 25, unidad: 'kg', minutos: 60 },
+          { empleado_id: 'E2', nombre: 'Rosa', desde: '2026-10-21T10:00:00Z', hasta: '2026-10-21T11:00:00Z', cantidad: 40, cantidad_corregida: null, unidad: 'L', minutos: 60 },
+        ] as never,
+      }),
+    ])
+    expect(r.kilosFraccionados).toBe(25)
+    expect(r.litrosFraccionados).toBe(40)
+  })
+  it('por producto nunca junta un polvo con un líquido', () => {
+    const r = porProducto([
+      env({ producto: 'X', presentacion: '1', producto_tipo: 'liquido', cantidad: 10, litros: 10 }),
+      env({ producto: 'X', presentacion: '1', ...{ producto_tipo: 'polvo' as const }, cantidad: 5, litros: 5 }),
+    ])
+    expect(r.map((p) => [p.unidad, p.cantidad]).sort()).toEqual([
+      ['L', 10],
+      ['kg', 5],
+    ].sort())
+  })
+  it('envasado sin litros registrados: unidades × kg de la presentación', () => {
+    const r = resumenOperaciones([env({ producto_tipo: 'polvo', litros_equiv: 0.6, cantidad: 10, litros: null })])
+    expect(r.kilosEnvasados).toBe(6)
+  })
+  it('tiempos vs estándar rotula la unidad del producto', () => {
+    const r = tiemposVsEstandar([filaH({ ...polvo, litros: 100, min_efectivos: 50 })], [])
+    expect(r[0]).toMatchObject({ producto: 'Cloro-test', unidad: 'kg', real: 120 })
   })
 })
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { aCSV, descargarCSV, type ColumnaCSV } from '../../domain/csv'
 import { hoyMontevideo, rangoDe, type FilaHistorial, type Rango } from '../../domain/historial'
 import { porProducto, rankingOperarias, resumenOperaciones, tiemposVsEstandar, type Estandar } from '../../domain/kpis'
@@ -7,6 +7,7 @@ import { mensajeError } from '../../lib/errores'
 import { cargarEstandares, cargarHistorial } from '../historial/datosHistorial'
 import { SelectorRango } from '../historial/SelectorRango'
 import { Contador } from '../KpisFlujo'
+import { Comparar, type ExportacionComparar } from './Comparar'
 import { Productividad } from './Productividad'
 
 type Pestana = 'operaciones' | 'productos' | 'ranking' | 'tiempos' | 'productividad'
@@ -73,14 +74,16 @@ const COL_PRODUCTOS: Col<Producto>[] = [
   { titulo: 'Presentación', celda: (f) => f.presentacion, csv: (f) => f.presentacion },
   { titulo: 'Tareas', celda: (f) => num(f.tareas), csv: (f) => f.tareas },
   { titulo: 'Unidades', celda: (f) => num(f.unidades), csv: (f) => f.unidades },
-  { titulo: 'Litros', celda: (f) => num(f.litros), csv: (f) => f.litros },
+  { titulo: 'Cantidad', celda: (f) => num(f.cantidad), csv: (f) => f.cantidad },
+  { titulo: 'Unidad', celda: (f) => f.unidad, csv: (f) => f.unidad },
   { titulo: 'u/min', celda: (f) => num(f.unidadesPorMin), csv: (f) => f.unidadesPorMin },
 ]
 const claseDesvio = (d: number | null) => (d === null ? '' : d <= 0 ? 'desvio-ok' : d <= 20 ? 'desvio-medio' : 'desvio-alto')
 const COL_TIEMPOS: Col<Tiempo>[] = [
   { titulo: 'Producto', celda: (f) => f.producto, csv: (f) => f.producto },
-  { titulo: 'Real (L/min)', celda: (f) => num(f.real), csv: (f) => f.real },
-  { titulo: 'Estándar (L/min)', celda: (f) => num(f.estandar), csv: (f) => f.estandar },
+  { titulo: 'Real', celda: (f) => `${num(f.real)} ${f.unidad}/h`, csv: (f) => f.real },
+  { titulo: 'Estándar', celda: (f) => (f.estandar === null ? '—' : `${num(f.estandar)} ${f.unidad}/h`), csv: (f) => f.estandar },
+  { titulo: 'Unidad', celda: (f) => `${f.unidad}/h`, csv: (f) => `${f.unidad}/h` },
   {
     titulo: 'Desvío',
     celda: (f) => (f.desvioPct === null ? '—' : <span className={claseDesvio(f.desvioPct)}>{f.desvioPct} %</span>),
@@ -115,6 +118,9 @@ export function Kpis() {
   const [filas, setFilas] = useState<FilaHistorial[]>([])
   const [estandares, setEstandares] = useState<Estandar[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [vistaProd, setVistaProd] = useState<'mes' | 'comparar'>('mes')
+  const exportarComparar = useRef<(() => ExportacionComparar) | null>(null)
+  const registrarExportable = useCallback((f: (() => ExportacionComparar) | null) => void (exportarComparar.current = f), [])
 
   useEffect(() => {
     let vigente = true
@@ -158,12 +164,23 @@ export function Kpis() {
     { concepto: 'Envasados terminados', valor: resumen.envasados },
     { concepto: 'Fraccionados terminados', valor: resumen.fraccionados },
     { concepto: 'Litros fabricados', valor: resumen.litrosFabricados },
+    { concepto: 'Kilos fabricados', valor: resumen.kilosFabricados },
     { concepto: 'Unidades envasadas', valor: resumen.unidadesEnvasadas },
+    { concepto: 'Litros envasados', valor: resumen.litrosEnvasados },
+    { concepto: 'Kilos envasados', valor: resumen.kilosEnvasados },
+    { concepto: 'Litros fraccionados', valor: resumen.litrosFraccionados },
+    { concepto: 'Kilos fraccionados', valor: resumen.kilosFraccionados },
     { concepto: 'Horas efectivas', valor: Math.round((resumen.minutosEfectivos / 60) * 10) / 10 },
     { concepto: 'Horas en pausa', valor: Math.round((resumen.minutosPausa / 60) * 10) / 10 },
   ]
 
   const exportar = () => {
+    if (pestana === 'productividad' && vistaProd === 'comparar') {
+      // sin datos listos (cargando, error o fechas mal) no se exporta nada
+      const e = exportarComparar.current?.()
+      if (e) descargarCSV(e.nombre, e.contenido)
+      return
+    }
     const nombre = `prodcontrol-kpis-${pestana}-${rango.desde}_${rango.hasta}.csv`
     const a = <T,>(cols: Col<T>[], f: T[]) => aCSV(cols.map((c) => ({ titulo: c.titulo, valor: c.csv })), f)
     const contenido =
@@ -200,6 +217,7 @@ export function Kpis() {
         {(
           [
             [resumen.litrosFabricados, 'litros fabricados'],
+            [resumen.kilosFabricados, 'kilos fabricados'],
             [resumen.unidadesEnvasadas, 'unidades envasadas'],
             [resumen.fabricaciones + resumen.envasados + resumen.fraccionados, 'tareas terminadas'],
             [Math.round(resumen.minutosEfectivos / 60), 'horas efectivas'],
@@ -223,10 +241,23 @@ export function Kpis() {
       </nav>
 
       {pestana === 'operaciones' && <Tabla columnas={COL_OPERACIONES} filas={operaciones} clave={(f) => f.concepto} />}
-      {pestana === 'productos' && <Tabla columnas={COL_PRODUCTOS} filas={productos} clave={(f) => `${f.producto}|${f.presentacion}`} />}
+      {pestana === 'productos' && <Tabla columnas={COL_PRODUCTOS} filas={productos} clave={(f) => `${f.producto}|${f.presentacion}|${f.unidad}`} />}
       {pestana === 'ranking' && <Tabla columnas={COL_RANKING} filas={ranking} clave={(f) => f.nombre} />}
       {pestana === 'tiempos' && <Tabla columnas={COL_TIEMPOS} filas={tiempos} clave={(f) => f.producto} />}
-      {pestana === 'productividad' && <Productividad grupos={productividad} meses={filasMeses?.meses ?? meses} cargando={cargandoMeses} />}
+      {pestana === 'productividad' && (
+        <nav className="segmentos" aria-label="Vista de productividad">
+          <button type="button" className="segmento" aria-pressed={vistaProd === 'mes'} onClick={() => setVistaProd('mes')}>
+            Mes a mes
+          </button>
+          <button type="button" className="segmento" aria-pressed={vistaProd === 'comparar'} onClick={() => setVistaProd('comparar')}>
+            Comparar
+          </button>
+        </nav>
+      )}
+      {pestana === 'productividad' && vistaProd === 'comparar' && (
+        <Comparar inicial={rango} alExportable={registrarExportable} />
+      )}
+      {pestana === 'productividad' && vistaProd === 'mes' && <Productividad grupos={productividad} meses={filasMeses?.meses ?? meses} cargando={cargandoMeses} />}
     </div>
   )
 }

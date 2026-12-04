@@ -127,6 +127,27 @@ describe('simulador de la demo', () => {
     expect(flujo(s).some((f) => f.corriendo)).toBe(true)
   })
 
+  describe('tipo de producto y peso de la presentación', () => {
+    it('v_flujo y v_historial traen producto_tipo y v_flujo el peso (null en fabricación); hay polvo con presentación en kg', () => {
+      const s = crearSimulador({ inicio: INICIO, semilla: 21, calentar: 0, autonomo: false })
+      s.insertar('fraccionados', { producto_id: 'dp22', presentacion_id: 'dr6', cantidad: 500 })
+      s.insertar('fabricaciones', { producto_id: 'dp1', tanque_id: 'dt1', litros: 300, lote: 'L-1' })
+      const polvo = flujo(s).find((f) => f.entidad === 'fraccionado')!
+      const liq = flujo(s).find((f) => f.entidad === 'fabricacion')!
+      type F = { id: string; entidad: string; producto_tipo: string | null; peso_presentacion?: number | null }
+      const vf = s.consultar('v_flujo') as F[]
+      const vh = s.consultar('v_historial') as F[]
+      const fp = vf.find((f) => f.id === polvo.id)!
+      expect(fp).toMatchObject({ entidad: 'fraccionado', producto_tipo: 'polvo', peso_presentacion: 1 })
+      expect(vh.find((f) => f.id === polvo.id)).toMatchObject({ producto_tipo: 'polvo' })
+      expect(vf.find((f) => f.id === liq.id)).toMatchObject({ entidad: 'fabricacion', producto_tipo: 'liquido', peso_presentacion: null })
+      expect(vh.find((f) => f.id === liq.id)).toMatchObject({ producto_tipo: 'liquido' })
+      for (const f of vf) expect(f).toHaveProperty('peso_presentacion')
+      for (const f of vf.filter((x) => x.entidad === 'envasado')) expect(typeof f.peso_presentacion).toBe('number')
+      for (const f of vh) expect(f).toHaveProperty('producto_tipo')
+    })
+  })
+
   describe('varias operarias por orden', () => {
     type Sim = ReturnType<typeof crearSimulador>
     type Part = { id: string; entidad: string; entidad_id: string; empleado_id: string; hasta: string | null; cantidad: number | null; unidad: string | null; cantidad_corregida: number | null }

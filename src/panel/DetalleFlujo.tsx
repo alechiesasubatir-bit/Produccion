@@ -1,6 +1,7 @@
 import { useState, type RefObject } from 'react'
 import { accionesPosibles, type Accion } from '../domain/acciones'
 import type { FilaFlujo } from '../domain/flujo'
+import { unidadDeProducto } from '../domain/unidades'
 import { confirmacionPanel, etiquetaPanel, tituloTarea } from '../domain/tareas'
 import { ChecklistConsumibles } from '../planta/ChecklistConsumibles'
 import { Cronometro } from '../planta/TarjetaTarea'
@@ -137,9 +138,10 @@ export function DetalleFlujo({
           )}
           {esFab && fila.litros !== null && (
             <>
-              <dt>Litros</dt>
+              <dt>{unidadDeProducto(fila.producto_tipo) === 'kg' ? 'Kilos' : 'Litros'}</dt>
               <dd>
-                {fila.litros} L{fila.litros_restantes !== null && ` · quedan ${fila.litros_restantes} L`}
+                {fila.litros} {unidadDeProducto(fila.producto_tipo)}
+                {fila.litros_restantes !== null && ` · quedan ${fila.litros_restantes} ${unidadDeProducto(fila.producto_tipo)}`}
               </dd>
             </>
           )}
@@ -254,7 +256,7 @@ export function DetalleFlujo({
 
       <section className="detalle-seccion" aria-label="Operarias">
         <h3>Operarias</h3>
-        <OperariasOrden entidad={fila.entidad} id={fila.id} />
+        <OperariasOrden entidad={fila.entidad} id={fila.id} pesoPresentacion={fila.peso_presentacion} />
       </section>
 
       {esOperaria && fila.estado === 'activo' && activas.length > 0 && (

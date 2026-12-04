@@ -1,5 +1,6 @@
 import { diasDelMes, porDia, type FilaHistorial, type Rango } from '../../domain/historial'
 import { terminada } from '../../domain/kpis'
+import { unidadDeProducto } from '../../domain/unidades'
 import { tituloTarea } from '../../domain/tareas'
 import { Chip } from '../../ui/Chip'
 
@@ -7,11 +8,14 @@ const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
 function resumen(filas: FilaHistorial[]) {
-  const c = { fabricacion: 0, envasado: 0, fraccionado: 0, litros: 0 }
+  const c = { fabricacion: 0, envasado: 0, fraccionado: 0, litros: 0, kilos: 0 }
   for (const f of filas) {
     if (f.origen === 'stock') continue // granel de stock: no es producción de la app
     c[f.entidad] += 1
-    if (f.entidad === 'fabricacion' && terminada(f)) c.litros += f.litros ?? 0
+    if (f.entidad === 'fabricacion' && terminada(f)) {
+      if (unidadDeProducto(f.producto_tipo) === 'kg') c.kilos += f.litros ?? 0
+      else c.litros += f.litros ?? 0
+    }
   }
   return c
 }
@@ -72,6 +76,7 @@ export function Calendario({
                   {c.envasado > 0 && <span className="cal-tipo env">{c.envasado} env.</span>}
                   {c.fraccionado > 0 && <span className="cal-tipo frac">{c.fraccionado} frac.</span>}
                   {c.litros > 0 && <span className="cal-litros">{c.litros.toLocaleString('es-UY')} L</span>}
+                  {c.kilos > 0 && <span className="cal-litros">{c.kilos.toLocaleString('es-UY')} kg</span>}
                 </span>
               )
             ) : (

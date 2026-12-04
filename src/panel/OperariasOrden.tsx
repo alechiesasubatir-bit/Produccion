@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Entidad } from '../domain/acciones'
 import { cantidadEfectiva, esperadoEnvasado, totalDeclarado, type Unidad } from '../domain/participaciones'
 import { parsearCantidad } from '../domain/tareas'
+import { sufijoUnidades } from '../domain/unidades'
 import { corregirCantidad } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
 import { horaMontevideo } from '../lib/hora'
@@ -17,7 +18,7 @@ import {
 
 const hora = (iso: string) => horaMontevideo(new Date(iso).getTime())
 const nf = new Intl.NumberFormat('es-UY', { maximumFractionDigits: 2 })
-const texto = (n: number, u: Unidad | null) => `${nf.format(n)} ${u ?? 'L'}`
+const texto = (n: number, u: Unidad | null, peso: number | null = null) => `${nf.format(n)} ${u ?? 'L'}${u === 'kg' ? sufijoUnidades(n, peso) : ''}`
 
 function Edicion({ p, onListo, onCancelar }: { p: ParticipacionFila; onListo: () => void; onCancelar: () => void }) {
   const [valor, setValor] = useState('')
@@ -65,12 +66,15 @@ export function OperariasOrden({
   id,
   presentacionLitros,
   cantidad,
+  pesoPresentacion = null,
 }: {
   entidad: Entidad
   id: string
   /** Litros de la presentación (solo envasado); junto con `cantidad` da el esperado. */
   presentacionLitros?: number
   cantidad?: number
+  /** kg por unidad de la presentación (solo fraccionado): muestra «30 kg ≈ 10 u». */
+  pesoPresentacion?: number | null
 }) {
   // Corregir cantidades es solo del administrador: la encargada ve la lista sin editar.
   const soloLectura = useModoPanel().modo === 'encargada'
@@ -143,9 +147,10 @@ export function OperariasOrden({
   }
 
   const esFab = entidad === 'fabricacion'
+  const peso = entidad === 'fraccionado' ? pesoPresentacion : null
   const tot = totalDeclarado(filas)
   const unidades = Object.entries(tot.porUnidad) as [Unidad, number][]
-  const totalTxt = unidades.length ? unidades.map(([u, n]) => texto(n, u)).join(' + ') : texto(0, null)
+  const totalTxt = unidades.length ? unidades.map(([u, n]) => texto(n, u, peso)).join(' + ') : texto(0, null)
   const soloLitros = unidades.length > 0 && unidades.every(([u]) => u === 'L')
   const desvio = soloLitros && esperado !== null && tot.faltan === 0 && Math.abs(tot.total - esperado) > 1e-9
 
@@ -183,9 +188,9 @@ export function OperariasOrden({
                     <td>
                       {p.cantidad !== null ? (
                         corregida ? (
-                          <s>{texto(p.cantidad, p.unidad)}</s>
+                          <s>{texto(p.cantidad, p.unidad, peso)}</s>
                         ) : (
-                          texto(p.cantidad, p.unidad)
+                          texto(p.cantidad, p.unidad, peso)
                         )
                       ) : cerrada && !corregida ? (
                         <span className="operarias-falta">Falta declarar</span>
@@ -208,7 +213,7 @@ export function OperariasOrden({
                         <>
                           {corregida && (
                             <span>
-                              {`${texto(p.cantidad_corregida!, p.unidad)} · corregido por ${p.corregida_por_nombre ?? 'Encargada'}${p.corregida_at ? ` ${hora(p.corregida_at)}` : ''}`}
+                              {`${texto(p.cantidad_corregida!, p.unidad, peso)} · corregido por ${p.corregida_por_nombre ?? 'Encargada'}${p.corregida_at ? ` ${hora(p.corregida_at)}` : ''}`}
                             </span>
                           )}{' '}
                           {cerrada && !soloLectura && (

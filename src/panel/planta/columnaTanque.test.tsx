@@ -122,3 +122,9 @@ test('con la franja de pausa, el detalle empieza debajo de ella', async () => {
   const css = readFileSync(resolve(__dirname, '../estilos/planta.css'), 'utf8')
   expect(css).toMatch(/:has\(\.franja-pausa\) \.tanques > \.detalle-tanque \{[^}]*top:/)
 })
+
+test('un polvo muestra kg, no L, en lo fabricado y lo que queda', () => {
+  armar(tanque({ estado: 'para_envasar', producto: 'Cloro', litros: 300, litros_restantes: 120, producto_tipo: 'polvo' }))
+  expect(screen.getByText('300 kg')).toBeInTheDocument()
+  expect(screen.getByText('quedan 120 kg')).toBeInTheDocument()
+})

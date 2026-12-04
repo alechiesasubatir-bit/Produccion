@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { etapasDe } from '../../domain/etapas'
 import type { FilaFlujo } from '../../domain/flujo'
 import { nivelTanque } from '../../domain/tanque'
+import { unidadDeProducto } from '../../domain/unidades'
 import type { EstadoTanqueFila } from '../../pages/ParedTanques'
 import { Cronometro } from '../../planta/TarjetaTarea'
 import { Chip } from '../../ui/Chip'
@@ -10,7 +11,7 @@ import { Tanque } from '../../ui/Tanque'
 import { varianteEstado } from '../../ui/estados'
 import { useSalto } from '../../ui/useSalto'
 
-const litrosTexto = (n: number) => `${n.toLocaleString('es-UY')} L`
+const litrosTexto = (n: number, unidad: 'L' | 'kg' = 'L') => `${n.toLocaleString('es-UY')} ${unidad}`
 
 // Un tanque del sinóptico (escalado por su capacidad) y su columna de datos, siempre a la vista.
 export function ColumnaTanque({
@@ -39,10 +40,10 @@ export function ColumnaTanque({
   const datos = useSalto<HTMLSpanElement>(t.estado, clave)
   const libre = t.estado === 'libre'
   const etapas = orden ? etapasDe(orden.entidad, orden.estado) : null
-  const litros = t.litros === null ? null : litrosTexto(t.litros)
+  const litros = t.litros === null ? null : litrosTexto(t.litros, unidadDeProducto(t.producto_tipo))
   // lo que queda por envasar en su propia línea: es un dato de trabajo y no puede quedar recortado
   const quedan =
-    t.litros !== null && t.litros_restantes !== null && t.litros_restantes < t.litros ? `quedan ${litrosTexto(t.litros_restantes)}` : null
+    t.litros !== null && t.litros_restantes !== null && t.litros_restantes < t.litros ? `quedan ${litrosTexto(t.litros_restantes, unidadDeProducto(t.producto_tipo))}` : null
   const quienes = operarias.join(' · ')
 
   return (

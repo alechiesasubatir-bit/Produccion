@@ -22,12 +22,23 @@ describe('resumenDia', () => {
     ])
     expect(r).toMatchObject({ litros: 1000, unidades: 200, terminadas: 3, minutosEfectivos: 90 })
     expect(r.porHora[0].hora).toBe(6)
-    expect(r.porHora.find((h) => h.hora === 9)).toEqual({ hora: 9, litros: 1000, unidades: 0, terminadas: 2 })
+    expect(r.porHora.find((h) => h.hora === 9)).toEqual({ hora: 9, litros: 1000, kilos: 0, unidades: 0, terminadas: 2 })
     expect(r.porHora.find((h) => h.hora === 14)?.unidades).toBe(200)
     expect(r.trabajando.map((t) => [t.nombre, t.tarea])).toEqual([
       ['Bea', 'Lavandina · 50 × 1L'],
       ['Ana', 'Lavandina · 50 × 1L'],
     ])
+  })
+})
+
+describe('resumenDia · kilos', () => {
+  it('un polvo suma kilos y no litros, también por hora', () => {
+    const r = resumenDia([
+      fila({ estado: 'finalizada', fin: '2026-11-20T12:30:00Z', litros: 1000, producto_tipo: 'liquido' }),
+      fila({ estado: 'finalizada', fin: '2026-11-20T12:40:00Z', litros: 300, producto_tipo: 'polvo' }),
+    ])
+    expect(r).toMatchObject({ litros: 1000, kilos: 300 })
+    expect(r.porHora.find((h) => h.hora === 9)).toMatchObject({ litros: 1000, kilos: 300 })
   })
 })
 

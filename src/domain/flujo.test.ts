@@ -17,7 +17,7 @@ export function fila(over: Partial<FilaFlujo> = {}): FilaFlujo {
     control_rechazo: null,
     lote_doc: null,
     granel_id: null,
-    origen: null,
+    origen: null, peso_presentacion: null,
     tanque_codigo: 'T-01',
     presentacion: null,
     cantidad: null,
@@ -79,7 +79,7 @@ describe('kpisFlujo', () => {
       fila({ estado: 'cola' }),
       fila({ entidad: 'envasado', estado: 'activo', corriendo: true, fabricacion_id: 'f0' }),
     ])
-    expect(k).toEqual({ cola: 1, fabricando: 2, envasando: 1, litrosHoy: 1500 })
+    expect(k).toEqual({ cola: 1, fabricando: 2, envasando: 1, litrosHoy: 1500, kilosHoy: 0 })
   })
   it('el granel de stock no suma litros fabricados hoy', () => {
     const k = kpisFlujo([
@@ -87,6 +87,17 @@ describe('kpisFlujo', () => {
       fila({ estado: 'finalizada', litros: 700, origen: 'stock', fin: '2026-10-21T10:00:00Z' }),
     ])
     expect(k.litrosHoy).toBe(1000)
+  })
+})
+
+describe('kpisFlujo · kilos', () => {
+  it('un polvo terminado suma kilos, no litros', () => {
+    const k = kpisFlujo([
+      fila({ estado: 'finalizada', litros: 1000, producto_tipo: 'liquido', fin: '2026-10-21T09:00:00Z' }),
+      fila({ estado: 'finalizada', litros: 300, producto_tipo: 'polvo', fin: '2026-10-21T10:00:00Z' }),
+    ])
+    expect(k.litrosHoy).toBe(1000)
+    expect(k.kilosHoy).toBe(300)
   })
 })
 
@@ -103,6 +114,6 @@ describe('esperando fabricación', () => {
     expect(Object.values(g).flat()).toHaveLength(1)
   })
   it('kpisFlujo no los cuenta', () => {
-    expect(kpisFlujo([espera(), espera()])).toEqual({ cola: 0, fabricando: 0, envasando: 0, litrosHoy: 0 })
+    expect(kpisFlujo([espera(), espera()])).toEqual({ cola: 0, fabricando: 0, envasando: 0, litrosHoy: 0, kilosHoy: 0 })
   })
 })

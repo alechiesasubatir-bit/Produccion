@@ -67,7 +67,7 @@ function fila(over: Partial<FilaFlujo> = {}): FilaFlujo {
     control_rechazo: null,
     lote_doc: null,
     granel_id: null,
-    origen: null,
+    origen: null, peso_presentacion: null,
     tanque_codigo: 'T-01',
     presentacion: null,
     cantidad: null,

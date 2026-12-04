@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { filaH } from '../../test/fabricas'
 import { Kpis } from './Kpis'
 
-const m = vi.hoisted(() => ({ descargar: vi.fn() }))
+const m = vi.hoisted(() => ({ descargar: vi.fn(), extra: [] as unknown[], polvo: [] as unknown[], pedidos: [] as { desde: string; hasta: string }[], falla: false }))
 
 const env = (over = {}) =>
   filaH({ entidad: 'envasado', estado: 'finalizado', presentacion: '5L', litros_equiv: 5, cantidad: 100, litros: 500, ...over })
@@ -20,18 +20,23 @@ const tramo = (empleado_id: string, nombre: string, desde: string, cantidad: num
 })
 
 vi.mock('../historial/datosHistorial', () => ({
-  cargarHistorial: (r: { desde: string; hasta: string }) =>
-    Promise.resolve([
-      ...(r.desde === '2026-05-01'
-        ? [
-            filaH({ participaciones: [tramo('A', 'Ana', '2026-09-10T12:00:00Z', 600, 60), tramo('B', 'Bea', '2026-09-10T12:00:00Z', 600, 60)] }),
-            filaH({ participaciones: [tramo('A', 'Ana', '2026-10-10T12:00:00Z', 900, 60), tramo('B', 'Bea', '2026-10-10T12:00:00Z', 300, 60)] }),
-          ]
+  cargarHistorial: (r: { desde: string; hasta: string }) => {
+    m.pedidos.push(r)
+    if (m.falla && r.desde === '2026-09-01') return Promise.reject(new Error('sin conexión'))
+    return Promise.resolve([
+      ...((r.desde === '2026-05-01' || r.desde === '2026-09-01') && r.hasta >= '2026-09-10'
+        ? [filaH({ participaciones: [tramo('A', 'Ana', '2026-09-10T12:00:00Z', 600, 60), tramo('B', 'Bea', '2026-09-10T12:00:00Z', 600, 60)] })]
         : []),
+      ...((r.desde === '2026-05-01' || r.desde === '2026-09-01') && r.hasta >= '2026-10-10'
+        ? [filaH({ participaciones: [tramo('A', 'Ana', '2026-10-10T12:00:00Z', 900, 60), tramo('B', 'Bea', '2026-10-10T12:00:00Z', 300, 60)] })]
+        : []),
+      ...(r.desde <= '2026-09-01' ? (m.extra as ReturnType<typeof filaH>[]) : []),
+      ...(m.polvo as ReturnType<typeof filaH>[]),
       env({ operaria_1: 'E1', operaria_1_nombre: 'Laura Paz', cantidad: 50 }),
       env({ operaria_1: 'E2', operaria_1_nombre: 'Rosa Díaz', cantidad: 200 }),
       filaH({ producto: 'Lavandina', litros: 1000, min_efectivos: 103 }),
-    ]),
+    ])
+  },
   cargarEstandares: () =>
     Promise.resolve([{ entidad: 'fabricacion', clave: 'Lavandina', velocidad: 12, muestras: 3, litros_hora_std: 900 }]),
 }))
@@ -47,6 +52,10 @@ async function montar() {
 
 describe('KPIs', () => {
   beforeEach(() => {
+    m.extra = []
+    m.polvo = []
+    m.pedidos = []
+    m.falla = false
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-15T12:00:00-03:00'))
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
@@ -110,5 +119,187 @@ describe('KPIs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Productos' }))
     fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
     expect(m.descargar.mock.calls[0][0]).toBe('prodcontrol-kpis-productos-2026-10-01_2026-10-31.csv')
+  })
+  describe('litros y kilos', () => {
+    beforeEach(() => {
+      m.polvo = [
+        filaH({ producto: 'Cloro-test', producto_tipo: 'polvo', litros: 200, min_efectivos: 100 }),
+        env({ producto: 'Cloro-test', producto_tipo: 'polvo', presentacion: '3u', litros_equiv: 0.6, cantidad: 10, litros: 6 }),
+      ]
+    })
+    it('las tarjetas separan litros y kilos fabricados', async () => {
+      await montar()
+      const tarjetas = screen.getAllByRole('term').map((t) => t.textContent)
+      expect(tarjetas).toContain('litros fabricados')
+      expect(tarjetas).toContain('kilos fabricados')
+    })
+    it('el resumen lista litros y kilos por separado', async () => {
+      await montar()
+      fireEvent.click(screen.getByRole('button', { name: 'Operaciones' }))
+      for (const c of ['Litros fabricados', 'Kilos fabricados', 'Unidades envasadas', 'Litros envasados', 'Kilos envasados', 'Kilos fraccionados'])
+        expect(screen.getByRole('row', { name: new RegExp(`^${c}`) })).toBeInTheDocument()
+      expect(within(screen.getByRole('row', { name: /^Kilos fabricados/ })).getAllByRole('cell')[1].textContent).toBe('200')
+      expect(within(screen.getByRole('row', { name: /^Kilos envasados/ })).getAllByRole('cell')[1].textContent).toBe('6')
+    })
+    it('productos muestra la unidad de cada fila y el CSV la exporta', async () => {
+      await montar()
+      fireEvent.click(screen.getByRole('button', { name: 'Productos' }))
+      expect(screen.getByRole('row', { name: /^Cloro-test/ })).toHaveTextContent('kg')
+      fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+      const csv = m.descargar.mock.calls.at(-1)![1] as string
+      expect(csv.slice(0, csv.search(/[\r\n]/))).toContain('Unidad')
+      expect(csv).toMatch(/Cloro-test;3u;1;10;6;kg;/)
+    })
+    it('tiempos vs. estándar rotula kg/h o L/h', async () => {
+      await montar()
+      fireEvent.click(screen.getByRole('button', { name: 'Tiempos vs. estándar' }))
+      expect(screen.getByRole('row', { name: /^Cloro-test/ })).toHaveTextContent('120 kg/h')
+      expect(screen.getByRole('row', { name: /^Lavandina/ })).toHaveTextContent('L/h')
+    })
+  })
+
+  describe('Productividad · Comparar', () => {
+    const abrir = async () => {
+      await montar()
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Productividad' })))
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Comparar' })))
+    }
+    const fecha = (etiqueta: string, v: string) =>
+      act(async () => void fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: v } }))
+    const periodoA = async () => {
+      await fecha('Período A · desde', '2026-09-01')
+      await fecha('Período A · hasta', '2026-10-31')
+    }
+
+    it('Mes a mes sigue y Comparar se elige al lado', async () => {
+      await montar()
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Productividad' })))
+      expect(screen.getByRole('button', { name: 'Mes a mes' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('region', { name: 'Fabricación · Lavandina' })).toBeInTheDocument()
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Comparar' })))
+      expect(screen.getByRole('button', { name: 'Comparar' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByLabelText('Período A · desde')).toBeInTheDocument()
+      expect(screen.queryByLabelText('Período B · desde')).toBeNull()
+    })
+
+    it('con un período: cantidad, horas, tasa y % vs. equipo; todas las operarias elegidas', async () => {
+      await abrir()
+      await periodoA()
+      const grupo = screen.getByRole('region', { name: 'Fabricación · Lavandina' })
+      expect(within(grupo).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Operaria', 'Cantidad', 'Horas', 'Tasa', 'vs. equipo'])
+      const ana = within(grupo).getByRole('row', { name: /^Ana/ })
+      expect(within(ana).getAllByRole('cell').map((c) => c.textContent)).toEqual(['1.500', '2', '750', '▲ +25 %'])
+      expect(within(grupo).getByRole('row', { name: /^Bea/ })).toHaveTextContent('-25 %')
+      expect(screen.getByRole('checkbox', { name: 'Ana' })).toBeChecked()
+      expect(screen.getByRole('checkbox', { name: 'Bea' })).toBeChecked()
+    })
+
+    it('elegir operarias deja solo esas filas', async () => {
+      await abrir()
+      await periodoA()
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Bea' }))
+      const grupo = screen.getByRole('region', { name: 'Fabricación · Lavandina' })
+      expect(within(grupo).queryByRole('row', { name: /^Bea/ })).toBeNull()
+      expect(within(grupo).getByRole('row', { name: /^Ana/ })).toBeInTheDocument()
+    })
+
+    it('con dos períodos: tasa A, tasa B y variación', async () => {
+      await abrir()
+      await fecha('Período A · desde', '2026-09-01')
+      await fecha('Período A · hasta', '2026-09-30')
+      await act(async () => fireEvent.click(screen.getByLabelText('Comparar con otro período')))
+      await fecha('Período B · desde', '2026-10-01')
+      await fecha('Período B · hasta', '2026-10-31')
+      const grupo = screen.getByRole('region', { name: 'Fabricación · Lavandina' })
+      expect(within(grupo).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Operaria', 'Tasa A', 'Tasa B', 'Variación'])
+      const ana = within(grupo).getByRole('row', { name: /^Ana/ })
+      expect(within(ana).getAllByRole('cell').map((c) => c.textContent)).toEqual(['600', '900', '▲ +50 %'])
+      expect(within(grupo).getByRole('row', { name: /^Bea/ })).toHaveTextContent('-50 %')
+      // equipo: 600 → 600, sin cambio
+      expect(within(within(grupo).getByRole('row', { name: /^Equipo/ })).getAllByRole('cell').map((c) => c.textContent)).toEqual(['600', '600', '= 0 %'])
+      // se pidió la unión de A y B, con un día extra al final (una orden que termina al día siguiente)
+      expect(m.pedidos.at(-1)).toEqual({ desde: '2026-09-01', hasta: '2026-11-01' })
+    })
+
+    it('pide un día más que el último hasta, pero el período manda por el desde del tramo', async () => {
+      m.extra = [filaH({ participaciones: [tramo('C', 'Cata', '2026-10-01T12:00:00Z', 100, 60)] })]
+      await abrir()
+      await fecha('Período A · desde', '2026-09-01')
+      await fecha('Período A · hasta', '2026-09-30')
+      expect(m.pedidos.at(-1)).toEqual({ desde: '2026-09-01', hasta: '2026-10-01' })
+      // el tramo del 1/10 llegó en la carga extra pero no es del período A
+      expect(screen.queryByRole('checkbox', { name: 'Cata' })).toBeNull()
+      expect(screen.getByRole('checkbox', { name: 'Ana' })).toBeInTheDocument()
+    })
+
+    it('deja sin operarias y avisa', async () => {
+      await abrir()
+      await periodoA()
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Ana' }))
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Bea' }))
+      expect(screen.getByText('Elegí al menos una operaria.')).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Fabricación · Lavandina' })).toBeNull()
+    })
+
+    it('el CSV de dos períodos trae tasa A, tasa B y variación', async () => {
+      await abrir()
+      await fecha('Período A · desde', '2026-09-01')
+      await fecha('Período A · hasta', '2026-09-30')
+      await act(async () => fireEvent.click(screen.getByLabelText('Comparar con otro período')))
+      await fecha('Período B · desde', '2026-10-01')
+      await fecha('Período B · hasta', '2026-10-31')
+      fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+      const [nombre, csv] = m.descargar.mock.calls.at(-1)!
+      expect(nombre).toBe('prodcontrol-kpis-productividad-comparar-2026-09-01_2026-09-30_vs_2026-10-01_2026-10-31.csv')
+      expect(csv).toContain('Producción;Unidad;Operaria;Tasa A;Tasa B;Variación %;Poca muestra')
+      expect(csv).toContain('Fabricación · Lavandina;L/h;Ana;600;900;50;no')
+    })
+
+    it('un error de carga se avisa y no deja cargando', async () => {
+      m.falla = true
+      await abrir()
+      await fecha('Período A · desde', '2026-09-01')
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+      expect(screen.queryByText('Cargando…')).toBeNull()
+      m.descargar.mockClear()
+      fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+      expect(m.descargar).not.toHaveBeenCalled()
+    })
+
+    it('desde posterior a hasta avisa y no carga', async () => {
+      await abrir()
+      const antes = m.pedidos.length
+      await fecha('Período A · hasta', '2026-10-05')
+      await fecha('Período A · desde', '2026-10-05')
+      // el input limita con max; se fuerza igual desde afuera
+      fireEvent.change(screen.getByLabelText('Período A · hasta'), { target: { value: '2026-10-01' } })
+      expect(screen.getByRole('alert')).toHaveTextContent('La fecha desde es posterior a hasta.')
+      const pedidos = m.pedidos.length
+      expect(pedidos).toBeGreaterThan(antes)
+      expect(m.pedidos.at(-1)).not.toEqual({ desde: '2026-10-05', hasta: '2026-10-01' })
+    })
+
+    it('marca poca muestra y muestra — si falta un período', async () => {
+      m.extra = [filaH({ participaciones: [tramo('C', 'Cata', '2026-09-12T12:00:00Z', 100, 30)] })]
+      await abrir()
+      await fecha('Período A · desde', '2026-09-01')
+      await fecha('Período A · hasta', '2026-09-30')
+      await act(async () => fireEvent.click(screen.getByLabelText('Comparar con otro período')))
+      await fecha('Período B · desde', '2026-10-01')
+      await fecha('Período B · hasta', '2026-10-31')
+      const cata = within(screen.getByRole('region', { name: 'Fabricación · Lavandina' })).getByRole('row', { name: /^Cata/ })
+      expect(cata).toHaveTextContent('poca muestra')
+      expect(cata).toHaveTextContent('—')
+    })
+
+    it('Exportar CSV exporta la vista de Comparar', async () => {
+      await abrir()
+      await periodoA()
+      fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+      const [nombre, csv] = m.descargar.mock.calls.at(-1)!
+      expect(nombre).toBe('prodcontrol-kpis-productividad-comparar-2026-09-01_2026-10-31.csv')
+      expect(csv).toContain('Operaria')
+      expect(csv).toContain('Fabricación · Lavandina;L/h;Ana;1500;2;750;25')
+    })
   })
 })

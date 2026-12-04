@@ -13,29 +13,33 @@ const duracion = (min: number) => {
 }
 const VISIBLES = 8
 
-type Medida = 'litros' | 'unidades'
+type Medida = 'litros' | 'kilos' | 'unidades'
+const UNIDAD: Record<Medida, string> = { litros: 'L', kilos: 'kg', unidades: 'u' }
+const NOMBRE: Record<Medida, string> = { litros: 'Litros', kilos: 'Kilos', unidades: 'Unidades' }
+const TOTAL: Record<Medida, string> = { litros: 'litros fabricados', kilos: 'kilos fabricados', unidades: 'unidades envasadas' }
 
 function PorHora({ r }: { r: ResumenDia }) {
   const [medida, setMedida] = useState<Medida>(r.litros === 0 && r.unidades > 0 ? 'unidades' : 'litros')
   const valores = r.porHora.map((h) => h[medida])
   const max = Math.max(...valores)
   const horaActual = Number(horaMontevideo(ahoraPlanta()).slice(0, 2))
-  const unidad = medida === 'litros' ? 'L' : 'u'
+  const unidad = UNIDAD[medida]
+  // los kilos (polvos) tienen su propia medida, solo si hubo
+  const medidas: Medida[] = r.kilos > 0 ? ['litros', 'kilos', 'unidades'] : ['litros', 'unidades']
   return (
     <section className="hoy-panel hoy-horas" aria-labelledby="hoy-horas-titulo">
       <header className="hoy-cabeza">
         <h3 id="hoy-horas-titulo">Terminado por hora</h3>
         <div className="segmentos hoy-segmentos" role="group" aria-label="Medida">
-          <button type="button" className="segmento" aria-pressed={medida === 'litros'} onClick={() => setMedida('litros')}>
-            Litros
-          </button>
-          <button type="button" className="segmento" aria-pressed={medida === 'unidades'} onClick={() => setMedida('unidades')}>
-            Unidades
-          </button>
+          {medidas.map((m) => (
+            <button key={m} type="button" className="segmento" aria-pressed={medida === m} onClick={() => setMedida(m)}>
+              {NOMBRE[m]}
+            </button>
+          ))}
         </div>
       </header>
       <p className="hoy-total">
-        <b>{num(medida === 'litros' ? r.litros : r.unidades)}</b> {medida === 'litros' ? 'litros fabricados' : 'unidades envasadas'} hoy
+        <b>{num(r[medida])}</b> {TOTAL[medida]} hoy
       </p>
       {max === 0 ? (
         <p className="vacio hoy-vacio">Todavía no terminó nada hoy.</p>
@@ -44,7 +48,7 @@ function PorHora({ r }: { r: ResumenDia }) {
           <span className="hoy-eje-max" aria-hidden="true">
             {num(max)} {unidad}
           </span>
-          <ol className="hoy-barras" aria-label={`${medida === 'litros' ? 'Litros' : 'Unidades'} terminados por hora`}>
+          <ol className="hoy-barras" aria-label={`${NOMBRE[medida]} terminados por hora`}>
             {r.porHora.map((h) => {
               const v = h[medida]
               const texto = `${String(h.hora).padStart(2, '0')}:00 a ${String(h.hora + 1).padStart(2, '0')}:00 · ${num(v)} ${unidad} · ${h.terminadas} ${h.terminadas === 1 ? 'orden' : 'órdenes'}`

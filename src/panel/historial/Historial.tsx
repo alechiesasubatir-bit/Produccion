@@ -1,3 +1,4 @@
+import { unidadDeProducto } from '../../domain/unidades'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Entidad } from '../../domain/acciones'
@@ -13,6 +14,7 @@ import {
   moverRango,
   ordenarHistorial,
   operariasTexto,
+  unidadesDeParticipacion,
   rangoDe,
   type FilaHistorial,
   type Rango,
@@ -43,7 +45,8 @@ export const fechaHora = (ts: string | null) =>
       })
     : ''
 const minutos = (m: number | null) => (m === null ? '' : formatoCronometro(Math.round(m * 60)))
-const cantidad = (f: FilaHistorial) => (f.entidad === 'fabricacion' ? `${f.litros ?? '?'} L` : `${f.cantidad ?? '?'} u`)
+const cantidad = (f: FilaHistorial) =>
+  f.entidad === 'fabricacion' ? `${f.litros ?? '?'} ${unidadDeProducto(f.producto_tipo)}` : `${f.cantidad ?? '?'} u`
 const nombresOperarias = (f: FilaHistorial) => operariasTexto(f)
 type FilaCSV = ReturnType<typeof filasPorParticipacion>[number]
 const fechaHoraP = (ts: string | null | undefined) => (ts ? fechaHora(ts) : null)
@@ -82,7 +85,8 @@ const CSV: ColumnaCSV<FilaCSV>[] = [
   { titulo: 'Producto', valor: ({ fila: f }) => f.producto },
   { titulo: 'Presentación', valor: ({ fila: f }) => f.presentacion },
   { titulo: 'Cantidad', valor: ({ fila: f, repetida }) => (repetida ? null : f.cantidad) },
-  { titulo: 'Litros', valor: ({ fila: f, repetida }) => (repetida ? null : f.litros) },
+  { titulo: 'Litros/kg', valor: ({ fila: f, repetida }) => (repetida ? null : f.litros) },
+  { titulo: 'Unidad medida', valor: ({ fila: f, repetida }) => (repetida || f.litros === null ? null : unidadDeProducto(f.producto_tipo)) },
   { titulo: 'Lote', valor: ({ fila: f }) => f.lote },
   { titulo: 'Tanque', valor: ({ fila: f }) => f.tanque_codigo },
   { titulo: 'Operaria(s)', valor: ({ fila: f }) => nombresOperarias(f) },
@@ -97,6 +101,7 @@ const CSV: ColumnaCSV<FilaCSV>[] = [
   { titulo: 'Hasta', valor: ({ p }) => fechaHoraP(p?.hasta) },
   { titulo: 'Cantidad operaria', valor: ({ p }) => (p ? cantidadEfectiva(p) : null) },
   { titulo: 'Unidad', valor: ({ p }) => (p && cantidadEfectiva(p) !== null ? p.unidad : null) },
+  { titulo: 'Unidades (estim.)', valor: ({ fila, p }) => unidadesDeParticipacion(fila, p) },
   { titulo: 'Motivo cantidad 0', valor: ({ p }) => p?.motivo ?? null },
   { titulo: 'Minutos operaria', valor: ({ p }) => (p ? Math.round(p.minutos) : null) },
   { titulo: 'pH', valor: ({ fila, repetida }) => (repetida ? null : controlAprobado(fila)?.ph) },

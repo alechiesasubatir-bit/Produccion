@@ -3,6 +3,7 @@ import { accionesPosibles, type Accion, type Entidad } from '../domain/acciones'
 import { textoEventoOperaria } from '../domain/recorrido'
 import { nivelTanque } from '../domain/tanque'
 import { confirmacionPanel, etiquetaPanel } from '../domain/tareas'
+import { unidadDeProducto } from '../domain/unidades'
 import { accionPanel } from '../lib/acciones'
 import type { OperariaEnOrden } from '../domain/participaciones'
 import { mensajeError } from '../lib/errores'
@@ -241,9 +242,10 @@ export function DetalleTanque({
             <>
               <dt>Producto</dt>
               <dd>{tanque.producto}</dd>
-              <dt>Litros</dt>
+              <dt>{unidadDeProducto(tanque.producto_tipo) === 'kg' ? 'Kilos' : 'Litros'}</dt>
               <dd>
-                {tanque.litros} L{tanque.litros_restantes !== null && ` · quedan ${tanque.litros_restantes} L`}
+                {tanque.litros} {unidadDeProducto(tanque.producto_tipo)}
+                {tanque.litros_restantes !== null && ` · quedan ${tanque.litros_restantes} ${unidadDeProducto(tanque.producto_tipo)}`}
               </dd>
             </>
           )}

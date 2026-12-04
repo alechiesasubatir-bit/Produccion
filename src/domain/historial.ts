@@ -1,6 +1,7 @@
 import type { Database } from '../lib/database.types'
 import type { Entidad } from './acciones'
 import { cantidadEfectiva, type Participacion } from './participaciones'
+import { sufijoUnidades, unidadesEstimadas } from './unidades'
 
 export type FilaHistorial = Database['produccion']['Views']['v_historial']['Row']
 /** Fechas YYYY-MM-DD, inclusivas. */
@@ -29,7 +30,7 @@ export function operariasTexto(f: FilaHistorial): string {
     por.set(p.empleado_id, g)
   }
   return [...por.values()]
-    .map((g) => (g.total === null ? g.nombre : `${g.nombre} ${nf.format(g.total)}${g.unidad ? ` ${g.unidad}` : ''}`))
+    .map((g) => (g.total === null ? g.nombre : `${g.nombre} ${nf.format(g.total)}${g.unidad ? ` ${g.unidad}` : ''}${g.unidad === 'kg' && f.entidad === 'fraccionado' ? sufijoUnidades(g.total, f.litros_equiv) : ''}`))
     .join(' · ')
 }
 
@@ -55,6 +56,12 @@ export function controlAprobado(f: FilaHistorial) {
 /** «OK» o «No OK: <comentario>» para perfume / visual. */
 export function okTexto(ok: boolean, comentario: string | null): string {
   return ok ? 'OK' : comentario ? `No OK: ${comentario}` : 'No OK'
+}
+
+/** Unidades estimadas de lo declarado por una operaria en un fraccionado; null en el resto o sin peso de la presentación. */
+export function unidadesDeParticipacion(f: FilaHistorial, p: Participacion | null): number | null {
+  if (!p || f.entidad !== 'fraccionado' || p.unidad !== 'kg') return null
+  return unidadesEstimadas(cantidadEfectiva(p), f.litros_equiv)
 }
 
 /** Una fila por participación para exportar (las órdenes sin participaciones quedan en una fila). */

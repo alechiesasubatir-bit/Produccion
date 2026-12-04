@@ -1,5 +1,6 @@
 import { animate } from 'motion'
 import { useEffect, useRef, useState } from 'react'
+import type { KpisDelFlujo } from '../domain/flujo'
 
 function sinMovimiento(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -31,7 +32,7 @@ export function KpisFlujo({
   kpis,
   extras = [],
 }: {
-  kpis: { cola: number; fabricando: number; envasando: number; litrosHoy: number }
+  kpis: KpisDelFlujo
   extras?: Array<[number, string]>
 }) {
   const items: Array<[number, string]> = [
@@ -39,6 +40,7 @@ export function KpisFlujo({
     [kpis.fabricando, 'fabricando'],
     [kpis.envasando, 'envasando'],
     [kpis.litrosHoy, 'litros hoy'],
+    ...(kpis.kilosHoy > 0 ? ([[kpis.kilosHoy, 'kilos hoy']] as Array<[number, string]>) : []),
     ...extras,
   ]
   return (

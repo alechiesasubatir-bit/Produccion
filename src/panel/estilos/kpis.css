@@ -463,3 +463,9 @@ tfoot .prod-tendencia-fin {
 .prod-igual { color: var(--apagado); font-weight: 500; }
 
 .prod-dudoso { color: var(--apagado); font-weight: 400; }
+
+/* Productividad · Comparar */
+.prod-operarias { border: 1px solid var(--borde, currentColor); border-radius: 8px; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 12px; }
+.prod-operarias legend { padding: 0 4px; font-size: 0.85em; color: var(--apagado); }
+.campo-check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.prod-poca-aviso { color: var(--apagado); font-weight: 400; font-size: 0.8em; }

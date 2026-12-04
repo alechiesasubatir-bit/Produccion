@@ -19,8 +19,8 @@ insert into _tap (l) select has_function('produccion', '_avisos_asignacion', arr
 insert into _tap (l) select has_column('produccion', 'v_historial', 'registro', 'v_historial.registro existe');
 insert into _tap (l) select is(
   (select attnum from pg_attribute where attrelid = 'produccion.v_historial'::regclass and attname = 'registro')::int,
-  (select max(attnum) from pg_attribute where attrelid = 'produccion.v_historial'::regclass and attnum > 0 and not attisdropped)::int,
-  'registro es la última columna de v_historial');
+  (select attnum - 1 from pg_attribute where attrelid = 'produccion.v_historial'::regclass and attname = 'producto_tipo')::int,
+  'registro va justo antes de producto_tipo (027) en v_historial');
 
 -- 1. el panel crea un envasado en cola
 -- el panel no inserta directo (usa RPC); el trigger corre igual con cualquier rol

@@ -1,5 +1,6 @@
 import type { Columna, FilaFlujo } from './flujo'
 import type { ResumenDia } from './flujoDia'
+import { unidadDeProducto } from './unidades'
 
 // La línea de proceso del Flujo y del Monitor: cola → tanques → envasado → fraccionado → terminadas hoy.
 
@@ -28,6 +29,17 @@ export const ESTACIONES: { id: IdEstacion; numero: number; titulo: string; etapa
 ]
 
 const num = (n: number) => n.toLocaleString('es-UY')
+/** «1.200 L» o «1.200 L · 300 kg»: litros y kilos nunca se suman; los kg solo si hay. */
+function medidas(ordenes: FilaFlujo[]): string {
+  let l = 0
+  let kg = 0
+  for (const o of ordenes) {
+    if (unidadDeProducto(o.producto_tipo) === 'kg') kg += o.litros ?? 0
+    else l += o.litros ?? 0
+  }
+  if (kg > 0 && l === 0) return `${num(kg)} kg`
+  return kg > 0 ? `${num(l)} L · ${num(kg)} kg` : `${num(l)} L`
+}
 const enMarchaDe = (ordenes: FilaFlujo[]) => ordenes.filter((o) => o.corriendo).length
 
 export function estacionesDe(grupos: Record<Columna, FilaFlujo[]>, dia: ResumenDia): Estacion[] {
@@ -40,7 +52,7 @@ export function estacionesDe(grupos: Record<Columna, FilaFlujo[]>, dia: ResumenD
     switch (e.id) {
       case 'cola':
         ordenes = grupos.cola
-        dato = ordenes.length ? `${num(ordenes.reduce((s, o) => s + (o.litros ?? 0), 0))} L esperando` : 'sin órdenes'
+        dato = ordenes.length ? `${medidas(ordenes)} esperando` : 'sin órdenes'
         break
       case 'tanques':
         ordenes = [...fabricando, ...listas]
@@ -57,7 +69,7 @@ export function estacionesDe(grupos: Record<Columna, FilaFlujo[]>, dia: ResumenD
         break
       case 'terminadas':
         ordenes = grupos.terminadas
-        dato = `${num(dia.litros)} L · ${num(dia.unidades)} u`
+        dato = `${num(dia.litros)} L${dia.kilos > 0 ? ` · ${num(dia.kilos)} kg` : ''} · ${num(dia.unidades)} u`
         break
     }
     const enMarcha = e.id !== 'cola' && e.id !== 'terminadas' && enMarchaDe(ordenes) > 0

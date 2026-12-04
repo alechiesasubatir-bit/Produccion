@@ -1,5 +1,7 @@
 import type { Database } from '../lib/database.types'
 import type { FilaHistorial } from './historial'
+import { totalDeclarado } from './participaciones'
+import { unidadDeProducto, type UnidadMedida } from './unidades'
 
 export type Estandar = Database['produccion']['Views']['v_tiempos_estandar']['Row']
 
@@ -34,15 +36,30 @@ export function rankingOperarias(filas: FilaHistorial[]) {
     .sort((a, b) => b.unidades - a.unidades)
 }
 
+// Litros (o kilos, en polvos) de un envasado: los registrados, o unidades × litros_equiv de la presentación.
+const cantidadEnvasada = (f: FilaHistorial) => f.litros || (f.cantidad ?? 0) * (f.litros_equiv ?? 0)
+
 export function porProducto(filas: FilaHistorial[]) {
-  const m = new Map<string, { producto: string; presentacion: string; tareas: number; unidades: number; litros: number; vel: number[] }>()
+  const m = new Map<
+    string,
+    { producto: string; presentacion: string; unidad: UnidadMedida; tareas: number; unidades: number; cantidad: number; vel: number[] }
+  >()
   for (const f of filas) {
     if (f.entidad !== 'envasado' || !terminada(f)) continue
-    const k = `${f.producto}|${f.presentacion}`
-    const p = m.get(k) ?? { producto: f.producto ?? '?', presentacion: f.presentacion ?? '?', tareas: 0, unidades: 0, litros: 0, vel: [] }
+    const unidad = unidadDeProducto(f.producto_tipo)
+    const k = `${f.producto}|${f.presentacion}|${unidad}`
+    const p = m.get(k) ?? {
+      producto: f.producto ?? '?',
+      presentacion: f.presentacion ?? '?',
+      unidad,
+      tareas: 0,
+      unidades: 0,
+      cantidad: 0,
+      vel: [],
+    }
     p.tareas += 1
     p.unidades += f.cantidad ?? 0
-    p.litros += f.litros ?? 0
+    p.cantidad += cantidadEnvasada(f)
     if (f.cantidad && f.min_efectivos && f.min_efectivos > 0) p.vel.push(f.cantidad / f.min_efectivos)
     m.set(k, p)
   }
@@ -57,19 +74,33 @@ export function resumenOperaciones(filas: FilaHistorial[]) {
     envasados: 0,
     fraccionados: 0,
     litrosFabricados: 0,
+    kilosFabricados: 0,
     unidadesEnvasadas: 0,
+    litrosEnvasados: 0,
+    kilosEnvasados: 0,
+    kilosFraccionados: 0,
+    litrosFraccionados: 0,
     minutosEfectivos: 0,
     minutosPausa: 0,
   }
   for (const f of filas) {
     if (!terminada(f)) continue
+    const enKilos = unidadDeProducto(f.producto_tipo) === 'kg'
     if (f.entidad === 'fabricacion') {
       r.fabricaciones += 1
-      r.litrosFabricados += f.litros ?? 0
+      if (enKilos) r.kilosFabricados += f.litros ?? 0
+      else r.litrosFabricados += f.litros ?? 0
     } else if (f.entidad === 'envasado') {
       r.envasados += 1
       r.unidadesEnvasadas += f.cantidad ?? 0
-    } else r.fraccionados += 1
+      if (enKilos) r.kilosEnvasados += cantidadEnvasada(f)
+      else r.litrosEnvasados += cantidadEnvasada(f)
+    } else {
+      r.fraccionados += 1
+      const { porUnidad } = totalDeclarado(f.participaciones ?? [])
+      r.kilosFraccionados += porUnidad.kg ?? 0
+      r.litrosFraccionados += porUnidad.L ?? 0
+    }
     r.minutosEfectivos += f.min_efectivos ?? 0
     r.minutosPausa += f.min_pausa ?? 0
   }
@@ -78,20 +109,21 @@ export function resumenOperaciones(filas: FilaHistorial[]) {
   return r
 }
 
-// Fabricación: L/min reales del rango contra el estándar (litros/hora configurado, o la velocidad
+// Fabricación: L/h (kg/h en polvos) reales del rango contra el estándar (litros/hora configurado, o la velocidad
 // histórica si no hay). desvioPct > 0 = más lento que el estándar.
 export function tiemposVsEstandar(filas: FilaHistorial[], estandar: Estandar[]) {
-  const m = new Map<string, number[]>()
+  // El estándar (litros_hora_std) se lee en la misma unidad que el producto: kg/h en polvos.
+  const m = new Map<string, { unidad: UnidadMedida; vel: number[] }>()
   for (const f of filas) {
     if (f.entidad !== 'fabricacion' || !terminada(f) || !f.litros || !f.min_efectivos || f.min_efectivos <= 0) continue
-    const l = m.get(f.producto ?? '?') ?? []
-    l.push(f.litros / f.min_efectivos)
-    m.set(f.producto ?? '?', l)
+    const p = m.get(f.producto ?? '?') ?? { unidad: unidadDeProducto(f.producto_tipo), vel: [] }
+    p.vel.push(f.litros / f.min_efectivos)
+    m.set(f.producto ?? '?', p)
   }
-  return [...m.entries()].map(([producto, vel]) => {
-    const real = un(vel.reduce((a, b) => a + b, 0) / vel.length)
+  return [...m.entries()].map(([producto, { unidad, vel }]) => {
+    const real = un((vel.reduce((a, b) => a + b, 0) / vel.length) * 60)
     const e = estandar.find((s) => s.entidad === 'fabricacion' && s.clave === producto)
-    const std = e ? un(e.litros_hora_std ? e.litros_hora_std / 60 : e.velocidad) : null
-    return { producto, real, estandar: std, desvioPct: std ? Math.round(((std - real) / std) * 100) : null }
+    const std = e ? un(e.litros_hora_std ? e.litros_hora_std : e.velocidad * 60) : null
+    return { producto, unidad, real, estandar: std, desvioPct: std ? Math.round(((std - real) / std) * 100) : null }
   })
 }

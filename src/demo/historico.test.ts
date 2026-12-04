@@ -47,6 +47,21 @@ describe('histórico de la demo (meses anteriores para KPIs y Productividad)', (
     expect(tiempos.every((t) => t.estandar !== null && t.desvioPct !== null)).toBe(true)
   })
 
+  it('trae producto_tipo (null sin producto) y kilos de polvo en fraccionados', () => {
+    const f = filas() as unknown as { entidad: string; producto_tipo: string | null; litros_equiv: number | null }[]
+    expect(f.every((x) => 'producto_tipo' in x && x.producto_tipo !== null)).toBe(true)
+    const frac = f.filter((x) => x.entidad === 'fraccionado')
+    expect(frac.length).toBeGreaterThan(0)
+    expect(frac.every((x) => x.producto_tipo === 'polvo' && x.litros_equiv === 1)).toBe(true)
+    expect(f.some((x) => x.entidad === 'envasado' && x.producto_tipo === 'liquido')).toBe(true)
+  })
+
+  it('los tramos de envasado de polvo se registran en kg y los demás en L', () => {
+    const env = filas().filter((x) => x.entidad === 'envasado')
+    expect(env.length).toBeGreaterThan(0)
+    for (const x of env) for (const p of x.participaciones ?? []) expect(p.unidad).toBe(x.producto_tipo === 'polvo' ? 'kg' : 'L')
+  })
+
   it('el simulador lo suma a v_historial solo si se pide', () => {
     const sin = crearSimulador({ inicio: HASTA, semilla: 1, calentar: 0, autonomo: false })
     const con = crearSimulador({ inicio: HASTA, semilla: 1, calentar: 0, autonomo: false, mesesHistorico: 6 })

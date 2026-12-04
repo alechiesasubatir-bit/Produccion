@@ -1,15 +1,18 @@
 import { columnaFlujo, esperandoFabricacion, type FilaFlujo } from './flujo'
 import type { EstadoTanque } from './tanque'
 import { tituloTarea } from './tareas'
+import { unidadDeProducto } from './unidades'
 
 // Lo que se lee del día en el Flujo, además de la línea de proceso: cuánto se terminó, a qué hora, quién está
 // trabajando ahora y cómo están los tanques. Todo sale de v_flujo (las terminadas son las de hoy).
 
 export type TrabajandoAhora = { empleadoId: string; nombre: string; desde: string; tarea: string; entidad: FilaFlujo['entidad'] }
-export type HoraDia = { hora: number; litros: number; unidades: number; terminadas: number }
+export type HoraDia = { hora: number; litros: number; kilos: number; unidades: number; terminadas: number }
 
 export type ResumenDia = {
   litros: number
+  /** Kilos fabricados (polvos): nunca se suman a los litros. */
+  kilos: number
   unidades: number
   terminadas: number
   /** Horas efectivas (sin pausas) de lo terminado hoy. */
@@ -29,20 +32,26 @@ export function resumenDia(filas: FilaFlujo[]): ResumenDia {
   const visibles = filas.filter((f) => !esperandoFabricacion(f))
   const terminadas = visibles.filter((f) => columnaFlujo(f) === 'terminadas')
   let litros = 0
+  let kilos = 0
   let unidades = 0
   let minutosEfectivos = 0
   const horas = new Map<number, HoraDia>()
 
   for (const f of terminadas) {
-    const l = f.entidad === 'fabricacion' && f.origen !== 'stock' ? (f.litros ?? 0) : 0
+    const fabricado = f.entidad === 'fabricacion' && f.origen !== 'stock' ? (f.litros ?? 0) : 0
+    const enKilos = unidadDeProducto(f.producto_tipo) === 'kg'
+    const l = enKilos ? 0 : fabricado
+    const k = enKilos ? fabricado : 0
     const u = f.entidad !== 'fabricacion' ? (f.cantidad ?? 0) : 0
     litros += l
+    kilos += k
     unidades += u
     minutosEfectivos += f.min_efectivos ?? 0
     if (!f.fin) continue
     const h = horaDe(f.fin)
-    const d = horas.get(h) ?? { hora: h, litros: 0, unidades: 0, terminadas: 0 }
+    const d = horas.get(h) ?? { hora: h, litros: 0, kilos: 0, unidades: 0, terminadas: 0 }
     d.litros += l
+    d.kilos += k
     d.unidades += u
     d.terminadas += 1
     horas.set(h, d)
@@ -51,7 +60,7 @@ export function resumenDia(filas: FilaFlujo[]): ResumenDia {
   const conDatos = [...horas.keys()]
   const desde = Math.min(PRIMERA_HORA, ...conDatos)
   const hasta = Math.max(ULTIMA_HORA, ...conDatos)
-  const porHora = Array.from({ length: hasta - desde + 1 }, (_, i) => horas.get(desde + i) ?? { hora: desde + i, litros: 0, unidades: 0, terminadas: 0 })
+  const porHora = Array.from({ length: hasta - desde + 1 }, (_, i) => horas.get(desde + i) ?? { hora: desde + i, litros: 0, kilos: 0, unidades: 0, terminadas: 0 })
 
   // Una operaria aparece una vez: en la orden donde entró más recientemente.
   const trabajando = new Map<string, TrabajandoAhora>()
@@ -66,6 +75,7 @@ export function resumenDia(filas: FilaFlujo[]): ResumenDia {
 
   return {
     litros,
+    kilos,
     unidades,
     terminadas: terminadas.length,
     minutosEfectivos,

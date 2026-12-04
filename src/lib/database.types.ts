@@ -395,6 +395,8 @@ export type Database = {
         lote_doc: string | null
         granel_id: Uuid | null
         origen: 'formula' | 'stock' | null
+        /** litros_equiv de la presentación de la orden (kg/L por unidad); null sin presentación. */
+        peso_presentacion: number | null
       }>
       v_tareas: Vista<{
         entidad: EntidadEvento
@@ -461,6 +463,7 @@ export type Database = {
         origen: 'formula' | 'stock' | null
         /** Quién anotó la acción cuando no fue la operaria misma (la encargada); null = ella misma. */
         registro: string | null
+        producto_tipo: TipoProducto | null
       }>
       v_tiempos_estandar: Vista<{
         entidad: 'fabricacion' | 'envasado'

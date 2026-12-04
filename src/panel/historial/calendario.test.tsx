@@ -18,4 +18,17 @@ describe('Calendario', () => {
     expect(screen.getByText(/^1[.,]?000 L$/)).toBeTruthy()
     expect(screen.queryByText(/1[.,]?700/)).toBeNull()
   })
+
+  it('litros y kilos del día van separados', () => {
+    render(
+      <Calendario
+        modo="mes"
+        rango={rango}
+        onElegirDia={() => {}}
+        filas={[filaH({ estado: 'finalizada', litros: 1000, producto_tipo: 'liquido' }), filaH({ estado: 'finalizada', litros: 300, producto_tipo: 'polvo' })]}
+      />,
+    )
+    expect(screen.getByText(/^1[.,]?000 L$/)).toBeTruthy()
+    expect(screen.getByText('300 kg')).toBeTruthy()
+  })
 })

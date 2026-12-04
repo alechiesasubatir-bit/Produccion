@@ -157,4 +157,26 @@ describe('OperariasOrden', () => {
     expect(screen.getByText('Laura Paz')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Corregir|Cargar/ })).not.toBeInTheDocument()
   })
+
+  describe('fraccionado: unidades estimadas', () => {
+    it('muestra «30 kg ≈ 10 u» en la fila y en el total', async () => {
+      m.filas = [part({ cantidad: 30, unidad: 'kg' })]
+      await montar({ entidad: 'fraccionado', pesoPresentacion: 3 })
+      expect(screen.getAllByText(/30 kg ≈ 10 u/).length).toBe(2)
+      expect(screen.getByText('Total declarado: 30 kg ≈ 10 u')).toBeTruthy()
+    })
+
+    it('sin peso: solo «30 kg»', async () => {
+      m.filas = [part({ cantidad: 30, unidad: 'kg' })]
+      await montar({ entidad: 'fraccionado', pesoPresentacion: null })
+      expect(screen.getByText('30 kg')).toBeTruthy()
+      expect(screen.queryByText(/≈/)).toBeNull()
+    })
+
+    it('envasado no cambia aunque llegue un peso', async () => {
+      m.filas = [part({ cantidad: 30, unidad: 'kg' })]
+      await montar({ entidad: 'envasado', pesoPresentacion: 3 })
+      expect(screen.queryByText(/≈/)).toBeNull()
+    })
+  })
 })

@@ -1,5 +1,6 @@
 import type { FilaHistorial } from './historial'
-import { cantidadEfectiva } from './participaciones'
+import { cantidadEfectiva, type Participacion } from './participaciones'
+import { unidadDeProducto } from './unidades'
 
 // Productividad por operaria, mes a mes, en la misma producción (mismo producto; en envasado, misma presentación).
 // Cada tramo de una operaria en una orden (participación) trae lo que declaró y sus minutos efectivos
@@ -72,13 +73,10 @@ function produccion(f: FilaHistorial): { clave: string; titulo: string } {
   return { clave: `fraccionado|${nombre}`, titulo: `Fraccionado · ${nombre}` }
 }
 
-export function productividadMensual(filas: FilaHistorial[], meses: string[]): GrupoProductividad[] {
-  const indice = new Map(meses.map((m, i) => [m, i]))
-  const grupos = new Map<
-    string,
-    { base: Omit<GrupoProductividad, 'equipo' | 'filas'>; equipo: (Celda | null)[]; personas: Map<string, { nombre: string; meses: (Celda | null)[] }> }
-  >()
+type TramoProduccion = { clave: string; entidad: FilaHistorial['entidad']; titulo: string; unidad: string; cantidad: number; p: Participacion }
 
+/** Cada tramo cerrado y válido de las filas, ya con su producción (clave/título/unidad) y su cantidad en esa unidad. */
+function* tramosDeProduccion(filas: FilaHistorial[]): Generator<TramoProduccion> {
   for (const f of filas) {
     if (f.estado === 'cancelada' || f.estado === 'cancelado') continue
     if (f.entidad === 'fabricacion' && f.origen === 'stock') continue
@@ -86,25 +84,33 @@ export function productividadMensual(filas: FilaHistorial[], meses: string[]): G
     const porUnidad = f.entidad === 'envasado' && f.litros_equiv && f.litros_equiv > 0 ? f.litros_equiv : null
     for (const p of f.participaciones ?? []) {
       const c = cantidadEfectiva(p)
-      const i = indice.get(mesDe(p.desde))
-      if (p.hasta === null || c === null || c <= 0 || p.minutos < MINUTOS_MINIMOS || i === undefined) continue
-      const unidadTramo = p.unidad ?? 'L'
-      const enUnidades = porUnidad !== null && unidadTramo === 'L'
+      if (p.hasta === null || c === null || c <= 0 || p.minutos < MINUTOS_MINIMOS) continue
+      const unidadProducto = unidadDeProducto(f.producto_tipo)
+      const unidadTramo = p.unidad ?? unidadProducto
+      const enUnidades = porUnidad !== null && unidadTramo === unidadProducto
       const unidad = enUnidades ? 'u/h' : `${unidadTramo}/h`
       const { clave: base, titulo } = produccion(f)
-      const clave = `${base}|${unidad}`
-      const g = grupos.get(clave) ?? {
-        base: { clave, entidad: f.entidad, titulo, unidad },
-        equipo: meses.map(() => null),
-        personas: new Map(),
-      }
-      const cantidad = enUnidades ? c / porUnidad : c
-      g.equipo[i] = sumar(g.equipo[i], cantidad, p.minutos)
-      const o = g.personas.get(p.empleado_id) ?? { nombre: p.nombre, meses: meses.map(() => null) }
-      o.meses[i] = sumar(o.meses[i], cantidad, p.minutos)
-      g.personas.set(p.empleado_id, o)
-      grupos.set(clave, g)
+      yield { clave: `${base}|${unidad}`, entidad: f.entidad, titulo, unidad, cantidad: enUnidades ? c / porUnidad : c, p }
     }
+  }
+}
+
+export function productividadMensual(filas: FilaHistorial[], meses: string[]): GrupoProductividad[] {
+  const indice = new Map(meses.map((m, i) => [m, i]))
+  const grupos = new Map<
+    string,
+    { base: Omit<GrupoProductividad, 'equipo' | 'filas'>; equipo: (Celda | null)[]; personas: Map<string, { nombre: string; meses: (Celda | null)[] }> }
+  >()
+
+  for (const { clave, entidad, titulo, unidad, cantidad, p } of tramosDeProduccion(filas)) {
+    const i = indice.get(mesDe(p.desde))
+    if (i === undefined) continue
+    const g = grupos.get(clave) ?? { base: { clave, entidad, titulo, unidad }, equipo: meses.map(() => null), personas: new Map() }
+    g.equipo[i] = sumar(g.equipo[i], cantidad, p.minutos)
+    const o = g.personas.get(p.empleado_id) ?? { nombre: p.nombre, meses: meses.map(() => null) }
+    o.meses[i] = sumar(o.meses[i], cantidad, p.minutos)
+    g.personas.set(p.empleado_id, o)
+    grupos.set(clave, g)
   }
 
   const ultimo = meses.length - 1
@@ -199,4 +205,79 @@ export function resumenProductividad(grupos: GrupoProductividad[], meses: string
       .map(([empleadoId, p]) => ({ empleadoId, nombre: p.nombre, pct: Math.round(p.suma / p.minutos), minutos: p.minutos, producciones: p.producciones }))
       .sort((a, b) => b.pct - a.pct || a.nombre.localeCompare(b.nombre)),
   }
+}
+
+export type Periodo = { desde: string; hasta: string }
+export type FilaComparada = {
+  empleadoId: string
+  nombre: string
+  a: Celda | null
+  b: Celda | null
+  /** Tasa de A contra la del equipo en A. */
+  vsEquipoPct: number | null
+  /** B contra A (null si falta alguno). */
+  variacionPct: number | null
+  pocaMuestra: boolean
+}
+export type GrupoComparado = {
+  clave: string
+  entidad: FilaHistorial['entidad']
+  titulo: string
+  unidad: string
+  equipoA: Celda | null
+  equipoB: Celda | null
+  filas: FilaComparada[]
+}
+
+const diaDe = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Montevideo' })
+const enPeriodo = (dia: string, p: Periodo) => dia >= p.desde && dia <= p.hasta
+
+/**
+ * Compara operarias entre un período A y, opcionalmente, un período B. El equipo cuenta a todas las operarias;
+ * `operarias` solo decide qué filas y qué producciones se muestran.
+ */
+export function productividadComparada(filas: FilaHistorial[], a: Periodo, b: Periodo | null, operarias: string[] | null): GrupoComparado[] {
+  type Persona = { nombre: string; a: Celda | null; b: Celda | null }
+  const grupos = new Map<string, { base: Omit<GrupoComparado, 'equipoA' | 'equipoB' | 'filas'>; equipoA: Celda | null; equipoB: Celda | null; personas: Map<string, Persona> }>()
+
+  for (const { clave, entidad, titulo, unidad, cantidad, p } of tramosDeProduccion(filas)) {
+    const dia = diaDe(p.desde)
+    const enA = enPeriodo(dia, a)
+    const enB = !!b && enPeriodo(dia, b)
+    if (!enA && !enB) continue
+    const g = grupos.get(clave) ?? { base: { clave, entidad, titulo, unidad }, equipoA: null, equipoB: null, personas: new Map() }
+    const o = g.personas.get(p.empleado_id) ?? { nombre: p.nombre, a: null, b: null }
+    if (enA) {
+      g.equipoA = sumar(g.equipoA, cantidad, p.minutos)
+      o.a = sumar(o.a, cantidad, p.minutos)
+    }
+    if (enB) {
+      g.equipoB = sumar(g.equipoB, cantidad, p.minutos)
+      o.b = sumar(o.b, cantidad, p.minutos)
+    }
+    g.personas.set(p.empleado_id, o)
+    grupos.set(clave, g)
+  }
+
+  const elegidas = operarias ? new Set(operarias) : null
+  return [...grupos.values()]
+    .map(({ base, equipoA, equipoB, personas }) => ({
+      ...base,
+      equipoA,
+      equipoB,
+      filas: [...personas.entries()]
+        .filter(([id]) => !elegidas || elegidas.has(id))
+        .map(([empleadoId, o]): FilaComparada => ({
+          empleadoId,
+          nombre: o.nombre,
+          a: o.a,
+          b: o.b,
+          vsEquipoPct: pct(tasa(o.a), tasa(equipoA)),
+          variacionPct: pct(tasa(o.b), tasa(o.a)),
+          pocaMuestra: (!!o.a && o.a.minutos < MINUTOS_CONFIABLES) || (!!b && !!o.b && o.b.minutos < MINUTOS_CONFIABLES),
+        }))
+        .sort((x, y) => (tasa(y.a) ?? -1) - (tasa(x.a) ?? -1) || x.nombre.localeCompare(y.nombre)),
+    }))
+    .filter((g) => g.filas.length > 0)
+    .sort((x, y) => (y.equipoA?.tramos ?? 0) + (y.equipoB?.tramos ?? 0) - (x.equipoA?.tramos ?? 0) - (x.equipoB?.tramos ?? 0))
 }

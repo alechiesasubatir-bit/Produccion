@@ -85,14 +85,15 @@ describe('Historial', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
     const lineas = (m.descargar.mock.calls[0][1] as string).split(/\r\n/)
     expect(lineas).toHaveLength(3)
-    expect(lineas[0]).toMatch(/;Operaria;Desde;Hasta;Cantidad operaria;Unidad;Motivo cantidad 0;Minutos operaria;pH;Densidad;Perfume;Visual;Liberó;Fecha liberación;Lote documento;Consumibles$/)
+    expect(lineas[0]).toMatch(/;Operaria;Desde;Hasta;Cantidad operaria;Unidad;Unidades \(estim\.\);Motivo cantidad 0;Minutos operaria;pH;Densidad;Perfume;Visual;Liberó;Fecha liberación;Lote documento;Consumibles$/)
     expect(lineas[2]).toMatch(/;Ana;/)
     // Las columnas numéricas de la orden van vacías en la 2.ª fila: no se duplican al sumar.
     const [cab, f1, f2] = lineas.map((l) => l.split(';'))
-    for (const col of ['Cantidad', 'Litros', 'Minutos efectivos', 'Minutos de pausa']) {
+    for (const col of ['Cantidad', 'Litros/kg', 'Unidad medida', 'Minutos efectivos', 'Minutos de pausa']) {
       expect(f2[cab.indexOf(col)]).toBe('')
     }
-    expect(f1[cab.indexOf('Litros')]).not.toBe('')
+    expect(f1[cab.indexOf('Litros/kg')]).not.toBe('')
+    expect(f1[cab.indexOf('Unidad medida')]).toBe('L')
   })
 
   it('muestra la columna Control y exporta los datos del control aprobado, vacíos desde la 2.ª fila', async () => {
@@ -217,5 +218,39 @@ describe('Historial', () => {
     await montar()
     expect(screen.getAllByText('registró: Marta Sol')).toHaveLength(1)
     expect(screen.queryByText(/registró: null/)).not.toBeInTheDocument()
+  })
+
+  describe('fraccionado: unidades estimadas', () => {
+    const frac = (litros_equiv: number | null) =>
+      filaH({
+        entidad: 'fraccionado',
+        estado: 'finalizado',
+        dia: '2026-10-15',
+        presentacion: '3u',
+        cantidad: 10,
+        litros: null,
+        litros_equiv,
+        participaciones: [
+          { empleado_id: 'e1', nombre: 'Marta', desde: '2026-10-15T10:00:00Z', hasta: '2026-10-15T11:00:00Z', cantidad: 30, unidad: 'kg' as const, cantidad_corregida: null, minutos: 20 },
+        ],
+      })
+
+    it('la tabla muestra «≈ 10 u» y el CSV trae «Unidades (estim.)» = 10', async () => {
+      m.cargar.mockResolvedValue([frac(3)])
+      await montar()
+      expect(screen.getByText('Marta 30 kg ≈ 10 u')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+      const [cab, f1] = (m.descargar.mock.calls[0][1] as string).split(/\r\n/).map((l) => l.split(';'))
+      expect(f1[cab.indexOf('Unidades (estim.)')]).toBe('10')
+    })
+
+    it('sin peso: solo «30 kg» y la columna del CSV vacía', async () => {
+      m.cargar.mockResolvedValue([frac(null)])
+      await montar()
+      expect(screen.getByText('Marta 30 kg')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
+      const [cab, f1] = (m.descargar.mock.calls[0][1] as string).split(/\r\n/).map((l) => l.split(';'))
+      expect(f1[cab.indexOf('Unidades (estim.)')]).toBe('')
+    })
   })
 })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { filaH } from '../test/fabricas'
 import type { Participacion } from './participaciones'
-import { mesesHasta, nombreMes, productividadMensual, rangoDeMeses, resumenProductividad } from './productividad'
+import { mesesHasta, nombreMes, productividadComparada, productividadMensual, rangoDeMeses, resumenProductividad } from './productividad'
 
 const tramo = (empleado_id: string, nombre: string, desde: string, cantidad: number | null, minutos: number, over: Partial<Participacion> = {}): Participacion => ({
   empleado_id,
@@ -56,6 +56,21 @@ describe('productividadMensual', () => {
     )
   })
 
+  it('polvo envasado en kg también va en u/h; sin unidad en el tramo se usa la del producto', () => {
+    const env = (producto_tipo: 'polvo' | 'liquido', unidad: 'kg' | 'L' | null) =>
+      filaH({
+        entidad: 'envasado', estado: 'finalizado', producto_tipo, presentacion: '3u', litros_equiv: 3,
+        participaciones: [tramo('A', 'Ana', '2026-11-02T12:00:00Z', 300, 60, { unidad: unidad as never })],
+      })
+    const g = (f: ReturnType<typeof env>) => productividadMensual([f], MESES)[0]
+    expect(g(env('polvo', 'kg'))).toMatchObject({ unidad: 'u/h' })
+    expect(g(env('polvo', 'kg')).equipo[2]?.porHora).toBe(100)
+    expect(g(env('polvo', null))).toMatchObject({ unidad: 'u/h' })
+    expect(g(env('liquido', 'kg'))).toMatchObject({ unidad: 'kg/h' })
+    const fab = filaH({ producto_tipo: 'polvo', participaciones: [tramo('A', 'Ana', '2026-11-02T12:00:00Z', 300, 60, { unidad: null as never })] })
+    expect(productividadMensual([fab], MESES)[0]).toMatchObject({ unidad: 'kg/h' })
+  })
+
   it('usa la cantidad corregida y deja afuera tramos abiertos, sin cantidad, en cero, muy cortos, cancelados, de stock o fuera de los meses', () => {
     const filas = [
       filaH({
@@ -102,5 +117,84 @@ describe('resumenProductividad', () => {
       ['Ana', -9, 2],
       ['Bea', -50, 1],
     ])
+  })
+})
+
+describe('productividadComparada', () => {
+  const A = { desde: '2026-11-01', hasta: '2026-11-15' }
+  const B = { desde: '2026-11-16', hasta: '2026-11-30' }
+  const t = (id: string, n: string, dia: string, cant: number, min: number) => tramo(id, n, `${dia}T15:00:00Z`, cant, min)
+
+  it('un período: tasas, % contra el equipo y orden por tasa desc', () => {
+    const filas = [filaH({ participaciones: [t('A', 'Ana', '2026-11-05', 300, 60), t('B', 'Bea', '2026-11-05', 900, 60), t('C', 'Cami', '2026-12-05', 900, 60)] })]
+    const [g] = productividadComparada(filas, A, null, null)
+    expect(g).toMatchObject({ titulo: 'Fabricación · Lavandina', unidad: 'L/h' })
+    expect(g.equipoA?.porHora).toBe(600)
+    expect(g.equipoB).toBeNull()
+    expect(g.filas.map((f) => [f.nombre, f.a?.porHora, f.vsEquipoPct, f.variacionPct, f.b])).toEqual([
+      ['Bea', 900, 50, null, null],
+      ['Ana', 300, -50, null, null],
+    ])
+  })
+
+  it('dos períodos: variación de B contra A y poca muestra', () => {
+    const filas = [filaH({ participaciones: [t('A', 'Ana', '2026-11-05', 600, 60), t('A', 'Ana', '2026-11-20', 900, 30)] })]
+    const [g] = productividadComparada(filas, A, B, null)
+    const [ana] = g.filas
+    expect(ana.a?.porHora).toBe(600)
+    expect(ana.b?.porHora).toBe(1800)
+    expect(ana.variacionPct).toBe(200)
+    expect(ana.pocaMuestra).toBe(true)
+  })
+
+  it('operaria solo en B: a y variación null', () => {
+    const filas = [filaH({ participaciones: [t('A', 'Ana', '2026-11-05', 600, 60), t('B', 'Bea', '2026-11-20', 600, 120)] })]
+    const [g] = productividadComparada(filas, A, B, null)
+    const bea = g.filas.find((f) => f.empleadoId === 'B')!
+    expect(bea.a).toBeNull()
+    expect(bea.variacionPct).toBeNull()
+    expect(bea.vsEquipoPct).toBeNull()
+    expect(bea.b?.porHora).toBe(300)
+    expect(bea.pocaMuestra).toBe(false)
+  })
+
+  it('períodos superpuestos cuentan el tramo en ambos', () => {
+    const filas = [filaH({ participaciones: [t('A', 'Ana', '2026-11-10', 600, 60)] })]
+    const [g] = productividadComparada(filas, A, { desde: '2026-11-10', hasta: '2026-11-20' }, null)
+    expect(g.filas[0].a?.porHora).toBe(600)
+    expect(g.filas[0].b?.porHora).toBe(600)
+    expect(g.filas[0].variacionPct).toBe(0)
+  })
+
+  it('el filtro oculta grupos sin las elegidas pero el equipo cuenta a todas', () => {
+    const filas = [
+      filaH({ participaciones: [t('A', 'Ana', '2026-11-05', 300, 60), t('B', 'Bea', '2026-11-05', 900, 60)] }),
+      filaH({ producto: 'Suavizante', participaciones: [t('B', 'Bea', '2026-11-05', 100, 60)] }),
+    ]
+    const grupos = productividadComparada(filas, A, null, ['A'])
+    expect(grupos).toHaveLength(1)
+    expect(grupos[0].filas.map((f) => f.empleadoId)).toEqual(['A'])
+    expect(grupos[0].equipoA?.porHora).toBe(600)
+    expect(grupos[0].filas[0].vsEquipoPct).toBe(-50)
+  })
+
+  it('deja afuera tramos de menos de 5 minutos', () => {
+    const filas = [filaH({ participaciones: [t('A', 'Ana', '2026-11-05', 600, 4)] })]
+    expect(productividadComparada(filas, A, null, null)).toEqual([])
+  })
+
+  it('un tramo de exactamente 5 minutos cuenta', () => {
+    const filas = [filaH({ participaciones: [t('A', 'Ana', '2026-11-05', 50, 5)] })]
+    const [g] = productividadComparada(filas, A, null, null)
+    expect(g.filas[0].a?.porHora).toBe(600)
+    expect(g.filas[0].pocaMuestra).toBe(true)
+  })
+
+  it('usa el día de Montevideo en los bordes', () => {
+    // 2026-11-16T01:00Z = 15/11 22:00 en Montevideo: cae en A
+    const filas = [filaH({ participaciones: [tramo('A', 'Ana', '2026-11-16T01:00:00Z', 600, 60)] })]
+    const [g] = productividadComparada(filas, A, B, null)
+    expect(g.filas[0].a).not.toBeNull()
+    expect(g.filas[0].b).toBeNull()
   })
 })

@@ -1169,7 +1169,7 @@ export function crearSimulador(opts: {
       const p = producto(f.producto_id)
       filas.push({
         entidad: 'fabricacion', id: f.id, estado: f.estado, producto: p?.nombre ?? null, color: p?.color ?? null, producto_tipo: p?.tipo ?? null,
-        tanque_codigo: tanque(f.tanque_id).codigo, presentacion: null, cantidad: null, litros: f.litros, lote: f.lote,
+        tanque_codigo: tanque(f.tanque_id).codigo, presentacion: null, cantidad: null, peso_presentacion: null, litros: f.litros, lote: f.lote,
         descripcion: null, operaria_1: f.operaria, operaria_2: null, listo: true, inicio: iso(f.inicio),
         min_efectivos: f.inicio === null ? null : f.efectivos, corriendo: f.estado === 'fabricando',
         created_at: iso(f.creado), fin: iso(f.fin), fabricacion_id: null, litros_restantes: restante(f),
@@ -1184,7 +1184,7 @@ export function crearSimulador(opts: {
       const pr = presentacion(e.presentacion_id)
       filas.push({
         entidad: 'envasado', id: e.id, estado: e.estado, producto: p?.nombre ?? null, color: p?.color ?? null, producto_tipo: p?.tipo ?? null,
-        tanque_codigo: f ? tanque(f.tanque_id).codigo : null, presentacion: pr.nombre, cantidad: e.cantidad,
+        tanque_codigo: f ? tanque(f.tanque_id).codigo : null, presentacion: pr.nombre, cantidad: e.cantidad, peso_presentacion: pr.litros_equiv,
         litros: f ? e.cantidad * pr.litros_equiv : e.litros_granel,
         lote: f?.lote ?? null, descripcion: e.descripcion, operaria_1: e.operaria_1, operaria_2: e.operaria_2, listo: f?.estado === 'para_envasar',
         inicio: iso(e.inicio), min_efectivos: e.inicio === null ? null : e.efectivos, corriendo: e.estado === 'activo',
@@ -1199,7 +1199,7 @@ export function crearSimulador(opts: {
       const pr = presOpc(x.presentacion_id)
       filas.push({
         entidad: 'fraccionado', id: x.id, estado: x.estado, producto: p?.nombre ?? x.descripcion, color: p?.color ?? null, producto_tipo: p?.tipo ?? null,
-        tanque_codigo: null, presentacion: pr?.nombre ?? null, cantidad: x.cantidad, litros: pr ? x.cantidad * pr.litros_equiv : null, lote: x.lote,
+        tanque_codigo: null, presentacion: pr?.nombre ?? null, cantidad: x.cantidad, peso_presentacion: pr?.litros_equiv ?? null, litros: pr ? x.cantidad * pr.litros_equiv : null, lote: x.lote,
         descripcion: x.descripcion, operaria_1: x.operaria, operaria_2: null, listo: true, inicio: iso(x.inicio),
         min_efectivos: x.inicio === null ? null : x.efectivos, corriendo: x.estado === 'activo', created_at: iso(x.creado),
         fin: iso(x.fin), fabricacion_id: null, litros_restantes: null,
@@ -1337,7 +1337,7 @@ export function crearSimulador(opts: {
     for (const f of fabs) {
       const p = producto(f.producto_id)
       filas.push({
-        entidad: 'fabricacion', id: f.id, estado: f.estado, producto: p?.nombre ?? null, color: p?.color ?? null, tanque_codigo: tanque(f.tanque_id).codigo,
+        entidad: 'fabricacion', id: f.id, estado: f.estado, producto: p?.nombre ?? null, color: p?.color ?? null, producto_tipo: p?.tipo ?? null, tanque_codigo: tanque(f.tanque_id).codigo,
         presentacion: null, cantidad: null, litros: f.litros, litros_equiv: null, lote: f.lote, descripcion: null,
         operaria_1: f.operaria, operaria_1_nombre: f.operaria ? nombreOperaria(f.operaria) : null, operaria_2: null, operaria_2_nombre: null,
         inicio: iso(f.inicio), fin: iso(f.fin), created_at: iso(f.creado), ...tiempos(f), dia: dia(f.fin ?? f.inicio ?? f.creado),
@@ -1351,7 +1351,7 @@ export function crearSimulador(opts: {
       const p = producto(granelDe(e))
       const pr = presentacion(e.presentacion_id)
       filas.push({
-        entidad: 'envasado', id: e.id, estado: e.estado, producto: p?.nombre ?? null, color: p?.color ?? null, tanque_codigo: f ? tanque(f.tanque_id).codigo : null,
+        entidad: 'envasado', id: e.id, estado: e.estado, producto: p?.nombre ?? null, color: p?.color ?? null, producto_tipo: p?.tipo ?? null, tanque_codigo: f ? tanque(f.tanque_id).codigo : null,
         presentacion: pr.nombre, cantidad: e.cantidad, litros: e.cantidad * pr.litros_equiv, litros_equiv: pr.litros_equiv, lote: f?.lote ?? null, descripcion: e.descripcion,
         operaria_1: e.operaria_1, operaria_1_nombre: e.operaria_1 ? nombreOperaria(e.operaria_1) : null,
         operaria_2: e.operaria_2, operaria_2_nombre: e.operaria_2 ? nombreOperaria(e.operaria_2) : null,
@@ -1364,7 +1364,7 @@ export function crearSimulador(opts: {
       const p = producto(x.producto_id)
       const pr = presOpc(x.presentacion_id)
       filas.push({
-        entidad: 'fraccionado', id: x.id, estado: x.estado, producto: p?.nombre ?? x.descripcion, color: p?.color ?? null, tanque_codigo: null,
+        entidad: 'fraccionado', id: x.id, estado: x.estado, producto: p?.nombre ?? x.descripcion, color: p?.color ?? null, producto_tipo: p?.tipo ?? null, tanque_codigo: null,
         presentacion: pr?.nombre ?? null, cantidad: x.cantidad, litros: pr ? x.cantidad * pr.litros_equiv : null, litros_equiv: pr?.litros_equiv ?? null, lote: x.lote, descripcion: x.descripcion,
         operaria_1: x.operaria, operaria_1_nombre: x.operaria ? nombreOperaria(x.operaria) : null, operaria_2: null, operaria_2_nombre: null,
         inicio: iso(x.inicio), fin: iso(x.fin), created_at: iso(x.creado), ...tiempos(x), dia: dia(x.fin ?? x.inicio ?? x.creado),

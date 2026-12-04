@@ -1,4 +1,5 @@
 import type { Database } from '../lib/database.types'
+import { unidadDeProducto } from './unidades'
 
 export type FilaFlujo = Database['produccion']['Views']['v_flujo']['Row']
 
@@ -41,14 +42,19 @@ export function agruparFlujo(filas: FilaFlujo[]): Record<Columna, FilaFlujo[]> {
   return grupos
 }
 
-export function kpisFlujo(filas: FilaFlujo[]): { cola: number; fabricando: number; envasando: number; litrosHoy: number } {
-  const k = { cola: 0, fabricando: 0, envasando: 0, litrosHoy: 0 }
+export type KpisDelFlujo = { cola: number; fabricando: number; envasando: number; litrosHoy: number; kilosHoy: number }
+
+export function kpisFlujo(filas: FilaFlujo[]): KpisDelFlujo {
+  const k: KpisDelFlujo = { cola: 0, fabricando: 0, envasando: 0, litrosHoy: 0, kilosHoy: 0 }
   for (const f of filas.filter((x) => !esperandoFabricacion(x))) {
     const c = columnaFlujo(f)
     if (c === 'cola') k.cola += 1
     else if (c === 'fabricando') k.fabricando += 1
     else if (c === 'envasando') k.envasando += 1
-    else if (c === 'terminadas' && f.entidad === 'fabricacion' && f.origen !== 'stock') k.litrosHoy += f.litros ?? 0
+    else if (c === 'terminadas' && f.entidad === 'fabricacion' && f.origen !== 'stock') {
+      if (unidadDeProducto(f.producto_tipo) === 'kg') k.kilosHoy += f.litros ?? 0
+      else k.litrosHoy += f.litros ?? 0
+    }
   }
   return k
 }

@@ -135,6 +135,8 @@ describe('textos', () => {
     expect(pasadoAccion('finalizar')).toBe('finalizaste')
   })
   it('título de envasado', () => {
+    expect(tituloTarea(tarea({ entidad: 'fabricacion', producto: 'Cloro-test', litros: 200, producto_tipo: 'polvo' }))).toBe('Cloro-test · 200 kg')
+    expect(tituloTarea(tarea({ entidad: 'fabricacion', producto: 'Lavandina', litros: 1000, producto_tipo: 'liquido' }))).toBe('Lavandina · 1000 L')
     expect(tituloTarea(tarea({ entidad: 'envasado', producto: 'Lavandina', cantidad: 120, presentacion: '5L' }))).toBe(
       'Lavandina · 120 × 5L',
     )
