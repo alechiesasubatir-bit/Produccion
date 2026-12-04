@@ -7,6 +7,8 @@ const m = vi.hoisted(() => ({
   altaOperaria: vi.fn(),
   cambiarActiva: vi.fn(),
   cambiarRol: vi.fn(),
+  editarOperaria: vi.fn(),
+  quitarOperaria: vi.fn(),
   setRol: vi.fn(),
 }))
 
@@ -21,6 +23,8 @@ vi.mock('./datosPersonas', () => ({
   altaOperaria: m.altaOperaria,
   cambiarActiva: m.cambiarActiva,
   cambiarRol: m.cambiarRol,
+  editarOperaria: m.editarOperaria,
+  quitarOperaria: m.quitarOperaria,
   listarUsuarios: () =>
     Promise.resolve([
       { id: 'U1', email: 'enc@x.uy', nombre: 'Encargada', rol: 'sin_acceso', rol_produccion: 'panel', activo: true },
@@ -106,6 +110,65 @@ describe('Operarias', () => {
     await elegirRosa()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Dar de alta' })))
     expect(screen.getByRole('alert')).toHaveTextContent('Esa persona ya es operaria.')
+  })
+})
+
+describe('Operarias: editar y quitar', () => {
+  beforeEach(() => {
+    m.editarOperaria.mockReset()
+    m.quitarOperaria.mockReset()
+  })
+
+  it('edita categoría y color de una fila', async () => {
+    m.editarOperaria.mockResolvedValue({ error: null })
+    await montar(<Operarias />)
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }))
+    cambiar('Categoría de Laura Paz', ' B ')
+    cambiar('Color de Laura Paz', '#16a34a')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Guardar' })))
+    expect(m.editarOperaria).toHaveBeenCalledWith('F1', { categoria: 'B', color_avatar: '#16a34a' })
+    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument()
+  })
+
+  it('categoría vacía se guarda como null y un color inválido no se envía', async () => {
+    m.editarOperaria.mockResolvedValue({ error: null })
+    await montar(<Operarias />)
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }))
+    cambiar('Categoría de Laura Paz', '')
+    cambiar('Color de Laura Paz', 'rojo')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Guardar' })))
+    expect(m.editarOperaria).not.toHaveBeenCalled()
+    expect(screen.getByText('Color inválido.')).toBeInTheDocument()
+    cambiar('Color de Laura Paz', '#0284c7')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Guardar' })))
+    expect(m.editarOperaria).toHaveBeenCalledWith('F1', { categoria: null, color_avatar: '#0284c7' })
+  })
+
+  it('quitar pide confirmación y borra', async () => {
+    m.quitarOperaria.mockResolvedValue({ error: null })
+    await montar(<Operarias />)
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar' }))
+    expect(m.quitarOperaria).not.toHaveBeenCalled()
+    expect(screen.getByText('¿Quitar a Laura Paz?')).toBeInTheDocument()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sí, quitar' })))
+    expect(m.quitarOperaria).toHaveBeenCalledWith('F1')
+  })
+
+  it('«No» cancela el quitar', async () => {
+    await montar(<Operarias />)
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'No' }))
+    expect(m.quitarOperaria).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Quitar' })).toBeInTheDocument()
+  })
+
+  it('con trabajos en el historial sugiere desactivar', async () => {
+    m.quitarOperaria.mockResolvedValue({ error: { code: '23503', message: 'violates foreign key constraint' } })
+    await montar(<Operarias />)
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar' }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sí, quitar' })))
+    expect(screen.getByRole('alert')).toHaveTextContent('Laura Paz tiene trabajos en el historial')
+    expect(screen.getByRole('alert')).toHaveTextContent('Desactivala')
   })
 })
 

@@ -6,8 +6,10 @@ import {
   altaOperaria,
   cambiarActiva,
   cambiarRol,
+  editarOperaria,
   listarFuncionarios,
   listarOperarias,
+  quitarOperaria,
   type Funcionario,
   type OperariaConfig,
 } from './datosPersonas'
@@ -28,6 +30,12 @@ export function Operarias() {
   const [color, setColor] = useState(COLORES[0])
   const [rol, setRol] = useState<RolPersona>('operaria')
   const [errores, setErrores] = useState<Record<string, string>>({})
+  // edición de una fila (categoría y color; rol y activa se cambian directo en la tabla)
+  const [editando, setEditando] = useState<string | null>(null)
+  const [edCategoria, setEdCategoria] = useState('')
+  const [edColor, setEdColor] = useState('')
+  const [edError, setEdError] = useState<string | null>(null)
+  const [quitando, setQuitando] = useState<string | null>(null)
 
   const cargar = useCallback(() => {
     Promise.all([listarFuncionarios(), listarOperarias()]).then(
@@ -75,6 +83,46 @@ export function Operarias() {
     }
     setAviso(null)
     cancelarAlta()
+    cargar()
+  }
+
+  const empezarEdicion = (o: OperariaConfig) => {
+    setQuitando(null)
+    setEditando(o.empleado_id)
+    setEdCategoria(o.categoria ?? '')
+    setEdColor(o.color_avatar ?? COLORES[0])
+    setEdError(null)
+  }
+
+  const guardarEdicion = async (empleadoId: string) => {
+    if (!HEX.test(edColor.trim())) {
+      setEdError('Color inválido.')
+      return
+    }
+    const r = await editarOperaria(empleadoId, { categoria: edCategoria.trim() || null, color_avatar: edColor.trim() })
+    if (r.error) {
+      setAviso(mensajeError(r.error).texto)
+      return
+    }
+    setAviso(null)
+    setEditando(null)
+    cargar()
+  }
+
+  const quitar = async (empleadoId: string, nombre: string) => {
+    const r = await quitarOperaria(empleadoId)
+    setQuitando(null)
+    if (r.error) {
+      const fk = (r.error as { code?: unknown }).code === '23503'
+      setAviso(
+        fk
+          ? `${nombre} tiene trabajos en el historial: no se puede quitar sin perder su nombre ahí. Desactivala para que no aparezca en la tablet.`
+          : mensajeError(r.error).texto,
+      )
+      cargar()
+      return
+    }
+    setAviso(null)
     cargar()
   }
 
@@ -180,50 +228,115 @@ export function Operarias() {
           </tr>
         </thead>
         <tbody>
-          {filas.map((o) => (
-            <tr key={o.empleado_id} className={o.activo ? '' : 'inactiva'}>
-              <td>{o.nombre}</td>
-              <td>{o.categoria ?? '—'}</td>
-              <td>
-                <select
-                  aria-label={`Rol de ${o.nombre}`}
-                  value={o.rol}
-                  disabled={!enLinea}
-                  onChange={async (e) => {
-                    const r = await cambiarRol(o.empleado_id, e.target.value as RolPersona)
-                    setAviso(r.error ? mensajeError(r.error).texto : null)
-                    cargar()
-                  }}
-                >
-                  {ROLES_PERSONA.map((r) => (
-                    <option key={r.valor} value={r.valor}>
-                      {r.texto}
-                    </option>
-                  ))}
-                </select>
-              </td>
-              <td>
-                <span className="muestra-color">
-                  <i style={{ background: o.color_avatar ?? 'transparent' }} aria-hidden="true" />
-                  <span className="mono">{o.color_avatar ?? '—'}</span>
-                </span>
-              </td>
-              <td className="celda-acciones">
-                <button
-                  type="button"
-                  className="boton-mini"
-                  disabled={!enLinea}
-                  onClick={async () => {
-                    const r = await cambiarActiva(o.empleado_id, !o.activo)
-                    setAviso(r.error ? mensajeError(r.error).texto : null)
-                    cargar()
-                  }}
-                >
-                  {o.activo ? 'Desactivar' : 'Activar'}
-                </button>
-              </td>
-            </tr>
-          ))}
+          {filas.map((o) => {
+            const enEdicion = editando === o.empleado_id
+            return (
+              <tr key={o.empleado_id} className={enEdicion ? 'fila-edicion' : o.activo ? '' : 'inactiva'}>
+                <td>{o.nombre}</td>
+                <td>
+                  {enEdicion ? (
+                    <input aria-label={`Categoría de ${o.nombre}`} value={edCategoria} onChange={(e) => setEdCategoria(e.target.value)} />
+                  ) : (
+                    (o.categoria ?? '—')
+                  )}
+                </td>
+                <td>
+                  <select
+                    aria-label={`Rol de ${o.nombre}`}
+                    value={o.rol}
+                    disabled={!enLinea}
+                    onChange={async (e) => {
+                      const r = await cambiarRol(o.empleado_id, e.target.value as RolPersona)
+                      setAviso(r.error ? mensajeError(r.error).texto : null)
+                      cargar()
+                    }}
+                  >
+                    {ROLES_PERSONA.map((r) => (
+                      <option key={r.valor} value={r.valor}>
+                        {r.texto}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td>
+                  {enEdicion ? (
+                    <span className="campo-color">
+                      <input
+                        type="color"
+                        aria-label={`Elegir color de ${o.nombre}`}
+                        value={HEX.test(edColor.trim()) ? edColor.trim() : '#000000'}
+                        onChange={(e) => setEdColor(e.target.value)}
+                      />
+                      <input
+                        aria-label={`Color de ${o.nombre}`}
+                        className="mono"
+                        size={8}
+                        value={edColor}
+                        onChange={(e) => setEdColor(e.target.value)}
+                      />
+                      {edError && <span className="campo-error">{edError}</span>}
+                    </span>
+                  ) : (
+                    <span className="muestra-color">
+                      <i style={{ background: o.color_avatar ?? 'transparent' }} aria-hidden="true" />
+                      <span className="mono">{o.color_avatar ?? '—'}</span>
+                    </span>
+                  )}
+                </td>
+                <td className="celda-acciones">
+                  {enEdicion ? (
+                    <>
+                      <button type="button" className="boton-mini" disabled={!enLinea} onClick={() => void guardarEdicion(o.empleado_id)}>
+                        Guardar
+                      </button>
+                      <button type="button" className="boton-mini" onClick={() => setEditando(null)}>
+                        Cancelar
+                      </button>
+                    </>
+                  ) : quitando === o.empleado_id ? (
+                    <>
+                      <span className="apagado">¿Quitar a {o.nombre}?</span>
+                      <button type="button" className="boton-mini" disabled={!enLinea} onClick={() => void quitar(o.empleado_id, o.nombre)}>
+                        Sí, quitar
+                      </button>
+                      <button type="button" className="boton-mini" onClick={() => setQuitando(null)}>
+                        No
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className="boton-mini" disabled={!enLinea} onClick={() => empezarEdicion(o)}>
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        className="boton-mini"
+                        disabled={!enLinea}
+                        onClick={async () => {
+                          const r = await cambiarActiva(o.empleado_id, !o.activo)
+                          setAviso(r.error ? mensajeError(r.error).texto : null)
+                          cargar()
+                        }}
+                      >
+                        {o.activo ? 'Desactivar' : 'Activar'}
+                      </button>
+                      <button
+                        type="button"
+                        className="boton-mini"
+                        disabled={!enLinea}
+                        onClick={() => {
+                          setEditando(null)
+                          setQuitando(o.empleado_id)
+                        }}
+                      >
+                        Quitar
+                      </button>
+                    </>
+                  )}
+                </td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </div>
