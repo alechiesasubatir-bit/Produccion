@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilaFlujo } from '../domain/flujo'
-import { INACTIVIDAD_MS } from '../planta/useInactividad'
 import { PanelApp } from './PanelApp'
 
 const m = vi.hoisted(() => ({
@@ -178,8 +177,8 @@ describe('PanelApp en modo encargada', () => {
     for (const tarjeta of screen.getAllByRole('article')) {
       await act(async () => fireEvent.click(within(tarjeta).getByRole('button', { name: /^Ver detalle de / })))
       const detalle = screen.getByRole('dialog', { name: /^Detalle de / })
-      expect(within(detalle).queryByRole('button', { name: /Controlar|Cargar envasado|Editar|Cancelar|Finalizar|Iniciar|Pausar/ })).not.toBeInTheDocument()
-      expect(within(detalle).queryByText('Control')).not.toBeInTheDocument()
+      expect(within(detalle).queryByRole('button', { name: /Parámetros de liberación|Cargar envasado|Editar|Cancelar|Finalizar|Iniciar|Pausar/ })).not.toBeInTheDocument()
+      expect(within(detalle).queryByText('Parámetros de liberación')).not.toBeInTheDocument()
       await act(async () => fireEvent.keyDown(window, { key: 'Escape' }))
     }
   })
@@ -214,34 +213,14 @@ describe('PanelApp en modo encargada', () => {
     expect(screen.getByRole('heading', { name: '¿Quién sos?' })).toBeInTheDocument()
   })
 
-  it('sin uso por INACTIVIDAD_MS vuelve a «¿Quién sos?»', async () => {
-    vi.useFakeTimers()
-    montar()
-    await elegirMarta()
-    expect(screen.getByText('Encargada: Marta Sol')).toBeInTheDocument()
-    await act(async () => {
-      vi.advanceTimersByTime(INACTIVIDAD_MS + 500)
-    })
-    expect(screen.getByRole('heading', { name: '¿Quién sos?' })).toBeInTheDocument()
-  })
-
-  it('un toque reinicia el plazo de inactividad', async () => {
+  it('sin uso no vuelve a «¿Quién sos?»: la encargada sigue elegida', async () => {
     vi.useFakeTimers()
     montar()
     await elegirMarta()
     await act(async () => {
-      vi.advanceTimersByTime(INACTIVIDAD_MS - 5_000)
-    })
-    await act(async () => {
-      window.dispatchEvent(new Event('pointerdown'))
-    })
-    await act(async () => {
-      vi.advanceTimersByTime(INACTIVIDAD_MS - 5_000)
+      vi.advanceTimersByTime(10 * 60_000)
     })
     expect(screen.getByText('Encargada: Marta Sol')).toBeInTheDocument()
-    await act(async () => {
-      vi.advanceTimersByTime(6_000)
-    })
-    expect(screen.getByRole('heading', { name: '¿Quién sos?' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '¿Quién sos?' })).toBeNull()
   })
 })

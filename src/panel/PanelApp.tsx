@@ -6,7 +6,6 @@ import { db, fetchAll } from '../lib/supabase'
 import { useEnLinea } from '../lib/useEnLinea'
 import { useRealtime } from '../lib/useRealtime'
 import type { OperariaFila } from '../planta/QuienTrabaja'
-import { INACTIVIDAD_MS, useInactividad } from '../planta/useInactividad'
 import { Alertas } from './alertas/Alertas'
 import { useAlertas } from './alertas/useAlertas'
 import { useAvisoSonoro } from './alertas/useAvisoSonoro'
@@ -63,7 +62,6 @@ export function PanelApp({
   const [encargada, setEncargada] = useState<{ empleado_id: string; nombre: string } | null>(null)
   const olvidar = useCallback(() => setEncargada(null), [])
   const esEncargada = modoApp === 'encargada'
-  useInactividad(esEncargada && encargada !== null, INACTIVIDAD_MS, olvidar)
   const modo = useMemo<ModoPanel>(
     () => (esEncargada && encargada ? { modo: 'encargada', encargada, olvidar } : { modo: 'admin' }),
     [esEncargada, encargada, olvidar],

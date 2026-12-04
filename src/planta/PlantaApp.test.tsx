@@ -173,14 +173,14 @@ describe('PlantaApp', () => {
     m.mpTotal = 0
   })
 
-  it('a los 30 s sin tocar vuelve a "¿Quién trabaja?"', async () => {
+  it('sin tocar no hay cuenta regresiva: la sesión sigue abierta', async () => {
     vi.useFakeTimers()
     montar()
     await entrarComoLaura()
     expect(screen.getByText('Hola, Laura Paz')).toBeInTheDocument()
-    act(() => vi.advanceTimersByTime(31_000))
-    expect(screen.getByText('¿Quién trabaja?')).toBeInTheDocument()
-    expect(screen.queryByText('Hola, Laura Paz')).toBeNull()
+    act(() => vi.advanceTimersByTime(10 * 60_000))
+    expect(screen.getByText('Hola, Laura Paz')).toBeInTheDocument()
+    expect(screen.queryByText('¿Quién trabaja?')).toBeNull()
   })
 
   it('una acción que vuelve tarde no muestra confirmación en la sesión de otra', async () => {

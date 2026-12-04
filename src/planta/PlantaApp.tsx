@@ -9,11 +9,9 @@ import { usePausaGeneral } from '../panel/datosPausaGeneral'
 import { FranjaPausa } from '../panel/PausaGeneral'
 import { db, fetchAll } from '../lib/supabase'
 import { useRealtime } from '../lib/useRealtime'
-import { AnilloInactividad } from './AnilloInactividad'
 import { Confirmacion } from './Confirmacion'
 import { MisTareas } from './MisTareas'
 import { QuienTrabaja, type OperariaFila } from './QuienTrabaja'
-import { INACTIVIDAD_MS, useInactividad } from './useInactividad'
 import { PulsoVivo } from '../ui/PulsoVivo'
 import './planta.css'
 
@@ -69,11 +67,9 @@ export function PlantaApp({ embebida = false }: { embebida?: boolean } = {}) {
     setConfirmacion(null)
   }
 
-  const activa = pantalla === 'tareas'
   const sinConexion = pantalla === 'tareas' ? !tareas.conectado : !operarias.conectado
   const errorCarga =
     pantalla === 'quien' ? (operarias.error ?? tareas.error) : pantalla === 'tareas' ? tareas.error : null
-  const restante = useInactividad(activa, INACTIVIDAD_MS, volverAlInicio)
 
   const elegir = (o: OperariaFila) => {
     sesion.current += 1
@@ -102,7 +98,7 @@ export function PlantaApp({ embebida = false }: { embebida?: boolean } = {}) {
 
   const controlado = (t: Tarea, resultado: 'aprobado' | 'rechazado') => {
     setAviso(null)
-    setConfirmacion({ color: t.color ?? '#0f172a', texto: resultado === 'aprobado' ? 'Control aprobado' : 'Control rechazado' })
+    setConfirmacion({ color: t.color ?? '#0f172a', texto: resultado === 'aprobado' ? 'Liberación aprobada' : 'Liberación rechazada' })
     setPantalla('confirmacion')
   }
 
@@ -134,7 +130,6 @@ export function PlantaApp({ embebida = false }: { embebida?: boolean } = {}) {
           Control de Producción
         </span>
         <div className="planta-barra-der">
-          {activa && <AnilloInactividad restante={restante} totalSeg={INACTIVIDAD_MS / 1000} />}
           <PulsoVivo />
           <Reloj />
         </div>
