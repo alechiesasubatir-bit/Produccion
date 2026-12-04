@@ -12,23 +12,43 @@ import { Chip } from '../../ui/Chip'
 import { cargarRecorridoOrden } from '../datosTanque'
 import { TablaMp } from '../TablaMp'
 
-const TIPOS = { fabricacion: 'Fabricación', envasado: 'Envasado', fraccionado: 'Fraccionado' } as const
+const TIPOS = {
+  fabricacion: 'Fabricación',
+  envasado: 'Envasado',
+  fraccionado: 'Fraccionado',
+} as const
 const nf = new Intl.NumberFormat('es-UY', { maximumFractionDigits: 2 })
 const nf0 = new Intl.NumberFormat('es-UY', { maximumFractionDigits: 0 })
 const ZONA = 'America/Montevideo'
-const hora = (t: string | number) => new Date(t).toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: ZONA })
-const fecha = (t: string | number) => new Date(t).toLocaleDateString('es-UY', { day: '2-digit', month: '2-digit', timeZone: ZONA })
+const hora = (t: string | number) =>
+  new Date(t).toLocaleTimeString('es-UY', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: ZONA,
+  })
+const fecha = (t: string | number) =>
+  new Date(t).toLocaleDateString('es-UY', {
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: ZONA,
+  })
 const fechaHora = (t: string | null) => (t ? `${fecha(t)} ${hora(t)}` : '—')
 const reloj = (min: number | null) => (min === null ? '—' : formatoCronometro(Math.round(min * 60)))
 const diaLargo = (dia: string) =>
-  new Date(`${dia}T12:00:00`).toLocaleDateString('es-UY', { weekday: 'long', day: 'numeric', month: 'long' })
+  new Date(`${dia}T12:00:00`).toLocaleDateString('es-UY', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  })
 
 /** Unidad de lo producido: L/kg en fabricación; unidades en envasado y fraccionado. */
 const unidadDe = (f: FilaHistorial) => (f.entidad === 'fabricacion' ? unidadDeProducto(f.producto_tipo) : 'u')
 const hecho = (f: FilaHistorial) => (f.entidad === 'fabricacion' ? f.litros : f.cantidad)
 
-// Ficha de una orden del Historial: panel lateral con todo lo que se sabe de ella. Se abre al tocar
-// una fila; Anterior / Siguiente recorren la tabla sin cerrarla. Escape o el fondo la cierran.
+// Ficha de una orden del Historial: ventana centrada con todo lo que se sabe de ella, repartido en
+// columnas para que entre sin scroll. Se abre al tocar una fila; Anterior / Siguiente recorren la tabla
+// sin cerrarla. Escape o el fondo la cierran.
 export function FichaOrden({
   fila,
   posicion,
@@ -77,9 +97,14 @@ export function FichaOrden({
     }
   }, [abierta])
 
-  const deslizar = quieto
+  // Crece desde el centro con un rebote corto; con movimiento reducido, solo aparece.
+  const aparecer = quieto
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
-    : { initial: { x: '100%' }, animate: { x: 0 }, exit: { x: '100%' } }
+    : {
+        initial: { opacity: 0, scale: 0.94, y: 18 },
+        animate: { opacity: 1, scale: 1, y: 0 },
+        exit: { opacity: 0, scale: 0.97, y: 8, transition: { duration: 0.15 } },
+      }
 
   return createPortal(
     <AnimatePresence>
@@ -100,10 +125,14 @@ export function FichaOrden({
             role="dialog"
             aria-modal="true"
             aria-labelledby="ficha-titulo"
-            style={{ '--producto': fila.color ?? 'var(--slate-400)' } as CSSProperties}
+            style={
+              {
+                '--producto': fila.color ?? 'var(--slate-400)',
+              } as CSSProperties
+            }
             onClick={(e) => e.stopPropagation()}
-            {...deslizar}
-            transition={quieto ? { duration: 0.15 } : { type: 'spring', stiffness: 380, damping: 38, mass: 0.9 }}
+            {...aparecer}
+            transition={quieto ? { duration: 0.15 } : { type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }}
           >
             <nav className="ficha-nav" aria-label="Recorrer el historial">
               <span className="ficha-posicion">
@@ -222,112 +251,136 @@ function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: bool
         </div>
       </dl>
 
-      <section className="ficha-seccion" aria-labelledby="ficha-cinta">
-        <h3 id="ficha-cinta">Quién trabajó y cuándo</h3>
-        {cinta ? <CintaOrden cinta={cinta} unidad={unidad} quieto={quieto} /> : <p className="ficha-vacio">La orden no llegó a empezar.</p>}
-        {motivos.length > 0 && (
-          <ul className="ficha-notas">
-            {motivos.map((p, i) => (
-              <li key={i}>
-                {p.nombre} declaró 0: {p.motivo}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <div className="ficha-cuerpo">
+        <div className="ficha-col">
+          <section className="ficha-seccion" aria-labelledby="ficha-cinta">
+            <h3 id="ficha-cinta">Quién trabajó y cuándo</h3>
+            {cinta ? (
+              <CintaOrden cinta={cinta} unidad={unidad} quieto={quieto} />
+            ) : (
+              <p className="ficha-vacio">La orden no llegó a empezar.</p>
+            )}
+            {motivos.length > 0 && (
+              <ul className="ficha-notas">
+                {motivos.map((p, i) => (
+                  <li key={i}>
+                    {p.nombre} declaró 0: {p.motivo}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-      <section className="ficha-seccion" aria-labelledby="ficha-datos">
-        <h3 id="ficha-datos">Datos de la orden</h3>
-        <dl className="ficha-datos">
-          <Dato t="Inicio" v={fechaHora(f.inicio)} />
-          <Dato t="Fin" v={fechaHora(f.fin)} />
-          <Dato t="Tiempo total" v={reloj(f.min_brutos)} />
-          <Dato t="Creada" v={fechaHora(f.created_at)} />
-          {f.entidad !== 'fabricacion' && f.litros_equiv !== null && (
-            <Dato t={f.producto_tipo === 'polvo' ? 'Peso por unidad' : 'Litros por unidad'} v={`${nf.format(f.litros_equiv)} ${unidadDeProducto(f.producto_tipo)}`} />
+          <section className="ficha-seccion" aria-labelledby="ficha-datos">
+            <h3 id="ficha-datos">Datos de la orden</h3>
+            <dl className="ficha-datos">
+              <Dato t="Inicio" v={fechaHora(f.inicio)} />
+              <Dato t="Fin" v={fechaHora(f.fin)} />
+              <Dato t="Tiempo total" v={reloj(f.min_brutos)} />
+              <Dato t="Creada" v={fechaHora(f.created_at)} />
+              {f.entidad !== 'fabricacion' && f.litros_equiv !== null && (
+                <Dato
+                  t={f.producto_tipo === 'polvo' ? 'Peso por unidad' : 'Litros por unidad'}
+                  v={`${nf.format(f.litros_equiv)} ${unidadDeProducto(f.producto_tipo)}`}
+                />
+              )}
+              {f.etiqueta && <Dato t="Etiqueta" v={f.etiqueta} />}
+              {f.origen && <Dato t="Origen" v={f.origen === 'stock' ? 'Granel de stock' : 'Fórmula'} />}
+              {f.lote_doc && <Dato t="Lote del documento" v={f.lote_doc} />}
+              {f.descripcion && <Dato t="Descripción" v={f.descripcion} ancho />}
+              {f.registro && <Dato t="Registró" v={f.registro} />}
+            </dl>
+          </section>
+
+          {f.entidad === 'fabricacion' && (
+            <section className="ficha-seccion" aria-labelledby="ficha-liberacion">
+              <h3 id="ficha-liberacion">Parámetros de liberación</h3>
+              {controles.length === 0 ? (
+                <p className="ficha-vacio">Sin parámetros de liberación cargados.</p>
+              ) : (
+                <ol className="ficha-intentos">
+                  {[...controles]
+                    .sort((a, b) => a.intento - b.intento)
+                    .map((c) => (
+                      <Intento key={c.intento} c={c} />
+                    ))}
+                </ol>
+              )}
+            </section>
           )}
-          {f.etiqueta && <Dato t="Etiqueta" v={f.etiqueta} />}
-          {f.origen && <Dato t="Origen" v={f.origen === 'stock' ? 'Granel de stock' : 'Fórmula'} />}
-          {f.lote_doc && <Dato t="Lote del documento" v={f.lote_doc} />}
-          {f.descripcion && <Dato t="Descripción" v={f.descripcion} ancho />}
-          {f.registro && <Dato t="Registró" v={f.registro} />}
-        </dl>
-      </section>
+        </div>
 
-      {f.entidad === 'fabricacion' && (
-        <section className="ficha-seccion" aria-labelledby="ficha-liberacion">
-          <h3 id="ficha-liberacion">Parámetros de liberación</h3>
-          {controles.length === 0 ? (
-            <p className="ficha-vacio">Sin parámetros de liberación cargados.</p>
-          ) : (
-            <ol className="ficha-intentos">
-              {[...controles].sort((a, b) => a.intento - b.intento).map((c) => (
-                <Intento key={c.intento} c={c} />
-              ))}
-            </ol>
+        <div className="ficha-col">
+          {f.entidad === 'fabricacion' && (
+            <section className="ficha-seccion ficha-mp" aria-labelledby="ficha-mp">
+              <h3 id="ficha-mp">Materias primas</h3>
+              <TablaMp fabricacionId={f.id} />
+            </section>
           )}
-        </section>
-      )}
 
-      {f.entidad === 'fabricacion' && (
-        <section className="ficha-seccion ficha-mp" aria-labelledby="ficha-mp">
-          <h3 id="ficha-mp">Materias primas</h3>
-          <TablaMp fabricacionId={f.id} />
-        </section>
-      )}
+          {consumibles.length > 0 && (
+            <section className="ficha-seccion" aria-labelledby="ficha-consumibles">
+              <h3 id="ficha-consumibles">Consumibles</h3>
+              <table className="ficha-tabla">
+                <thead>
+                  <tr>
+                    <th scope="col">Código</th>
+                    <th scope="col">Descripción</th>
+                    <th scope="col">Cantidad</th>
+                    <th scope="col">Lote</th>
+                    <th scope="col">Cargó</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {consumibles.map((c) => (
+                    <tr key={c.codigo}>
+                      <td className="ficha-codigo">{c.codigo}</td>
+                      <td>{c.descripcion}</td>
+                      <td className="ficha-num">{nf.format(c.cantidad)}</td>
+                      <td>{c.lote ?? <span className="ficha-falta">sin lote</span>}</td>
+                      <td>{c.cargado_nombre ? `${c.cargado_nombre}${c.cargado_at ? `, ${fechaHora(c.cargado_at)}` : ''}` : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
 
-      {consumibles.length > 0 && (
-        <section className="ficha-seccion" aria-labelledby="ficha-consumibles">
-          <h3 id="ficha-consumibles">Consumibles</h3>
-          <table className="ficha-tabla">
-            <thead>
-              <tr>
-                <th scope="col">Código</th>
-                <th scope="col">Descripción</th>
-                <th scope="col">Cantidad</th>
-                <th scope="col">Lote</th>
-                <th scope="col">Cargó</th>
-              </tr>
-            </thead>
-            <tbody>
-              {consumibles.map((c) => (
-                <tr key={c.codigo}>
-                  <td className="ficha-codigo">{c.codigo}</td>
-                  <td>{c.descripcion}</td>
-                  <td className="ficha-num">{nf.format(c.cantidad)}</td>
-                  <td>{c.lote ?? <span className="ficha-falta">sin lote</span>}</td>
-                  <td>{c.cargado_nombre ? `${c.cargado_nombre}${c.cargado_at ? `, ${fechaHora(c.cargado_at)}` : ''}` : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
+          {f.entidad !== 'fabricacion' && consumibles.length === 0 && (
+            <section className="ficha-seccion">
+              <h3>Consumibles</h3>
+              <p className="ficha-vacio">Sin consumibles cargados.</p>
+            </section>
+          )}
+        </div>
 
-      <section className="ficha-seccion" aria-labelledby="ficha-recorrido">
-        <h3 id="ficha-recorrido">Recorrido</h3>
-        {aviso && (
-          <p className="aviso-panel" role="alert">
-            {aviso}
-          </p>
-        )}
-        {eventos === null ? (
-          <p className="ficha-vacio">Cargando…</p>
-        ) : eventos.length === 0 ? (
-          !aviso && <p className="ficha-vacio">Sin movimientos registrados.</p>
-        ) : (
-          <ol className="ficha-recorrido">
-            {eventos.map((e, i) => (
-              <li key={i} className={`ficha-evento ficha-evento-${e.accion}`}>
-                <time dateTime={e.at}>
-                  <span>{fecha(e.at)}</span> {hora(e.at)}
-                </time>
-                <span>{textoEvento(e)}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+        <div className="ficha-col ficha-col-recorrido">
+          <section className="ficha-seccion" aria-labelledby="ficha-recorrido">
+            <h3 id="ficha-recorrido">Recorrido</h3>
+            {aviso && (
+              <p className="aviso-panel" role="alert">
+                {aviso}
+              </p>
+            )}
+            {eventos === null ? (
+              <p className="ficha-vacio">Cargando…</p>
+            ) : eventos.length === 0 ? (
+              !aviso && <p className="ficha-vacio">Sin movimientos registrados.</p>
+            ) : (
+              <ol className="ficha-recorrido">
+                {eventos.map((e, i) => (
+                  <li key={i} className={`ficha-evento ficha-evento-${e.accion}`}>
+                    <time dateTime={e.at}>
+                      <span>{fecha(e.at)}</span> {hora(e.at)}
+                    </time>
+                    <span>{textoEvento(e)}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </div>
+      </div>
     </>
   )
 }
@@ -400,16 +453,31 @@ function CintaOrden({ cinta, unidad, quieto }: { cinta: Cinta; unidad: string; q
               <span className="cinta-nombre">{c.nombre}</span>
               <span className="cinta-pista" aria-hidden="true">
                 {cinta.pausas.map((p, i) => (
-                  <span key={`p${i}`} className="cinta-pausa" style={{ left: `${p.x0 * 100}%`, width: `${Math.max(0.4, (p.x1 - p.x0) * 100)}%` }} />
+                  <span
+                    key={`p${i}`}
+                    className="cinta-pausa"
+                    style={{
+                      left: `${p.x0 * 100}%`,
+                      width: `${Math.max(0.4, (p.x1 - p.x0) * 100)}%`,
+                    }}
+                  />
                 ))}
                 {c.tramos.map((t, i) => (
                   <motion.span
                     key={i}
                     className="cinta-tramo"
-                    style={{ left: `${t.x0 * 100}%`, width: `${Math.max(0.8, (t.x1 - t.x0) * 100)}%`, originX: 0 }}
+                    style={{
+                      left: `${t.x0 * 100}%`,
+                      width: `${Math.max(0.8, (t.x1 - t.x0) * 100)}%`,
+                      originX: 0,
+                    }}
                     initial={quieto ? false : { scaleX: 0 }}
                     animate={{ scaleX: 1 }}
-                    transition={{ duration: 0.55, delay: 0.18 + n++ * 0.07, ease: [0.22, 1, 0.36, 1] }}
+                    transition={{
+                      duration: 0.55,
+                      delay: 0.18 + n++ * 0.07,
+                      ease: [0.22, 1, 0.36, 1],
+                    }}
                   />
                 ))}
               </span>

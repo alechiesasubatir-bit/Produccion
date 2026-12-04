@@ -62,6 +62,13 @@ test('historial: tocar una fila abre la ficha con todo el detalle de la orden', 
       ],
     }),
   )
+  // una fórmula de verdad trae una docena de MP
+  const mps = Array.from({ length: 12 }, (_, i) => ({
+    id: `M${i}`, fabricacion_id: 'H9', orden: i + 1, codigo: `9001${String(i).padStart(2, '0')}`,
+    descripcion: ['Agua desionizada', 'Lauril éter sulfato', 'Cocamida', 'Sal', 'Perfume limón', 'Colorante verde'][i % 6],
+    cantidad: 100 - i * 7, lote: `LT-${300 + i}`, pesado: true, cargado_por: 'E1', cargado_at: t('11:20'),
+  }))
+  await page.route('**/rest/v1/fabricacion_mp**', (r) => r.fulfill({ json: mps }))
   await page.goto('panel/historial')
   await page.getByRole('row', { name: /Detergente Clásico/ }).click()
   const dialogo = page.getByRole('dialog', { name: 'Detergente Clásico' })
@@ -70,8 +77,11 @@ test('historial: tocar una fila abre la ficha con todo el detalle de la orden', 
   await expect(dialogo.getByText('Marta Sol aprobó los parámetros de liberación')).toBeVisible()
   await page.waitForTimeout(900)
   await page.screenshot({ path: 'test-results/historial-ficha-1440.png' })
-  await dialogo.evaluate((el) => el.scrollTo(0, el.scrollHeight))
-  await page.screenshot({ path: 'test-results/historial-ficha-abajo.png' })
+  // en 1440×900 todo entra sin scroll: ni la ventana ni sus columnas desbordan
+  const desborda = await dialogo.evaluate((el) =>
+    [el, ...el.querySelectorAll('.ficha-col')].some((x) => x.scrollHeight > x.clientHeight + 1),
+  )
+  expect(desborda).toBe(false)
   await page.keyboard.press('Escape')
   await expect(dialogo).toHaveCount(0)
 

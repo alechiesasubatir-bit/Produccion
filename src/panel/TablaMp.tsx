@@ -184,7 +184,7 @@ export function TablaMp({
           {filas.map((f) => (
             <tr key={f.id}>
               <td>{f.codigo}</td>
-              <td>{f.descripcion}</td>
+              <td title={f.descripcion}>{f.descripcion}</td>
               <td>{numero(f.cantidad)}</td>
               <td>
                 {f.sin_lote ? (
