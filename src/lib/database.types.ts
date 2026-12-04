@@ -135,6 +135,12 @@ export type Database = {
           prioritaria: boolean
           /** Posición en la cola (menor = antes). La pone la base; solo cambia con ordenar_cola (030). */
           orden_cola: number | null
+          /** PDF original del que salió (034) y su lugar en él (índice en el orden de lectura). */
+          documento_id: Uuid | null
+          documento_bloque: number | null
+          /** Quién verificó que el tanque está limpio y cuándo (034): obligatorio para iniciar. */
+          tanque_limpio_por: Uuid | null
+          tanque_limpio_at: Ts | null
         },
         | 'id'
         | 'lote'
@@ -143,6 +149,10 @@ export type Database = {
         | 'origen'
         | 'prioritaria'
         | 'orden_cola'
+        | 'documento_id'
+        | 'documento_bloque'
+        | 'tanque_limpio_por'
+        | 'tanque_limpio_at'
         | 'estado'
         | 'operaria_id'
         | 'inicio'
@@ -188,6 +198,11 @@ export type Database = {
       >
       // Códigos de MP que no llevan lote (agua desionizada, agua de OSE). Solo lectura (024).
       mp_sin_lote: Tabla<{ codigo: string; descripcion: string }, never>
+      /** PDF original subido al crear órdenes desde PDF (034); el archivo está en el bucket `comprobantes`. */
+      documentos: Tabla<
+        { id: Uuid; tipo: 'formula' | 'envasado'; lote: string | null; fecha: string | null; ruta: string; subido_por: Uuid | null; created_at: Ts },
+        'id' | 'lote' | 'fecha' | 'subido_por' | 'created_at'
+      >
       fabricacion_mp: Tabla<
         {
           id: Uuid
@@ -226,8 +241,10 @@ export type Database = {
           created_at: Ts
           /** Solo si la fabricación del tanque no tiene fecha (granel de stock). */
           vencimiento: string | null
+          documento_id: Uuid | null
+          documento_bloque: number | null
         },
-        'id' | 'lote' | 'codigo' | 'descripcion' | 'granel_id' | 'litros_granel' | 'etiquetado' | 'etiqueta_id' | 'operaria_1' | 'operaria_2' | 'estado' | 'inicio' | 'fin' | 'creado_por' | 'created_at' | 'vencimiento'
+        'id' | 'lote' | 'codigo' | 'descripcion' | 'granel_id' | 'litros_granel' | 'etiquetado' | 'etiqueta_id' | 'operaria_1' | 'operaria_2' | 'estado' | 'inicio' | 'fin' | 'creado_por' | 'created_at' | 'vencimiento' | 'documento_id' | 'documento_bloque'
         >,
         [
           {
@@ -258,8 +275,12 @@ export type Database = {
           creado_por: Uuid | null
           created_at: Ts
           vencimiento: string | null
+          documento_id: Uuid | null
+          documento_bloque: number | null
         },
         | 'vencimiento'
+        | 'documento_id'
+        | 'documento_bloque'
         | 'id'
         | 'descripcion'
         | 'producto_id'
@@ -491,6 +512,11 @@ export type Database = {
         /** Quién anotó la acción cuando no fue la operaria misma (la encargada); null = ella misma. */
         registro: string | null
         producto_tipo: TipoProducto | null
+        documento_id: Uuid | null
+        documento_bloque: number | null
+        /** Solo fabricaciones: quién verificó el tanque limpio y cuándo (034). */
+        tanque_limpio_nombre: string | null
+        tanque_limpio_at: Ts | null
       }>
       v_tiempos_estandar: Vista<{
         entidad: 'fabricacion' | 'envasado'
@@ -586,6 +612,10 @@ export type Database = {
       }
       ordenar_cola: {
         Args: { p_ids: Uuid[] }
+        Returns: Json
+      }
+      verificar_tanque_limpio: {
+        Args: { p_fab: Uuid; p_empleado: Uuid }
         Returns: Json
       }
       crear_granel_stock: {

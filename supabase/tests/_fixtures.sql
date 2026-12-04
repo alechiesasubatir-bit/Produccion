@@ -44,3 +44,14 @@ insert into produccion.etiquetas (id, nombre, activo) values
 -- Salida TAP: execute_sql solo devuelve el último resultado, así que cada aserción
 -- se inserta en _tap y el test termina con `select l from _tap order by n`.
 create temp table _tap (n serial, l text) on commit drop;
+
+-- Desde la 034 una fabricación no se inicia sin verificar el tanque limpio. Los tests que no son de eso
+-- arrancan con el tanque ya verificado (solo dentro de la transacción del test; comprobante.test.sql
+-- lo apaga para probar la regla).
+create function pg_temp._tanque_limpio_por_defecto() returns trigger language plpgsql as $$
+begin
+  new.tanque_limpio_at := coalesce(new.tanque_limpio_at, now());
+  return new;
+end $$;
+create trigger _test_tanque_limpio before insert on produccion.fabricaciones
+  for each row execute function pg_temp._tanque_limpio_por_defecto();

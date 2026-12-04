@@ -32,7 +32,7 @@ export function filaH(over: Partial<FilaHistorial> = {}): FilaHistorial {
     lote_doc: null,
     consumibles: [],
     origen: null,
-    registro: null, producto_tipo: null,
+    registro: null, producto_tipo: null, documento_id: null, documento_bloque: null, tanque_limpio_nombre: null, tanque_limpio_at: null,
     participaciones: [],
     etiqueta: null,
     controles: [],
