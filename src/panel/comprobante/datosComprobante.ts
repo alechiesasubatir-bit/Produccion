@@ -135,7 +135,9 @@ export async function cargarComprobante(ref: RefComprobante): Promise<{ datos: D
   let documentoId: string | null = 'documentoId' in ref ? ref.documentoId : null
   let sueltas: FilaHistorial[] = []
   if (!documentoId && 'id' in ref) {
-    sueltas = await leer<FilaHistorial>(db.from('v_historial').select('*').eq('entidad', ref.entidad).eq('id', ref.id))
+    sueltas = (await leer<FilaHistorial>(db.from('v_historial').select('*').eq('entidad', ref.entidad).eq('id', ref.id))).filter(
+      (f) => f.id === ref.id,
+    )
     documentoId = sueltas[0]?.documento_id ?? null
   }
   if (!documentoId) {
@@ -146,11 +148,12 @@ export async function cargarComprobante(ref: RefComprobante): Promise<{ datos: D
       original: null,
     }
   }
-  const [docs, filas] = await Promise.all([
+  const [docs, todas] = await Promise.all([
     leer<Documento>(db.from('documentos').select('*').eq('id', documentoId)),
     leer<FilaHistorial>(db.from('v_historial').select('*').eq('documento_id', documentoId)),
   ])
-  const doc = docs[0]
+  const doc = docs.find((d) => d.id === documentoId)
+  const filas = todas.filter((f) => f.documento_id === documentoId)
   const [nombres, ordenes, original] = await Promise.all([
     nombresDe([doc?.subido_por ?? null]),
     ordenesDe(filas),

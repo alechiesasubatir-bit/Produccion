@@ -37,9 +37,9 @@ describe('cargarComprobante', () => {
     m.respuestas['produccion.v_historial'] = (l) =>
       filtro(l, 'eq', 'documento_id') === 'd1'
         ? [
-            filaH({ entidad: 'envasado', id: 'e2', documento_bloque: 2, estado: 'cola', producto: 'Limpiador', presentacion: '10 L', lote_doc: '99001', lote: 'G-1' }),
-            filaH({ entidad: 'envasado', id: 'e0', documento_bloque: 0, estado: 'finalizado', producto: 'Limpiador', presentacion: '1,5 L', lote_doc: '99001', lote: 'G-1' }),
-            filaH({ entidad: 'envasado', id: 'e1', documento_bloque: 1, estado: 'finalizado', producto: 'Limpiador', presentacion: '5 L', lote_doc: '99001', lote: 'G-1' }),
+            filaH({ entidad: 'envasado', id: 'e2', documento_id: 'd1', documento_bloque: 2, estado: 'cola', producto: 'Limpiador', presentacion: '10 L', lote_doc: '99001', lote: 'G-1' }),
+            filaH({ entidad: 'envasado', id: 'e0', documento_id: 'd1', documento_bloque: 0, estado: 'finalizado', producto: 'Limpiador', presentacion: '1,5 L', lote_doc: '99001', lote: 'G-1' }),
+            filaH({ entidad: 'envasado', id: 'e1', documento_id: 'd1', documento_bloque: 1, estado: 'finalizado', producto: 'Limpiador', presentacion: '5 L', lote_doc: '99001', lote: 'G-1' }),
           ]
         : []
     const { datos, original } = await cargarComprobante({ documentoId: 'd1' })

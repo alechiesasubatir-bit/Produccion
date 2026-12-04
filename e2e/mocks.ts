@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import type { Page, Route } from '@playwright/test'
 
 // Simula Supabase (auth, REST y RPC de produccion) para la tablet. Estado en memoria por test.
@@ -144,6 +145,9 @@ export async function simularSupabase(
       inicio: `${hoy}T14:00:00Z`, fin: `${hoy}T15:00:00Z`, created_at: `${hoy}T13:30:00Z`,
       min_brutos: 60, min_pausa: 0, min_efectivos: 60, dia: hoy, participaciones: [], etiqueta: null, controles: [] },
   ]
+  // Comprobantes (034): originales subidos al storage y su registro en `documentos`.
+  const archivos = new Map<string, Buffer>()
+  const documentos: Record<string, unknown>[] = []
   const alertas = [
     { id: 'AL1', tipo: 'exceso_9h', entidad: 'fabricacion', entidad_id: 'F9', texto: 'Fabricación de Cloro en T-02 lleva más de 9 horas.',
       creada: new Date().toISOString(), leida: false, pospuesta_hasta: null as string | null },
@@ -153,10 +157,28 @@ export async function simularSupabase(
   await page.routeWebSocket(/realtime/, (ws) => ws.close())
   await page.route('**/auth/v1/**', (r: Route) => r.fulfill({ json: sesionFalsa().user }))
 
+  await page.route('**/storage/v1/object/**', async (r: Route) => {
+    const ruta = decodeURIComponent(new URL(r.request().url()).pathname.replace(/^.*\/storage\/v1\/object\/(authenticated\/)?/, ''))
+    if (r.request().method() === 'POST' || r.request().method() === 'PUT') {
+      // supabase-js sube el Blob como multipart: se guarda solo el PDF (de «%PDF» a «%%EOF»)
+      const crudo = r.request().postDataBuffer() ?? Buffer.alloc(0)
+      const desde = crudo.indexOf('%PDF')
+      const hasta = crudo.lastIndexOf('%%EOF')
+      // Chromium no le pasa a Playwright el contenido de un Blob dentro de un FormData: si no se ve el PDF,
+      // se guarda el fixture que suben los tests (BACTIPRO.pdf), que es el mismo archivo.
+      archivos.set(ruta, desde >= 0 && hasta > desde ? crudo.subarray(desde, hasta + 5) : readFileSync('e2e/fixtures/BACTIPRO.pdf'))
+      return r.fulfill({ json: { Key: ruta, Id: ruta } })
+    }
+    const archivo = archivos.get(ruta)
+    return archivo ? r.fulfill({ body: archivo, contentType: 'application/pdf' }) : r.fulfill({ status: 404, json: { message: 'no' } })
+  })
+
   await page.route('**/rest/v1/**', async (r: Route) => {
     const url = new URL(r.request().url())
     const ruta = url.pathname.replace('/rest/v1/', '')
     const metodo = r.request().method()
+    // nombres de quien subió cada PDF (comprobantes): una lista; la sesión pide su propio perfil como objeto
+    if (ruta === 'perfiles' && (url.searchParams.get('id') ?? '').startsWith('in.')) return r.fulfill({ json: [{ id: 'U1', nombre: 'Alejandro' }] })
     if (ruta === 'perfiles') return r.fulfill({ json: { rol: 'sin_acceso', rol_produccion: rol, activo: true } })
     if (ruta === 'v_flujo') return r.fulfill({ json: flujo })
     if (ruta === 'v_tanque_estado') return r.fulfill({ json: [tanque] })
@@ -196,10 +218,30 @@ export async function simularSupabase(
     if (ruta === 'rpc/listar_usuarios') return r.fulfill({ json: [] })
     if (ruta === 'rpc/corregir_cantidad' || ruta === 'rpc/set_vencimiento') return r.fulfill({ json: { ok: true } })
     if (ruta === 'fabricaciones' && metodo === 'GET') return r.fulfill({ json: [] })
+    if (ruta === 'documentos' && metodo === 'POST') {
+      documentos.push({ ...r.request().postDataJSON(), subido_por: 'U1', created_at: new Date().toISOString() })
+      return r.fulfill({ status: 201, body: '' })
+    }
+    if (ruta === 'documentos') return r.fulfill({ json: documentos })
+    if (ruta === 'rpc/verificar_tanque_limpio') return r.fulfill({ json: { ok: true } })
     if (ruta === 'rpc/crear_fabricacion_formula') {
       const pedido = r.request().postDataJSON()
       formulasCreadas.push(pedido)
       altaFabricacion(pedido.p_fab)
+      // para el comprobante: la fabricación ya aprobada, con el lote de su primera MP cargado
+      if (pedido.p_fab.documento_id) {
+        historial.push({
+          ...historial[0], id: 'NF1', estado: 'para_envasar', producto: 'Bactipro', lote: pedido.p_fab.lote, tanque_codigo: 'T-01',
+          documento_id: pedido.p_fab.documento_id, documento_bloque: pedido.p_fab.documento_bloque,
+          tanque_limpio_nombre: 'Laura Paz', tanque_limpio_at: `${hoy}T10:30:00Z`,
+          participaciones: [{ empleado_id: 'E1', nombre: 'Laura Paz', desde: `${hoy}T11:00:00Z`, hasta: `${hoy}T13:00:00Z`, cantidad: null, unidad: null, cantidad_corregida: null, minutos: 120 }],
+          controles: [{ intento: 1, resultado: 'aprobado', con_parametros: true, ph: 7.2, densidad: 1.02, viscosidad: null, perfume_ok: true, perfume_comentario: null,
+            visual_ok: true, visual_comentario: null, observaciones: null, firmado_nombre: 'Marta Sol', origen: 'panel', created_at: `${hoy}T13:30:00Z` }],
+        } as (typeof historial)[number])
+        pedido.p_mp.forEach((m: MpMock, i: number) =>
+          mp.push({ ...m, id: `NFM${i}`, fabricacion_id: 'NF1', orden: i + 1, lote: i === 0 ? 'L-PRUEBA-1' : null, pesado: i === 0 } as never),
+        )
+      }
       return r.fulfill({ json: { ok: true, id: 'NF1' } })
     }
     if (ruta === 'fabricaciones' && metodo === 'POST') {
@@ -210,8 +252,10 @@ export async function simularSupabase(
     if (ruta === 'mp_sin_lote') return r.fulfill({ json: [{ codigo: '220215' }] })
     if (ruta === 'fabricacion_mp' && metodo === 'GET') {
       const id = url.searchParams.get('id')?.replace(/^eq\./, '')
-      const fab = url.searchParams.get('fabricacion_id')?.replace(/^eq\./, '')
-      return r.fulfill({ json: mp.filter((m) => (!id || m.id === id) && (!fab || m.fabricacion_id === fab)) })
+      const filtroFab = url.searchParams.get('fabricacion_id') ?? ''
+      // eq.X o in.(X,Y) (el comprobante pide las MP de varias fabricaciones)
+      const fabs = filtroFab.startsWith('in.(') ? filtroFab.slice(4, -1).split(',') : filtroFab ? [filtroFab.replace(/^eq\./, '')] : null
+      return r.fulfill({ json: mp.filter((m) => (!id || m.id === id) && (!fabs || fabs.includes(m.fabricacion_id))) })
     }
     if (ruta === 'rpc/cargar_mp') {
       const { p_mp_id, p_lote, p_pesado, p_empleado_id } = r.request().postDataJSON()

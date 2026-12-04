@@ -12,6 +12,10 @@ test('operaria (sin PIN) → tomar → finalizar', async ({ page }) => {
   await page.screenshot({ path: 'test-results/planta-1180.png', fullPage: true })
 
   await page.getByRole('button', { name: 'Tomar' }).click()
+  // antes de iniciar: tanque limpio verificado (034)
+  const antes = page.getByRole('dialog', { name: 'Antes de iniciar' })
+  await antes.getByRole('checkbox', { name: /Verifiqué que el tanque T-01 está limpio/ }).check()
+  await antes.getByRole('button', { name: 'Iniciar' }).click()
   await expect(page.getByText('Listo: empezaste Lavandina · 1200 L')).toBeVisible()
 
   const finalizar = page.getByRole('region', { name: 'Mis tareas' }).getByRole('button', { name: 'Finalizar' })
@@ -29,6 +33,10 @@ test('fabricación con fórmula: Finalizar bloqueado hasta completar lote y pesa
   await page.goto('planta?tanque=T-01')
   await page.getByRole('button', { name: /Laura Paz/ }).click()
   await page.getByRole('button', { name: 'Tomar' }).click()
+  // antes de iniciar: tanque limpio verificado (034)
+  const antes = page.getByRole('dialog', { name: 'Antes de iniciar' })
+  await antes.getByRole('checkbox', { name: /Verifiqué que el tanque T-01 está limpio/ }).check()
+  await antes.getByRole('button', { name: 'Iniciar' }).click()
   await expect(page.getByText('Listo: empezaste Lavandina · 1200 L')).toBeVisible()
 
   const mias = page.getByRole('region', { name: 'Mis tareas' })
