@@ -36,6 +36,7 @@ alter table produccion.push_suscripciones enable row level security;
 create policy push_suscripciones_leer on produccion.push_suscripciones for select to authenticated
   using (usuario_id = (select auth.uid()));
 grant select on produccion.push_suscripciones to authenticated;
+grant usage on schema produccion to service_role;
 grant select, delete on produccion.push_suscripciones to service_role;
 
 -- 3. RPC del front -----------------------------------------------------------------------------------
