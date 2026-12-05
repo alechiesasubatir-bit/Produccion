@@ -69,7 +69,9 @@ const ANCHO_PAGINA = 595
 // ---------- formato ----------
 const TZ = 'America/Montevideo'
 const parte = (iso: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('es-UY', { timeZone: TZ, hour12: false, ...o }).format(new Date(iso))
-const fechaCorta = (iso: string) => parte(iso, { day: '2-digit', month: '2-digit' }) // 21/10
+// día y mes siempre con dos cifras (Intl en es-UY da «4/12» sin el año, aunque se pida 2-digit)
+const dos = (iso: string, o: Intl.DateTimeFormatOptions) => parte(iso, o).padStart(2, '0')
+const fechaCorta = (iso: string) => `${dos(iso, { day: 'numeric' })}/${dos(iso, { month: 'numeric' })}` // 04/12
 const hora = (iso: string) => parte(iso, { hour: '2-digit', minute: '2-digit' }) // 08:30
 const fechaLarga = (iso: string) => parte(iso, { day: '2-digit', month: '2-digit', year: 'numeric' }) // 21/10/2026
 const fechaHora = (iso: string) => `${fechaLarga(iso)} ${hora(iso)}`

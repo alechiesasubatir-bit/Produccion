@@ -383,6 +383,13 @@ describe('casillas y encaje', () => {
     expect(p.x + anchoTexto(p.texto, p.tamano)).toBeLessThanOrEqual(40)
   })
 
+  it('fechas cortas siempre con dos cifras: 04/12', () => {
+    const d = formula({ tanqueLimpio: { nombre: 'Ana', at: '2026-12-04T19:58:00Z' }, rechazos: [{ motivo: 'x', fecha: '2026-03-05T12:00:00Z' }] })
+    const p = planComprobante(frFormula, d, GENERADO)
+    expect(p.escrituras.some((e) => e.texto === 'Sí · Ana · 04/12 16:58')).toBe(true)
+    expect(p.observaciones.join(' | ')).toContain('Rechazo 05/03 09:00: x')
+  })
+
   it('anchoTexto mide como Helvetica', () => {
     expect(anchoTexto('Tanque destinado', 10)).toBeCloseTo(80, 0) // pdf.js mide 80 en el original
     expect(anchoTexto('Sí', 9)).toBeCloseTo(anchoTexto('Si', 9))
