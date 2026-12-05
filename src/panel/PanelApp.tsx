@@ -18,6 +18,7 @@ import { Monitor } from './monitor/Monitor'
 import { ModoPanelProvider, type ModoPanel } from './modo'
 import { BotonPausaGeneral, FranjaPausa } from './PausaGeneral'
 import { QuienSoy } from './QuienSoy'
+import { BotonAvisos } from '../ui/BotonAvisos'
 import { Tanques } from './Tanques'
 import { VistaTablet } from './VistaTablet'
 import { PulsoVivo } from '../ui/PulsoVivo'
@@ -101,6 +102,7 @@ export function PanelApp({
             </nav>
           </div>
           <div className="encabezado-derecha">
+            {!demo && <BotonAvisos />}
             {demo ? (
               <BarraDemo />
             ) : esEncargada ? (

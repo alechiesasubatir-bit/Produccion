@@ -1,0 +1,51 @@
+.avisos {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.avisos-boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--sans);
+}
+
+.avisos-activo {
+  border-color: var(--verde-arranque-600);
+  color: var(--verde-arranque-700);
+  background: var(--verde-arranque-50);
+}
+
+.avisos-bloqueado {
+  color: var(--gris-apagado);
+}
+
+.avisos-ayuda,
+.avisos-error {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 50;
+  width: min(320px, calc(100vw - 32px));
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--linea-2);
+  border-radius: 8px;
+  background: var(--tarjeta);
+  color: var(--tinta);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.45;
+  box-shadow: 0 8px 24px rgb(15 23 42 / 0.18);
+}
+
+.avisos-ayuda p {
+  margin: 0 0 10px;
+}
+
+.avisos-error {
+  border-color: var(--rojo-600);
+  color: var(--rojo-700);
+}

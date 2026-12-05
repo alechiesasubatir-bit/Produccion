@@ -1,0 +1,17 @@
+{
+  "name": "Control de Producción",
+  "short_name": "Producción",
+  "description": "Sistema de Control de Producción — Subatir S.A.",
+  "lang": "es",
+  "id": "/Produccion/",
+  "start_url": "/Produccion/",
+  "scope": "/Produccion/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ff6505",
+  "icons": [
+    { "src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "iconos/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

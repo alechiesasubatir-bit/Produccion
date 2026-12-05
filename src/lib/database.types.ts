@@ -618,6 +618,15 @@ export type Database = {
         Args: { p_fab: Uuid; p_empleado: Uuid }
         Returns: Json
       }
+      /** Notificaciones push (035): registra / quita este dispositivo del usuario (panel o encargada). */
+      guardar_suscripcion: {
+        Args: { p_endpoint: string; p_p256dh: string; p_auth: string; p_dispositivo?: string }
+        Returns: undefined
+      }
+      quitar_suscripcion: {
+        Args: { p_endpoint: string }
+        Returns: undefined
+      }
       crear_granel_stock: {
         Args: { p_tanque_id: Uuid; p_producto_id: Uuid; p_litros: number; p_lote: string }
         Returns: Json
