@@ -30,7 +30,9 @@ vi.mock('../lib/useRealtime', () => ({
     recargar: vi.fn(),
   }),
 }))
-vi.mock('./config/Configuracion', () => ({ Configuracion: () => <p>vista configuración</p> }))
+vi.mock('./config/Configuracion', () => ({
+  Configuracion: ({ soloAvisos }: { soloAvisos?: boolean }) => <p>{soloAvisos ? 'vista avisos' : 'vista configuración'}</p>,
+}))
 vi.mock('./kpis/Kpis', () => ({ Kpis: () => <p>vista kpis</p> }))
 vi.mock('./monitor/Monitor', () => ({ Monitor: () => <p>vista monitor</p> }))
 vi.mock('./NuevaOrden', () => ({ NuevaOrden: () => null }))
@@ -134,14 +136,14 @@ describe('PanelApp en modo encargada', () => {
     expect(screen.queryByRole('link', { name: 'Flujo' })).not.toBeInTheDocument()
   })
 
-  it('al elegirse: barra con su nombre, Cambiar y solo las pestañas Flujo, Planta, Historial y Alertas', async () => {
+  it('al elegirse: barra con su nombre, Cambiar y solo las pestañas Flujo, Planta, Historial, Alertas y Configuración', async () => {
     montar()
     await elegirMarta()
     expect(screen.getByText('Encargada: Marta Sol')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cambiar' })).toBeInTheDocument()
-    expect(screen.getAllByRole('link').map((l) => l.textContent?.replace(/\d+$/, ''))).toEqual(['Flujo', 'Planta', 'Historial', 'Alertas'])
+    expect(screen.getAllByRole('link').map((l) => l.textContent?.replace(/\d+$/, ''))).toEqual(['Flujo', 'Planta', 'Historial', 'Alertas', 'Configuración'])
     expect(screen.getByRole('button', { name: 'Pausa General' })).toBeInTheDocument()
-    for (const no of ['+ Nueva orden', 'KPIs', 'Configuración', 'Monitor', 'Tablet', 'DEMO']) {
+    for (const no of ['+ Nueva orden', 'KPIs', 'Monitor', 'Tablet', 'DEMO']) {
       expect(screen.queryByText(no)).not.toBeInTheDocument()
     }
   })
@@ -151,6 +153,12 @@ describe('PanelApp en modo encargada', () => {
     await elegirMarta()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Cambiar' })))
     expect(screen.getByRole('heading', { name: '¿Quién sos?' })).toBeInTheDocument()
+  })
+
+  it('Configuración de la encargada muestra solo los avisos del dispositivo', async () => {
+    montar('/encargada/config')
+    await elegirMarta()
+    expect(screen.getByText('vista avisos')).toBeInTheDocument()
   })
 
   it('las rutas de administrador no existen: config, kpis y monitor quedan vacías', async () => {

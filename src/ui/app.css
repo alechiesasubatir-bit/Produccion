@@ -95,7 +95,7 @@
 
 .banda-offline {
   position: sticky;
-  top: 60px;
+  top: var(--alto-encabezado, 60px);
   z-index: 4;
   margin: -32px -28px 24px;
   padding: 10px 28px;
@@ -111,7 +111,7 @@
 /* Franja de pausa general y banda sin conexión juntas: una sola caja fija, apiladas. */
 .avisos-fijos {
   position: sticky;
-  top: 60px;
+  top: var(--alto-encabezado, 60px);
   z-index: 4;
   margin: -32px -28px 24px;
 }

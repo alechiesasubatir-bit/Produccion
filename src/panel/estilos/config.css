@@ -115,3 +115,25 @@
   font-size: 14px;
   max-width: 70ch;
 }
+
+/* ---------- Avisos del dispositivo ---------- */
+.config-avisos {
+  max-width: 560px;
+  margin-top: 16px;
+}
+
+.config-avisos p {
+  margin: 0 0 14px;
+  color: var(--tinta-2);
+  line-height: 1.5;
+}
+
+.config-avisos .avisos {
+  justify-content: flex-start;
+}
+
+.config-avisos .avisos-ayuda,
+.config-avisos .avisos-error {
+  right: auto;
+  left: 0;
+}

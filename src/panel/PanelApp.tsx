@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Route, Routes } from 'react-router-dom'
 import { salir, useSesion } from '../auth/useSesion'
 import { BarraDemo } from '../demo/BarraDemo'
@@ -18,7 +18,6 @@ import { Monitor } from './monitor/Monitor'
 import { ModoPanelProvider, type ModoPanel } from './modo'
 import { BotonPausaGeneral, FranjaPausa } from './PausaGeneral'
 import { QuienSoy } from './QuienSoy'
-import { BotonAvisos } from '../ui/BotonAvisos'
 import { Tanques } from './Tanques'
 import { VistaTablet } from './VistaTablet'
 import { PulsoVivo } from '../ui/PulsoVivo'
@@ -32,7 +31,7 @@ const PESTANAS: Pestana[] = [
   { a: '/historial', texto: 'Historial', end: false, enDemo: false, enEncargada: true },
   { a: '/kpis', texto: 'KPIs', end: false, enDemo: true, enEncargada: false },
   { a: '/alertas', texto: 'Alertas', end: false, enDemo: false, enEncargada: true },
-  { a: '/config', texto: 'Configuración', end: false, enDemo: false, enEncargada: false },
+  { a: '/config', texto: 'Configuración', end: false, enDemo: false, enEncargada: true },
   { a: '/monitor', texto: 'Monitor', end: false, enDemo: true, enEncargada: false },
   { a: '/tablet', texto: 'Tablet', end: false, enDemo: true, enEncargada: false },
 ]
@@ -72,6 +71,18 @@ export function PanelApp({
   const alertas = useAlertas()
   useAvisoSonoro(alertas.activas.map((a) => a.id), alertas.cargado)
   const { pausa, recargar: recargarPausa } = usePausaGeneralEnVivo()
+  // En pantallas angostas el encabezado baja a dos renglones: las franjas fijas se pegan debajo de su alto real.
+  const encabezado = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = encabezado.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--alto-encabezado', `${el.offsetHeight}px`))
+    ro.observe(el)
+    return () => {
+      ro.disconnect()
+      document.documentElement.style.removeProperty('--alto-encabezado')
+    }
+  }, [esEncargada && !encargada])
 
   if (esEncargada && !encargada) {
     return <ElegirEncargada onElegir={(o) => setEncargada({ empleado_id: o.empleado_id, nombre: o.nombre })} />
@@ -80,7 +91,7 @@ export function PanelApp({
   return (
     <ModoPanelProvider valor={modo}>
       <div className={`app panel${demo ? ' es-demo' : ''}`}>
-        <header className="encabezado">
+        <header className="encabezado" ref={encabezado}>
           <div className="marca">
             <span className="marca-nombre">Control de Producción</span>
             <nav className="pestanas" aria-label="Secciones del panel">
@@ -102,7 +113,6 @@ export function PanelApp({
             </nav>
           </div>
           <div className="encabezado-derecha">
-            {!demo && <BotonAvisos />}
             {demo ? (
               <BarraDemo />
             ) : esEncargada ? (
@@ -153,7 +163,7 @@ export function PanelApp({
               <>
                 <Route path="historial" element={<Historial />} />
                 <Route path="alertas" element={<Alertas todas={alertas.todas} recargar={alertas.recargar} base={base} />} />
-                {!esEncargada && <Route path="config" element={<Configuracion />} />}
+                <Route path="config" element={<Configuracion soloAvisos={esEncargada} />} />
               </>
             )}
           </Routes>

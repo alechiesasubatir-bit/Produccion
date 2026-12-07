@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { BotonAvisos } from '../../ui/BotonAvisos'
 import { Tanque } from '../../ui/Tanque'
 import { EditorCatalogo, type Campo } from './EditorCatalogo'
 import { Operarias } from './Operarias'
 import { Usuarios } from './Usuarios'
 import { VidaUtil } from './VidaUtil'
 
-type Seccion = 'productos' | 'vencimientos' | 'presentaciones' | 'etiquetas' | 'tanques' | 'operarias' | 'usuarios'
+type Seccion = 'productos' | 'vencimientos' | 'presentaciones' | 'etiquetas' | 'tanques' | 'operarias' | 'usuarios' | 'avisos'
 
 const SECCIONES: { id: Seccion; texto: string }[] = [
   { id: 'productos', texto: 'Productos' },
@@ -15,6 +16,7 @@ const SECCIONES: { id: Seccion; texto: string }[] = [
   { id: 'tanques', texto: 'Tanques' },
   { id: 'operarias', texto: 'Operarias' },
   { id: 'usuarios', texto: 'Usuarios' },
+  { id: 'avisos', texto: 'Avisos' },
 ]
 
 const CAMPOS_PRODUCTO: Campo[] = [
@@ -36,8 +38,32 @@ const CAMPOS_TANQUE: Campo[] = [
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 
-export function Configuracion() {
+// Avisos de este dispositivo: notificaciones push (alertas, Pausa General/Arranque, órdenes
+// terminadas/liberadas) e instalar la app. Es por dispositivo, no por usuario.
+function ConfigAvisos() {
+  return (
+    <section className="config-avisos" aria-label="Avisos">
+      <p>
+        Recibí en este dispositivo las alertas, la Pausa General y el Arranque, y las órdenes terminadas o liberadas, aunque
+        la app esté cerrada. Se activa por dispositivo: hacelo en cada tablet, celular o PC donde los quieras.
+      </p>
+      <BotonAvisos />
+    </section>
+  )
+}
+
+// `soloAvisos`: la tablet de las encargadas no edita catálogos; solo ve los avisos del dispositivo.
+export function Configuracion({ soloAvisos = false }: { soloAvisos?: boolean }) {
   const [seccion, setSeccion] = useState<Seccion>('productos')
+
+  if (soloAvisos) {
+    return (
+      <div className="configuracion">
+        <h1 className="titulo-panel">Configuración</h1>
+        <ConfigAvisos />
+      </div>
+    )
+  }
 
   return (
     <div className="configuracion">
@@ -77,6 +103,7 @@ export function Configuracion() {
       )}
       {seccion === 'operarias' && <Operarias />}
       {seccion === 'usuarios' && <Usuarios />}
+      {seccion === 'avisos' && <ConfigAvisos />}
     </div>
   )
 }

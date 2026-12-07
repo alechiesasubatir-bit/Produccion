@@ -127,7 +127,7 @@
 
 .franja-pausa {
   position: sticky;
-  top: 60px;
+  top: var(--alto-encabezado, 60px);
   z-index: 4;
   margin: -32px -28px 24px;
   padding: 12px 28px;
@@ -393,4 +393,39 @@
   border: 0;
   accent-color: var(--senal);
   cursor: pointer;
+}
+
+/* El encabezado nunca esconde la Pausa General: en pantallas angostas las pestañas se deslizan de costado
+   y la derecha (con el botón) baja a un segundo renglón, siempre visible. */
+.panel .encabezado {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.panel .marca {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.panel .pestanas {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.panel .encabezado-derecha {
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: auto;
+  padding-block: 6px;
+}
+
+.boton-pausa-general {
+  flex: none;
+}
+
+.panel .pestanas .pestana {
+  flex: none;
+  white-space: nowrap;
 }
