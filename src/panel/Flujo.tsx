@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Accion } from '../domain/acciones'
 import { excedidos, excesoDeFila, type ExcesoGranel } from '../domain/alertas'
-import { agruparFlujo, kpisFlujo, type FilaFlujo } from '../domain/flujo'
+import { agruparFlujo, agruparFlujoPorLote, kpisFlujo, type FilaFlujo, type Lote } from '../domain/flujo'
 import { resumenDia } from '../domain/flujoDia'
 import { estacionesDe } from '../domain/linea'
 import type { Estandar } from '../domain/kpis'
@@ -23,6 +23,7 @@ import { LineaProceso } from './linea/LineaProceso'
 import { useModoPanel } from './modo'
 import { NuevaOrden } from './NuevaOrden'
 import { TarjetaFlujo } from './TarjetaFlujo'
+import { TarjetaLote, type LoteAbierto } from './TarjetaLote'
 
 export function Flujo() {
   const modo = useModoPanel()
@@ -33,10 +34,12 @@ export function Flujo() {
   // Lotes cuyos envasados se pasan del granel (036): la alerta abierta es la fuente.
   const alertas = useRealtime('alertas', cargarAlertas, ['alertas'])
   const mapaExcesos = useMemo(() => excedidos(alertas.datos), [alertas.datos])
-  const grupos = useMemo(() => agruparFlujo(flujo.datos), [flujo.datos])
+  // Una tarjeta por lote (envasados y fraccionados del mismo lote); las estaciones siguen contando órdenes.
+  const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(flujo.datos), [flujo.datos])
+  const sueltas = useMemo(() => agruparFlujo(flujo.datos), [flujo.datos])
   const kpis = useMemo(() => kpisFlujo(flujo.datos), [flujo.datos])
   const dia = useMemo(() => resumenDia(flujo.datos), [flujo.datos])
-  const estaciones = useMemo(() => estacionesDe(grupos, dia), [grupos, dia])
+  const estaciones = useMemo(() => estacionesDe(grupos, dia, sueltas), [grupos, dia, sueltas])
   // Un aviso manda acá con ?orden=<entidad>:<id>: se abre el detalle de esa tarjeta y se limpia la URL.
   const [params, setParams] = useSearchParams()
   const [abrirOrden, setAbrirOrden] = useState(() => params.get('orden'))
@@ -90,7 +93,8 @@ export function Flujo() {
       document.removeEventListener('pointerdown', afuera)
     }
   }, [terminadasAbierta])
-  const terminadas = grupos.terminadas
+  // «Últimas terminadas» lista órdenes, no tarjetas: las de un lote van cada una.
+  const terminadas = sueltas.terminadas
   const estacionTerminadas = estaciones.find((e) => e.id === 'terminadas')
 
   const [aviso, setAviso] = useState<string | null>(null)
@@ -148,7 +152,33 @@ export function Flujo() {
     flujo.recargar()
   }
 
+  // Qué lote tiene abierto su detalle (o el de un miembro): vive acá para sobrevivir al cambio de columna.
+  const [loteAbierto, setLoteAbierto] = useState<{ clave: string } & LoteAbierto>()
+  const tarjetaLote = (l: Lote) => {
+    const exceso = excesoDeFila(l.representante, mapaExcesos, flujo.datos)
+    return (
+      <TarjetaLote
+        key={`lote-${l.clave}`}
+        lote={l}
+        nombres={nombres}
+        habilitado={flujo.conectado}
+        cargadoEn={cargadoEn}
+        abrirAlMontar={!!abrirOrden && l.miembros.some((m) => abrirOrden === `${m.entidad}:${m.id}`)}
+        exceso={exceso}
+        pendientes={exceso ? pendientesDe(exceso) : []}
+        onAccion={(m, a) => void accionar(m, a)}
+        onCambio={flujo.recargar}
+        onEditar={esEncargada ? undefined : (m) => setEditando(m.id)}
+        onBorrarExcedidos={exceso ? () => void borrarExcedidos(exceso) : undefined}
+        abierto={loteAbierto?.clave === l.clave ? loteAbierto : null}
+        onAbierto={(a) => setLoteAbierto(a ? { clave: l.clave, ...a } : undefined)}
+      />
+    )
+  }
+
   const tarjeta = (f: FilaFlujo) => {
+    const lote = loteDe.get(f.id)
+    if (lote) return tarjetaLote(lote)
     const exceso = excesoDeFila(f, mapaExcesos, flujo.datos)
     return (
       <TarjetaFlujo

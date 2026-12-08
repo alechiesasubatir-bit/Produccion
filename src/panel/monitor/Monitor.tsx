@@ -1,7 +1,7 @@
 import { LayoutGroup, MotionConfig } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { agruparFlujo, kpisFlujo } from '../../domain/flujo'
+import { agruparFlujo, agruparFlujoPorLote, kpisFlujo } from '../../domain/flujo'
 import { resumenDia } from '../../domain/flujoDia'
 import { estacionesDe } from '../../domain/linea'
 import { ahoraPlanta, horaMontevideo } from '../../lib/hora'
@@ -12,6 +12,7 @@ import { FranjaPausa } from '../PausaGeneral'
 import { KpisFlujo } from '../KpisFlujo'
 import { LineaProceso } from '../linea/LineaProceso'
 import { TarjetaFlujo } from '../TarjetaFlujo'
+import { TarjetaLote } from '../TarjetaLote'
 
 const VISIBLES = 6 // tarjetas por columna debajo de la línea en una TV 16:9; el resto se cuenta
 
@@ -31,11 +32,12 @@ export function Monitor({ salir }: { salir: string }) {
   const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles'])
   const operarias = useRealtime('v_operarias', cargarOperarias, ['operarias'])
   const nombres = useMemo(() => new Map(operarias.datos.map((o) => [o.empleado_id, o.nombre])), [operarias.datos])
-  const grupos = useMemo(() => agruparFlujo(flujo.datos), [flujo.datos])
+  const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(flujo.datos), [flujo.datos])
+  const sueltas = useMemo(() => agruparFlujo(flujo.datos), [flujo.datos])
   const kpis = useMemo(() => kpisFlujo(flujo.datos), [flujo.datos])
   const dia = useMemo(() => resumenDia(flujo.datos), [flujo.datos])
   // la TV no lleva la fila de estaciones ni Terminadas hoy (LineaProceso no la dibuja): solo las cuatro columnas
-  const estaciones = useMemo(() => estacionesDe(grupos, dia), [grupos, dia])
+  const estaciones = useMemo(() => estacionesDe(grupos, dia, sueltas), [grupos, dia, sueltas])
   const cargadoEn = useMemo(() => Date.now(), [flujo.datos])
   const hora = useHora()
   const pausa = usePausaGeneral()
@@ -79,17 +81,32 @@ export function Monitor({ salir }: { salir: string }) {
             conEstaciones={false}
             cargado={flujo.cargado}
             limite={VISIBLES}
-            tarjeta={(f) => (
-              <TarjetaFlujo
-                key={`${f.entidad}-${f.id}`}
-                fila={f}
-                nombres={nombres}
-                habilitado={false}
-                cargadoEn={cargadoEn}
-                soloLectura
-                onAccion={sinAccion}
-              />
-            )}
+            tarjeta={(f) => {
+              const lote = loteDe.get(f.id)
+              if (lote)
+                return (
+                  <TarjetaLote
+                    key={`lote-${lote.clave}`}
+                    lote={lote}
+                    nombres={nombres}
+                    habilitado={false}
+                    cargadoEn={cargadoEn}
+                    soloLectura
+                    onAccion={sinAccion}
+                  />
+                )
+              return (
+                <TarjetaFlujo
+                  key={`${f.entidad}-${f.id}`}
+                  fila={f}
+                  nombres={nombres}
+                  habilitado={false}
+                  cargadoEn={cargadoEn}
+                  soloLectura
+                  onAccion={sinAccion}
+                />
+              )
+            }}
           />
         </LayoutGroup>
       </div>

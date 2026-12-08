@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agruparFlujo, COLUMNAS, columnaFlujo, esperandoFabricacion, kpisFlujo, type FilaFlujo } from './flujo'
+import { agruparFlujo, agruparFlujoPorLote, COLUMNAS, columnaFlujo, esperandoFabricacion, kpisFlujo, lotesFlujo, type FilaFlujo } from './flujo'
 
 let n = 0
 export function fila(over: Partial<FilaFlujo> = {}): FilaFlujo {
@@ -129,5 +129,50 @@ describe('esperando fabricación', () => {
   })
   it('kpisFlujo no los cuenta', () => {
     expect(kpisFlujo([espera(), espera()])).toEqual({ cola: 0, fabricando: 0, envasando: 0, litrosHoy: 0, kilosHoy: 0 })
+  })
+})
+
+describe('lotes (envasados y fraccionados del mismo lote en una tarjeta)', () => {
+  const env = (over: Partial<FilaFlujo>) =>
+    fila({ entidad: 'envasado', fabricacion_id: 'F1', producto: 'Pino', lote: '135', descripcion: 'Pino x 10 L', cantidad: 10, ...over })
+  const fra = (over: Partial<FilaFlujo>) => fila({ entidad: 'fraccionado', producto: 'Soda', lote: 'L7', ...over })
+
+  it('3 envasados de la misma fabricación: un lote en Envasando, representado por el activo', () => {
+    const a = env({ estado: 'cola' })
+    const b = env({ estado: 'activo' })
+    const c = env({ estado: 'cola' })
+    const [lote] = [...lotesFlujo([a, b, c]).values()]
+    expect(lote.miembros.map((m) => m.id)).toEqual([a.id, b.id, c.id])
+    expect(lote.columna).toBe('envasando')
+    expect(lote.representante.id).toBe(b.id)
+    expect(lote.titulo).toBe('Lote 135 · Pino')
+  })
+  it('todos en cola → Para envasar; todos terminados → Terminadas', () => {
+    expect([...lotesFlujo([env({ estado: 'cola' }), env({ estado: 'cola' })]).values()][0].columna).toBe('para_envasar')
+    expect([...lotesFlujo([env({ estado: 'finalizado' }), env({ estado: 'finalizado' })]).values()][0].columna).toBe('terminadas')
+  })
+  it('un solo envasado no es lote', () => {
+    expect(lotesFlujo([env({ fabricacion_id: 'F2' })]).size).toBe(0)
+  })
+  it('fraccionados: mismo lote y producto agrupan; otro producto o sin lote, no', () => {
+    const [l] = [...lotesFlujo([fra({}), fra({ estado: 'activo' })]).values()]
+    expect(l.columna).toBe('fraccionado')
+    expect(lotesFlujo([fra({}), fra({ producto: 'Otra' })]).size).toBe(0)
+    expect(lotesFlujo([fra({ lote: null }), fra({ lote: null })]).size).toBe(0)
+  })
+  it('envasados esperando fabricación no se agrupan', () => {
+    expect(lotesFlujo([env({ fabricacion_id: null }), env({ fabricacion_id: null })]).size).toBe(0)
+  })
+  it('agruparFlujoPorLote: el lote aparece una vez, en su columna; loteDe indexa a todos los miembros', () => {
+    const fab = fila({ id: 'F1', estado: 'para_envasar' })
+    const a = env({ estado: 'cola' })
+    const b = env({ estado: 'cola' })
+    const r = agruparFlujoPorLote([fab, a, b])
+    expect(r.grupos.para_envasar.map((f) => f.id)).toEqual([fab.id, a.id])
+    expect(r.loteDe.get(b.id)).toBe(r.loteDe.get(a.id))
+    // un miembro pasa a activo: el lote se mueve a Envasando sin duplicarse
+    const r2 = agruparFlujoPorLote([fab, a, { ...b, estado: 'activo' }])
+    expect(r2.grupos.para_envasar.map((f) => f.id)).toEqual([fab.id])
+    expect(r2.grupos.envasando.map((f) => f.id)).toEqual([b.id])
   })
 })

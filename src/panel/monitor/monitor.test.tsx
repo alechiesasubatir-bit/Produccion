@@ -131,3 +131,23 @@ describe('Monitor (TV)', () => {
     expect(pantallaCompleta).toHaveBeenCalled()
   })
 })
+
+describe('Monitor: una tarjeta por lote', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('dos envasados de la misma fabricación van en una tarjeta, sin botón para abrir', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
+    m.tanques = []
+    m.flujo = [
+      fila({ id: 'F9', estado: 'para_envasar', lote: '135', producto: 'Pino' }),
+      fila({ entidad: 'envasado', id: 'V1', estado: 'activo', fabricacion_id: 'F9', producto: 'Pino', lote: '135', descripcion: 'Pino x 10 L', cantidad: 135 }),
+      fila({ entidad: 'envasado', id: 'V2', estado: 'activo', fabricacion_id: 'F9', producto: 'Pino', lote: '135', descripcion: 'Pino x 5 L', cantidad: 40 }),
+    ]
+    montar()
+    const lote = screen.getByRole('article', { name: 'Lote 135 · Pino' })
+    expect(within(lote).getByText('Pino x 10 L · 135')).toBeInTheDocument()
+    expect(within(lote).getByText('Pino x 5 L · 40')).toBeInTheDocument()
+    expect(screen.queryByRole('article', { name: 'Pino x 10 L · 135' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Ver detalle de Lote/ })).not.toBeInTheDocument()
+  })
+})
+

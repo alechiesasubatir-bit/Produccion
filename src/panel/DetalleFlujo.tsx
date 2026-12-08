@@ -10,6 +10,8 @@ import { etapasDe } from '../domain/etapas'
 import { Chip } from '../ui/Chip'
 import { Etapas } from '../ui/Etapas'
 import { Tanque } from '../ui/Tanque'
+import { porOperaria as reglaPorOperaria } from './accionesOrden'
+import { AvisoGranel } from './AvisoGranel'
 import { ControlesOrden } from './ControlesOrden'
 import { useGestionOperarias } from './GestionOperarias'
 import { useIniciarFabricacion } from './IniciarFabricacion'
@@ -28,9 +30,6 @@ const chipDe = (f: FilaFlujo) => (f.entidad === 'fraccionado' && f.estado === 'a
 
 // Todo lo de una orden del flujo: datos, acciones, envasados cargados, operarias, MP y control.
 // La tarjeta queda chica; esto se abre al tocarla.
-// Hasta 3 decimales, sin ceros de más (105, 2.5).
-const numeroCorto = (n: number) => String(Math.round(n * 1000) / 1000)
-
 export function DetalleFlujo({
   fila,
   envasados,
@@ -70,7 +69,6 @@ export function DetalleFlujo({
   onBorrarExcedidos?: () => void
   onCerrar: () => void
 }) {
-  const [confirmandoBorrar, setConfirmandoBorrar] = useState(false)
   const [confirmando, setConfirmando] = useState<Accion | null>(null)
   // La encargada maneja envasados y fraccionados; crear, editar, cancelar y controlar es del administrador.
   const modo = useModoPanel()
@@ -105,11 +103,7 @@ export function DetalleFlujo({
   })
   const enMarcha = esOperaria && (fila.estado === 'activo' || fila.estado === 'pausado')
   const botonesPropios = acciones.filter((a) => !(esOperaria && a === 'iniciar') && !(sinTanque && a === 'iniciar'))
-  // Quien no es encargada pausa y reanuda por el panel (sin operaria); finalizar con operarias pide sus cantidades.
-  // Reanudar va siempre por una operaria: si quedó sin nadie (033) se elige quién lo retoma.
-  const porOperaria = (a: Accion) =>
-    esOperaria &&
-    (a === 'finalizar' ? activas.length > 0 || esEncargada : a === 'reanudar' ? esEncargada || activas.length === 0 : esEncargada && a === 'pausar')
+  const porOperaria = (a: Accion) => reglaPorOperaria({ entidad: fila.entidad, accion: a, activas: activas.length, esEncargada })
 
   const tocar = (a: Accion) => {
     // fabricación: iniciar, o reanudar una que quedó sin nadie, pide la fabricante (031/033)
@@ -208,38 +202,7 @@ export function DetalleFlujo({
       {!habilitado && <p className="df-aviso">Sin conexión: las acciones vuelven cuando se reconecte.</p>}
 
       {exceso && (
-        <div className="df-granel" role="alert">
-          <p>{exceso.texto}</p>
-          {onBorrarExcedidos &&
-            (confirmandoBorrar ? (
-              <section role="alertdialog" aria-label="Borrar envasados" className="df-granel-confirmar">
-                <p>Se borran los envasados de este lote que todavía no empezaron:</p>
-                {pendientes.length > 0 && (
-                  <ul>
-                    {pendientes.map((p) => (
-                      <li key={p.id}>{`${p.cantidad ?? 0} × ${p.presentacion ?? ''}`}</li>
-                    ))}
-                  </ul>
-                )}
-                {pendientes.length > 0 && (
-                  <p>{`Total: ${numeroCorto(pendientes.reduce((a, p) => a + (p.cantidad ?? 0) * (p.peso_presentacion ?? 0), 0))} ${unidadDeProducto(fila.producto_tipo)}`}</p>
-                )}
-                <p>Después hay que cargar el envasado correcto.</p>
-                <span className="df-granel-botones">
-                  <button type="button" className="boton-mini confirmar" disabled={!habilitado} onClick={onBorrarExcedidos}>
-                    Borrar
-                  </button>
-                  <button type="button" className="boton-mini" onClick={() => setConfirmandoBorrar(false)}>
-                    No
-                  </button>
-                </span>
-              </section>
-            ) : (
-              <button type="button" className="boton-mini" disabled={!habilitado} onClick={() => setConfirmandoBorrar(true)}>
-                Borrar envasados sin iniciar
-              </button>
-            ))}
-        </div>
+        <AvisoGranel texto={exceso.texto} pendientes={pendientes} unidad={unidadDeProducto(fila.producto_tipo)} habilitado={habilitado} onBorrar={onBorrarExcedidos} />
       )}
 
       {avisoInicio && (

@@ -42,7 +42,16 @@ function medidas(ordenes: FilaFlujo[]): string {
 }
 const enMarchaDe = (ordenes: FilaFlujo[]) => ordenes.filter((o) => o.corriendo).length
 
-export function estacionesDe(grupos: Record<Columna, FilaFlujo[]>, dia: ResumenDia): Estacion[] {
+// `grupos` da las tarjetas (con lotes, una por lote); `conteo` (las órdenes sueltas) da los números de la
+// estación. Sin `conteo` cuenta las tarjetas.
+export function estacionesDe(grupos: Record<Columna, FilaFlujo[]>, dia: ResumenDia, conteo?: Record<Columna, FilaFlujo[]>): Estacion[] {
+  const tarjetas = armarEstaciones(grupos, dia)
+  if (!conteo) return tarjetas
+  const numeros = armarEstaciones(conteo, dia)
+  return tarjetas.map((e, i) => ({ ...e, cantidad: numeros[i].cantidad, dato: numeros[i].dato, enMarcha: numeros[i].enMarcha }))
+}
+
+function armarEstaciones(grupos: Record<Columna, FilaFlujo[]>, dia: ResumenDia): Estacion[] {
   const fabricando = grupos.fabricando
   const listas = grupos.para_envasar
   return ESTACIONES.map((e) => {

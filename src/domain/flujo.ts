@@ -70,3 +70,73 @@ export function kpisFlujo(filas: FilaFlujo[]): KpisDelFlujo {
   }
   return k
 }
+
+// ---------- una tarjeta por lote (envasados y fraccionados) ----------
+
+export type Lote = {
+  clave: string
+  entidad: 'envasado' | 'fraccionado'
+  /** Por orden de carga. */
+  miembros: FilaFlujo[]
+  /** El miembro que lo ubica en la línea: ocupa su lugar en la columna. */
+  representante: FilaFlujo
+  columna: Columna
+  titulo: string
+}
+
+const loteDeFila = (f: FilaFlujo) => f.lote_doc ?? f.lote
+
+// Envasados de la misma fabricación (mismo granel y lote); fraccionados con el mismo lote y producto.
+// Los envasados esperando fabricación y los fraccionados sin lote no se agrupan.
+function claveLote(f: FilaFlujo): string | null {
+  if (f.entidad === 'envasado') return f.fabricacion_id ? `env:${f.fabricacion_id}` : null
+  if (f.entidad === 'fraccionado') {
+    const lote = loteDeFila(f)
+    return lote ? `fra:${lote}:${f.producto ?? ''}` : null
+  }
+  return null
+}
+
+const ACTIVOS = ['activo', 'pausado']
+
+/** Lotes de 2 o más órdenes, por clave. */
+export function lotesFlujo(filas: FilaFlujo[]): Map<string, Lote> {
+  const porClave = new Map<string, FilaFlujo[]>()
+  for (const f of filas) {
+    const k = claveLote(f)
+    if (k) porClave.set(k, [...(porClave.get(k) ?? []), f])
+  }
+  const lotes = new Map<string, Lote>()
+  for (const [clave, filasLote] of porClave) {
+    if (filasLote.length < 2) continue
+    const miembros = [...filasLote].sort((a, b) => a.created_at.localeCompare(b.created_at))
+    const entidad = miembros[0].entidad as Lote['entidad']
+    const activo = miembros.find((m) => ACTIVOS.includes(m.estado))
+    const enCola = miembros.find((m) => m.estado === 'cola')
+    const representante = activo ?? enCola ?? miembros[0]
+    const columna: Columna =
+      !activo && !enCola ? 'terminadas' : entidad === 'fraccionado' ? 'fraccionado' : activo ? 'envasando' : 'para_envasar'
+    const lote = loteDeFila(miembros[0])
+    const producto = miembros[0].producto ?? (entidad === 'envasado' ? 'Envasado' : 'Fraccionado')
+    lotes.set(clave, { clave, entidad, miembros, representante, columna, titulo: lote ? `Lote ${lote} · ${producto}` : producto })
+  }
+  return lotes
+}
+
+/** Como agruparFlujo, pero cada lote aparece una sola vez (su representante) en su columna. */
+export function agruparFlujoPorLote(filas: FilaFlujo[]): {
+  grupos: Record<Columna, FilaFlujo[]>
+  lotes: Map<string, Lote>
+  loteDe: Map<string, Lote>
+} {
+  const lotes = lotesFlujo(filas)
+  const loteDe = new Map<string, Lote>()
+  for (const l of lotes.values()) for (const m of l.miembros) loteDe.set(m.id, l)
+  const visibles = filas.filter((f) => {
+    const l = loteDe.get(f.id)
+    return !l || l.representante.id === f.id
+  })
+  // El representante es el miembro que define la columna, así que agruparFlujo ya lo ubica bien.
+  const grupos = agruparFlujo(visibles)
+  return { grupos, lotes, loteDe }
+}

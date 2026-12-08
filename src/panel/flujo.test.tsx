@@ -555,7 +555,8 @@ describe('Flujo: envasados que se pasan del granel (036)', () => {
   it('la fabricación y sus envasados muestran «No coincide con el granel»', () => {
     armar()
     render(<MemoryRouter><Flujo /></MemoryRouter>)
-    expect(screen.getAllByText('No coincide con el granel')).toHaveLength(3)
+    // la fabricación y la tarjeta del lote (sus dos envasados van juntos)
+    expect(screen.getAllByText('No coincide con el granel')).toHaveLength(2)
   })
 
   it('sin alerta no hay chip', () => {
@@ -594,8 +595,9 @@ describe('Flujo: envasados que se pasan del granel (036)', () => {
         </ModoPanelProvider>
       </MemoryRouter>,
     )
-    const tarjeta = screen.getAllByRole('article').find((a) => /5 L/.test(a.getAttribute('aria-label') ?? ''))!
-    const dialogo = await abrir(tarjeta)
+    const tarjeta = screen.getByRole('article', { name: 'Lavandina' })
+    await act(async () => fireEvent.click(within(tarjeta).getByRole('button', { name: 'Ver detalle de Lavandina' })))
+    const dialogo = screen.getByRole('dialog', { name: 'Detalle del Lavandina' })
     await act(async () => fireEvent.click(within(dialogo).getByRole('button', { name: 'Borrar envasados sin iniciar' })))
     await act(async () => fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Borrar envasados' })).getByRole('button', { name: 'Borrar' })))
     expect(m.borrarEnvasadosExcedidos).toHaveBeenCalledWith({ entidad: 'fabricacion', id: 'FX', registra: 'E4' })
@@ -606,10 +608,91 @@ describe('Flujo: envasados que se pasan del granel (036)', () => {
     armar()
     m.borrarEnvasadosExcedidos.mockResolvedValue({ ok: false, codigo: 'SIN_EXCESO', texto: 'Ya está corregido.' })
     render(<MemoryRouter><Flujo /></MemoryRouter>)
-    const tarjeta = screen.getAllByRole('article').find((a) => /5 L/.test(a.getAttribute('aria-label') ?? ''))!
-    const dialogo = await abrir(tarjeta)
+    const tarjeta = screen.getByRole('article', { name: 'Lavandina' })
+    await act(async () => fireEvent.click(within(tarjeta).getByRole('button', { name: 'Ver detalle de Lavandina' })))
+    const dialogo = screen.getByRole('dialog', { name: 'Detalle del Lavandina' })
     await act(async () => fireEvent.click(within(dialogo).getByRole('button', { name: 'Borrar envasados sin iniciar' })))
     await act(async () => fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Borrar envasados' })).getByRole('button', { name: 'Borrar' })))
     expect(screen.getByText('Ya está corregido.')).toBeInTheDocument()
   })
 })
+
+describe('Flujo: una tarjeta por lote', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    m.alertas = []
+  })
+  const lote = (estados: FilaFlujo['estado'][]) => {
+    const fab = fila({ id: 'FL', estado: 'para_envasar', lote: '135', producto: 'Pino', litros: 2000 })
+    const envs = estados.map((estado, i) =>
+      fila({ entidad: 'envasado', id: `VL${i}`, estado, fabricacion_id: 'FL', producto: 'Pino', lote: '135', descripcion: `Pino x ${i + 1} L`, cantidad: 10, presentacion: `${i + 1} L`, peso_presentacion: i + 1 }),
+    )
+    return [fab, ...envs]
+  }
+
+  it('3 envasados del mismo lote: una sola tarjeta y la estación sigue contando 3', () => {
+    m.filas = lote(['activo', 'activo', 'activo'])
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(screen.getAllByRole('article', { name: 'Lote 135 · Pino' })).toHaveLength(1)
+    expect(screen.queryByRole('article', { name: 'Pino x 1 L · 10' })).not.toBeInTheDocument()
+    expect(document.querySelector('.estacion-envasado .estacion-n')).toHaveTextContent('3')
+  })
+
+  it('?orden= de un miembro abre el detalle del lote', () => {
+    m.filas = lote(['cola', 'cola'])
+    render(<MemoryRouter initialEntries={['/panel?orden=envasado:VL1']}><Flujo /></MemoryRouter>)
+    expect(screen.getByRole('dialog', { name: /^Detalle del Lote 135/ })).toBeInTheDocument()
+  })
+
+  it('con exceso de granel la tarjeta del lote lleva el chip y su detalle ofrece borrar', async () => {
+    m.filas = lote(['cola', 'cola'])
+    m.alertas = [{ id: 'al', tipo: 'granel_excedido', entidad: 'fabricacion', entidad_id: 'FL', texto: 'se pasa', creada: '2026-12-08T10:00:00Z', leida: false, pospuesta_hasta: null }]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const t = screen.getByRole('article', { name: 'Lote 135 · Pino' })
+    expect(within(t).getByText('No coincide con el granel')).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(t).getByRole('button', { name: /^Ver detalle de Lote/ })))
+    expect(screen.getByRole('button', { name: 'Borrar envasados sin iniciar' })).toBeInTheDocument()
+  })
+
+  it('un miembro que arranca mueve el lote sin duplicarlo', () => {
+    m.filas = lote(['cola', 'cola'])
+    const v = render(<MemoryRouter><Flujo /></MemoryRouter>)
+    m.filas = lote(['cola', 'activo'])
+    v.rerender(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(screen.getAllByRole('article', { name: 'Lote 135 · Pino' })).toHaveLength(1)
+  })
+})
+
+describe('Flujo por lote: arreglos de la revisión', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
+  })
+  afterEach(() => vi.unstubAllGlobals())
+  const lote = (estados: FilaFlujo['estado'][]) => [
+    fila({ id: 'FR', estado: 'para_envasar', lote: '200', producto: 'Pino', litros: 2000 }),
+    ...estados.map((estado, i) =>
+      fila({ entidad: 'envasado', id: `VR${i}`, estado, fabricacion_id: 'FR', producto: 'Pino', lote: '200', descripcion: `Pino x ${i + 1} L`, cantidad: 10, presentacion: `${i + 1} L`, peso_presentacion: i + 1, fin: estado === 'finalizado' ? new Date().toISOString() : null }),
+    ),
+  ]
+
+  it('«Últimas terminadas» cuenta cada orden terminada, aunque vayan juntas en una tarjeta', () => {
+    m.filas = lote(['finalizado', 'finalizado', 'finalizado'])
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const panel = screen.getByRole('region', { name: 'Últimas terminadas' })
+    expect(within(panel).getByText('3', { selector: '.hoy-contador' })).toBeInTheDocument()
+  })
+
+  it('el detalle del lote sigue abierto cuando el lote cambia de columna', async () => {
+    m.filas = lote(['cola', 'cola'])
+    const v = render(<MemoryRouter><Flujo /></MemoryRouter>)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Ver detalle de Lote 200 · Pino' })))
+    expect(screen.getByRole('dialog', { name: 'Detalle del Lote 200 · Pino' })).toBeInTheDocument()
+    m.filas = lote(['activo', 'cola'])
+    v.rerender(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(screen.getByRole('dialog', { name: 'Detalle del Lote 200 · Pino' })).toBeInTheDocument()
+  })
+})
+

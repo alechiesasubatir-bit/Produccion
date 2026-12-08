@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agruparFlujo, type FilaFlujo } from './flujo'
+import { agruparFlujo, agruparFlujoPorLote, type FilaFlujo } from './flujo'
 import { resumenDia } from './flujoDia'
 import { estacionesDe } from './linea'
 
@@ -99,5 +99,20 @@ describe('estacionesDe', () => {
     )
     expect(t).toMatchObject({ cantidad: 2, dato: '4.800 L · 1.240 u', enMarcha: false })
     expect(de([], 'terminadas').dato).toBe('0 L · 0 u')
+  })
+})
+
+describe('estacionesDe con conteo (lotes)', () => {
+  it('las tarjetas son lotes pero la estación cuenta órdenes', () => {
+    const filas = [
+      fila({ entidad: 'envasado', estado: 'activo', fabricacion_id: 'F1', corriendo: true }),
+      fila({ entidad: 'envasado', estado: 'activo', fabricacion_id: 'F1', corriendo: true }),
+      fila({ entidad: 'envasado', estado: 'activo', fabricacion_id: 'F1', corriendo: true }),
+    ]
+    const { grupos } = agruparFlujoPorLote(filas)
+    const env = estacionesDe(grupos, resumenDia(filas), agruparFlujo(filas)).find((e) => e.id === 'envasado')!
+    expect(env.ordenes).toHaveLength(1)
+    expect(env.cantidad).toBe(3)
+    expect(env.dato).toBe('3 en marcha')
   })
 })
