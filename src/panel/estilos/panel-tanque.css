@@ -5,7 +5,7 @@
 @media screen {
   /* arriba el tanque y sus datos con el QR a la derecha; abajo, a todo el ancho, acciones, MP y recorrido */
   .detalle-tanque {
-    top: 76px;
+    top: calc(var(--alto-encabezado, 60px) + 16px);
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-auto-flow: row dense;

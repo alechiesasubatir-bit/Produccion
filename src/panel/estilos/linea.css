@@ -157,7 +157,7 @@
   --etapa-tinta: var(--etapa-terminada-tinta);
   --ancho-cajon: min(360px, calc(100vw - 60px));
   position: fixed;
-  top: 76px;
+  top: calc(var(--alto-encabezado, 60px) + 16px);
   right: 0;
   bottom: 16px;
   z-index: 20;

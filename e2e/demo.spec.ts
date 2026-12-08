@@ -389,3 +389,21 @@ test('demo: la última deja un fraccionado sin terminar (declara en u) y otra lo
   await page.keyboard.press('Escape')
   await expect(laTarjeta().getByText('Sin nadie: asigná quién sigue')).toHaveCount(0)
 })
+
+test('la lengüeta de Terminadas no tapa «+ Nueva orden»', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('demo')
+  const boton = (await page.getByRole('button', { name: '+ Nueva orden' }).boundingBox())!
+  const leng = (await page.getByRole('button', { name: /Terminadas hoy/ }).boundingBox())!
+  const seTocan = boton.x + boton.width > leng.x && boton.y < leng.y + leng.height && boton.y + boton.height > leng.y
+  expect(seTocan).toBe(false)
+})
+
+test('Planta: el nombre del producto de cada tanque se lee entero', async ({ page }) => {
+  await page.goto('demo/tanques')
+  const nombre = page.locator('.col-tanque-producto').first()
+  await nombre.waitFor()
+  expect(await nombre.evaluate((e) => getComputedStyle(e).textOverflow)).not.toBe('ellipsis')
+  expect(await nombre.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+})
+

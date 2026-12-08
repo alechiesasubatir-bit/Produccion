@@ -29,7 +29,10 @@ for (const [ancho, alto] of [[1229, 600], [1366, 768]]) {
     await expect(panel.getByText('Recorrido')).toBeVisible()
     await page.waitForTimeout(600)
     const medida = await panel.evaluate((e) => ({ contenido: e.scrollHeight, visible: e.clientHeight, abajo: e.getBoundingClientRect().bottom }))
-    expect(medida.contenido).toBeLessThanOrEqual(medida.visible)
+    // el panel arranca debajo del encabezado; el de la demo es más alto que el real (60 px) por sus
+    // controles: lo que tiene de más no cuenta contra el panel
+    const deMas = await page.evaluate(() => (document.querySelector('.encabezado')?.getBoundingClientRect().height ?? 60) - 60)
+    expect(medida.contenido).toBeLessThanOrEqual(medida.visible + Math.max(0, deMas))
     expect(medida.abajo).toBeLessThanOrEqual(alto)
   })
 }

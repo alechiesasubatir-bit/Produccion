@@ -228,6 +228,22 @@
   box-shadow: var(--sombra);
 }
 
+/* Cada parte en su lugar fijo (no por orden de aparición): si no, una pieza de más (vencimiento, etiqueta,
+   rechazo) corre los botones a la primera columna y el título queda apretado contra la derecha. */
+.tarjeta-tarea > .tanque { grid-column: 1; grid-row: 1; }
+.tarjeta-tarea > .tarea-info { grid-column: 2; grid-row: 1; }
+.tarjeta-tarea > .cronometro { grid-column: 3; grid-row: 1; }
+.tarjeta-tarea > .tarea-acciones { grid-column: 4; grid-row: 1; }
+.tarjeta-tarea > .tarea-rechazo,
+.tarjeta-tarea > .tarea-etiqueta,
+.tarjeta-tarea > .tarea-vencimiento { grid-column: 2 / -1; }
+/* Con más de un botón (la orden ya es tuya: Pausar · Finalizar · Dejar…) van en su propia fila, a la
+   derecha, para que el título tenga todo el ancho. Lo mismo en la tablet en vertical. */
+.tarjeta-tarea:has(.tarea-acciones > .accion + .accion) > .tarea-acciones { grid-column: 1 / -1; grid-row: auto; }
+@media (max-width: 900px) {
+  .tarjeta-tarea > .tarea-acciones { grid-column: 1 / -1; grid-row: auto; }
+}
+
 .tarea-info {
   display: flex;
   flex-direction: column;
@@ -387,10 +403,9 @@
   text-align: right;
 }
 
+/* La operaria tiene que leer el nombre entero de la MP (en vertical no entra en una línea). */
 .mp-descripcion {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .mp-lote {

@@ -7,6 +7,8 @@
   align-items: flex-end;
   gap: 36px;
   margin-bottom: 24px;
+  /* lugar para la lengüeta fija de «Terminadas hoy» (borde derecho): si no, tapa «+ Nueva orden» */
+  padding-right: 40px;
 }
 
 .flujo-barra .titulo-panel {

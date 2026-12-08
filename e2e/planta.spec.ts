@@ -45,6 +45,24 @@ test('fabricación con fórmula: Finalizar bloqueado hasta completar lote y pesa
   await expect(finalizar).toBeDisabled()
   await expect(mias.getByText('Faltan 4 MP por completar.')).toBeVisible()
   await page.screenshot({ path: 'test-results/planta-mp-1180.png', fullPage: true })
+  // el título va al lado del tanque, entero en una línea (no apretado contra la derecha)
+  const tarjeta = mias.getByRole('article').first()
+  const caja = (await tarjeta.boundingBox())!
+  const titulo = (await tarjeta.locator('.tarea-titulo').boundingBox())!
+  expect(titulo.x - caja.x).toBeLessThan(160)
+  expect(titulo.height).toBeLessThan(40)
+  // en vertical también
+  await page.setViewportSize({ width: 820, height: 1180 })
+  const caja2 = (await tarjeta.boundingBox())!
+  const titulo2 = (await tarjeta.locator('.tarea-titulo').boundingBox())!
+  expect(titulo2.x - caja2.x).toBeLessThan(160)
+  expect(titulo2.height).toBeLessThan(40)
+  // los nombres de las MP se leen enteros (sin «…»)
+  const desc = mias.locator('.mp-descripcion').first()
+  expect(await desc.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+  expect(await desc.evaluate((e) => getComputedStyle(e).textOverflow)).not.toBe('ellipsis')
+  await page.screenshot({ path: 'test-results/planta-mp-820.png', fullPage: true })
+  await page.setViewportSize({ width: 1180, height: 820 })
 
   for (const [i, mp] of MP_BACTIPRO.entries()) {
     await mias.getByLabel(`Lote de ${mp.codigo}`).fill(`L${i + 1}-2026`)
@@ -100,6 +118,11 @@ test('parámetros de liberación: tilde → pH/densidad/viscosidad/OK → Aproba
 
   const grupo = page.getByRole('region', { name: 'Parámetros de liberación' })
   await expect(grupo.getByText('Intento 1')).toBeVisible()
+  // la tarjeta en liberación también tiene el título al lado del tanque
+  const tarjeta = grupo.getByRole('article').first()
+  const caja = (await tarjeta.boundingBox())!
+  expect((await tarjeta.locator('.tarea-titulo').boundingBox())!.x - caja.x).toBeLessThan(160)
+  await page.screenshot({ path: 'test-results/planta-en-control-1180.png', fullPage: true })
   await grupo.getByRole('button', { name: 'Parámetros de liberación' }).click()
 
   await expect(page.getByRole('heading', { name: '¿Quién controla?' })).toHaveCount(0)

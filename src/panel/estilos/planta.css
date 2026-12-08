@@ -8,7 +8,8 @@
 
 .tanques > .detalle-tanque {
   position: fixed;
-  top: 76px;
+  /* debajo del encabezado real (cambia de alto si sus botones saltan de línea) */
+  top: calc(var(--alto-encabezado, 60px) + 16px);
   right: 24px;
   bottom: 16px;
   z-index: 6;
@@ -23,7 +24,7 @@
 
 /* con la planta en pausa, la franja (pegada arriba) queda a la vista: el detalle empieza debajo */
 body:has(.franja-pausa) .tanques > .detalle-tanque {
-  top: 124px;
+  top: calc(var(--alto-encabezado, 60px) + 64px);
 }
 
 .sinoptico {
@@ -140,13 +141,17 @@ body:has(.franja-pausa) .tanques > .detalle-tanque {
   font-weight: 600;
 }
 
-.col-tanque-producto,
 .col-tanque-operarias,
 .col-tanque-litros {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* el nombre del producto se lee entero: salta de línea en vez de cortarse */
+.col-tanque-producto {
+  overflow-wrap: anywhere;
 }
 
 .col-tanque-producto {
