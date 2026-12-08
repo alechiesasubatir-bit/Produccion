@@ -355,7 +355,7 @@ export type Database = {
       alertas: Tabla<
         {
           id: Uuid
-          tipo: 'exceso_9h' | 'desvio_estandar' | 'pausa_larga' | 'falta_envasado' | 'sin_operaria' | 'sin_control'
+          tipo: 'exceso_9h' | 'desvio_estandar' | 'pausa_larga' | 'falta_envasado' | 'sin_operaria' | 'sin_control' | 'granel_excedido'
           entidad: EntidadEvento | null
           entidad_id: Uuid | null
           texto: string
@@ -616,6 +616,11 @@ export type Database = {
       }
       verificar_tanque_limpio: {
         Args: { p_fab: Uuid; p_empleado: Uuid }
+        Returns: Json
+      }
+      /** Borra los envasados sin iniciar de un lote que se pasa del granel (036). Admin o encargada. */
+      borrar_envasados_excedidos: {
+        Args: { p_entidad: string; p_id: Uuid; p_registra?: Uuid }
         Returns: Json
       }
       /** Notificaciones push (035): registra / quita este dispositivo del usuario (panel o encargada). */

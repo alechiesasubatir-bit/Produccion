@@ -2,14 +2,16 @@ import { LayoutGroup, MotionConfig } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Accion } from '../domain/acciones'
+import { excedidos, excesoDeFila, type ExcesoGranel } from '../domain/alertas'
 import { agruparFlujo, kpisFlujo, type FilaFlujo } from '../domain/flujo'
 import { resumenDia } from '../domain/flujoDia'
 import { estacionesDe } from '../domain/linea'
 import type { Estandar } from '../domain/kpis'
 import { proyeccionEnvasado, proyeccionFabricacion } from '../domain/proyecciones'
-import { accionPanel, ordenarCola } from '../lib/acciones'
+import { accionPanel, borrarEnvasadosExcedidos, ordenarCola } from '../lib/acciones'
 import { useRealtime } from '../lib/useRealtime'
 import { useTanques } from '../pages/ParedTanques'
+import { cargarAlertas } from './alertas/datosAlertas'
 import { cargarFlujo, cargarOperarias } from './datosFlujo'
 import { cargarEstandares } from './historial/datosHistorial'
 import { EditarEnvasado } from './EditarEnvasado'
@@ -28,6 +30,9 @@ export function Flujo() {
   const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles'])
   const operarias = useRealtime('v_operarias', cargarOperarias, ['operarias'])
   const nombres = useMemo(() => new Map(operarias.datos.map((o) => [o.empleado_id, o.nombre])), [operarias.datos])
+  // Lotes cuyos envasados se pasan del granel (036): la alerta abierta es la fuente.
+  const alertas = useRealtime('alertas', cargarAlertas, ['alertas'])
+  const mapaExcesos = useMemo(() => excedidos(alertas.datos), [alertas.datos])
   const grupos = useMemo(() => agruparFlujo(flujo.datos), [flujo.datos])
   const kpis = useMemo(() => kpisFlujo(flujo.datos), [flujo.datos])
   const dia = useMemo(() => resumenDia(flujo.datos), [flujo.datos])
@@ -113,6 +118,29 @@ export function Flujo() {
     if (!r.ok) flujo.recargar()
   }
 
+  // Envasados sin iniciar del lote que se pasa: los de la fabricación, o los del grupo de stock.
+  const pendientesDe = (e: ExcesoGranel) =>
+    (e.entidad === 'fabricacion'
+      ? (envasadosDe.get(e.id) ?? [])
+      : flujo.datos.filter((f) => f.entidad === 'envasado' && excesoDeFila(f, mapaExcesos, flujo.datos)?.id === e.id)
+    ).filter((f) => f.estado === 'cola')
+
+  // Admin o encargada (firma ella). Después el administrador carga el envasado correcto.
+  const borrarExcedidos = async (e: ExcesoGranel) => {
+    const r = await borrarEnvasadosExcedidos({
+      entidad: e.entidad,
+      id: e.id,
+      ...(modo.modo === 'encargada' && { registra: modo.encargada.empleado_id }),
+    })
+    if (!r.ok && r.codigo === 'NO_AUTORIZADO' && modo.modo === 'encargada') return modo.olvidar()
+    setAviso(
+      r.ok
+        ? `Se borraron ${r.borrados} envasados. ${esEncargada ? 'Avisá a un administrador para cargar el correcto.' : 'Cargá el envasado correcto.'}`
+        : r.texto,
+    )
+    flujo.recargar()
+  }
+
   // Solo el administrador ordena la cola (030); la encargada la ve en el orden que él dejó.
   const ordenar = async (ids: string[]) => {
     const r = await ordenarCola(ids)
@@ -120,22 +148,28 @@ export function Flujo() {
     flujo.recargar()
   }
 
-  const tarjeta = (f: FilaFlujo) => (
-    <TarjetaFlujo
-      key={`${f.entidad}-${f.id}`}
-      fila={f}
-      nombres={nombres}
-      habilitado={flujo.conectado}
-      cargadoEn={cargadoEn}
-      envasados={f.entidad === 'fabricacion' ? envasadosDe.get(f.id) : undefined}
-      abrirAlMontar={abrirOrden === `${f.entidad}:${f.id}`}
-      proyeccionMin={proyeccion(f)}
-      onAccion={(a) => void accionar(f, a)}
-      onCambio={flujo.recargar}
-      onCargarEnvasado={esEncargada ? undefined : () => setEnvasarFab(f.id)}
-      onEditar={esEncargada ? undefined : () => setEditando(f.id)}
-    />
-  )
+  const tarjeta = (f: FilaFlujo) => {
+    const exceso = excesoDeFila(f, mapaExcesos, flujo.datos)
+    return (
+      <TarjetaFlujo
+        key={`${f.entidad}-${f.id}`}
+        fila={f}
+        nombres={nombres}
+        habilitado={flujo.conectado}
+        cargadoEn={cargadoEn}
+        envasados={f.entidad === 'fabricacion' ? envasadosDe.get(f.id) : undefined}
+        abrirAlMontar={abrirOrden === `${f.entidad}:${f.id}`}
+        proyeccionMin={proyeccion(f)}
+        onAccion={(a) => void accionar(f, a)}
+        onCambio={flujo.recargar}
+        onCargarEnvasado={esEncargada ? undefined : () => setEnvasarFab(f.id)}
+        onEditar={esEncargada ? undefined : () => setEditando(f.id)}
+        exceso={exceso}
+        pendientes={exceso ? pendientesDe(exceso) : []}
+        onBorrarExcedidos={exceso ? () => void borrarExcedidos(exceso) : undefined}
+      />
+    )
+  }
 
   return (
     <MotionConfig reducedMotion="user">

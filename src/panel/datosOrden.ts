@@ -119,7 +119,7 @@ export async function cargarProductosPorCodigo(codigos: string[]): Promise<Map<s
 // Catálogos activos para armar una orden (pocas filas: no hace falta paginar) y lo que crece con el
 // tiempo, consultado con filtro o paginado (PostgREST corta en 1000 filas).
 export async function cargarDatosOrden(): Promise<DatosOrden> {
-  const [tanques, productos, presentaciones, etiquetas, operarias, abiertos, estandares, fabs, lotesFabs] = await Promise.all([
+  const [tanques, productos, presentaciones, etiquetas, operarias, estandares, fabs, lotesFabs] = await Promise.all([
     filas<TanqueOrden>(
       db.from('v_tanque_estado').select('tanque_id, codigo, capacidad_l, estado, fabricacion_id, producto, litros_restantes').order('orden'),
     ),
@@ -129,9 +129,6 @@ export async function cargarDatosOrden(): Promise<DatosOrden> {
     ),
     filas<DatosOrden['etiquetas'][number]>(db.from('etiquetas').select('id, nombre').eq('activo', true).order('nombre')),
     filas<DatosOrden['operarias'][number]>(db.from('v_operarias').select('empleado_id, nombre, rol').order('nombre')),
-    filas<{ fabricacion_id: string | null; cantidad: number; presentaciones: { litros_equiv: number } | null }>(
-      db.from('envasados').select('fabricacion_id, cantidad, presentaciones(litros_equiv)').in('estado', ['cola', 'activo', 'pausado']),
-    ),
     cargarEstandares(),
     filas<{ id: string; lote: string | null; producto_id: string; tanque_id: string | null; litros: number; estado: string }>(
       db.from('fabricaciones').select('id, lote, producto_id, tanque_id, litros, estado').in('estado', ABIERTAS).order('created_at'),
@@ -140,10 +137,27 @@ export async function cargarDatosOrden(): Promise<DatosOrden> {
       db.from('fabricaciones').select('lote').not('lote', 'is', null).neq('estado', 'cancelada').order('id').range(from, to),
     ),
   ])
+  // Envasados de las fabricaciones abiertas, con las partes ya finalizadas: la base (036) las cuenta contra el
+  // granel. Filtrado por fabricación porque el historial de envasados crece sin límite.
+  const abiertos =
+    fabs.length === 0
+      ? []
+      : await filas<{ fabricacion_id: string | null; estado: string; cantidad: number; presentaciones: { litros_equiv: number } | null }>(
+          db
+            .from('envasados')
+            .select('fabricacion_id, estado, cantidad, presentaciones(litros_equiv)')
+            .in('fabricacion_id', fabs.map((f) => f.id))
+            .in('estado', ['cola', 'activo', 'pausado', 'finalizado']),
+        )
+  // asignados: solo envasados abiertos (NuevaOrden lo resta de litros_restantes, que ya descuenta lo finalizado).
+  // envasadoTotal: también lo finalizado, para lo que queda sin asignar de la fabricación.
   const asignados: Record<string, number> = {}
+  const envasadoTotal: Record<string, number> = {}
   for (const e of abiertos) {
     if (!e.fabricacion_id) continue
-    asignados[e.fabricacion_id] = (asignados[e.fabricacion_id] ?? 0) + e.cantidad * (e.presentaciones?.litros_equiv ?? 0)
+    const l = e.cantidad * (e.presentaciones?.litros_equiv ?? 0)
+    envasadoTotal[e.fabricacion_id] = (envasadoTotal[e.fabricacion_id] ?? 0) + l
+    if (e.estado !== 'finalizado') asignados[e.fabricacion_id] = (asignados[e.fabricacion_id] ?? 0) + l
   }
   const lotesAbiertos = [...new Set(lotesFabs.map((f) => (f.lote ?? '').trim()).filter(Boolean))]
   const fabricacionesAbiertas = fabs
@@ -154,7 +168,7 @@ export async function cargarDatosOrden(): Promise<DatosOrden> {
       lote: f.lote,
       litros: f.litros,
       estado: f.estado,
-      sinAsignar: Math.max(0, f.litros - (asignados[f.id] ?? 0)),
+      sinAsignar: Math.max(0, f.litros - (envasadoTotal[f.id] ?? 0)),
     }))
   return { tanques, productos, presentaciones, etiquetas, operarias, asignados, estandares, lotesAbiertos, fabricacionesAbiertas }
 }

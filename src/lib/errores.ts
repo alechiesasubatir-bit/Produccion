@@ -29,6 +29,9 @@ export type CodigoError =
   | 'CAPACIDAD_EXCEDIDA'
   | 'COLA_CAMBIO'
   | 'TANQUE_SIN_VERIFICAR'
+  | 'GRANEL_EXCEDIDO'
+  | 'SIN_EXCESO'
+  | 'NADA_PARA_BORRAR'
   | 'GRANEL_DISTINTO'
   | 'NO_EDITABLE'
   | 'TANQUE_EN_USO'
@@ -72,6 +75,11 @@ const TEXTOS: Record<CodigoError, (detalle: string | null) => string> = {
   // detalle de asignar_tanque(): la capacidad del tanque en litros
   CAPACIDAD_EXCEDIDA: (d) => (d ? `No entra: ese tanque es de ${d} L.` : 'No entra en ese tanque.'),
   TANQUE_SIN_VERIFICAR: () => 'Falta verificar que el tanque está limpio.',
+  // detalle de accion() (036): «suman 105 L y el granel es 100 L»
+  GRANEL_EXCEDIDO: (d) =>
+    `Los envasados de este lote ${d ?? 'suman más que el granel'}. Hay que borrarlos y cargar el envasado correcto.`,
+  SIN_EXCESO: () => 'Ya está corregido.',
+  NADA_PARA_BORRAR: () => 'Ya empezaron todos: no quedan envasados sin iniciar para borrar.',
   COLA_CAMBIO: () => 'La cola cambió mientras la ordenabas: ya está actualizada, probá de nuevo.',
   GRANEL_DISTINTO: () => 'Ese tanque tiene otro granel.',
   NO_EDITABLE: () => 'Este envasado ya terminó: no se puede modificar.',

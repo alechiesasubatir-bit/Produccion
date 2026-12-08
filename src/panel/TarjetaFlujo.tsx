@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Accion } from '../domain/acciones'
+import type { ExcesoGranel } from '../domain/alertas'
 import type { FilaFlujo } from '../domain/flujo'
 import { tituloTarea } from '../domain/tareas'
 import { Cronometro } from '../planta/TarjetaTarea'
@@ -55,6 +56,9 @@ export function TarjetaFlujo({
   onCargarEnvasado,
   onEditar,
   abrirAlMontar = false,
+  exceso = null,
+  pendientes = [],
+  onBorrarExcedidos,
 }: {
   fila: FilaFlujo
   nombres: Map<string, string>
@@ -75,6 +79,11 @@ export function TarjetaFlujo({
   onEditar?: () => void
   /** Abre el detalle apenas se monta (viene de un aviso con ?orden=). */
   abrirAlMontar?: boolean
+  /** Los envasados de su lote se pasan del granel (036). */
+  exceso?: ExcesoGranel | null
+  /** Envasados sin iniciar de ese lote: lo que se borraría. */
+  pendientes?: FilaFlujo[]
+  onBorrarExcedidos?: () => void
 }) {
   const [detalle, setDetalle] = useState(abrirAlMontar)
   const [controlando, setControlando] = useState(false)
@@ -116,6 +125,7 @@ export function TarjetaFlujo({
             <ChipPrioridad fila={fila} />
             {fila.tanque_codigo && <span className="mono">{fila.tanque_codigo}</span>}
             {sinTanque && <span className="tf-sin-tanque">Sin tanque</span>}
+            {exceso && <span className="tf-granel">No coincide con el granel</span>}
           </span>
         </span>
         <Cronometro tarea={fila} cargadoEn={cargadoEn} />
@@ -175,6 +185,9 @@ export function TarjetaFlujo({
           onCargarEnvasado={yDespues(onCargarEnvasado)}
           onEditar={editable ? yDespues(onEditar) : undefined}
           onAsignarTanque={tanqueAsignable ? yDespues(() => setAsignandoTanque(true)) : undefined}
+          exceso={exceso}
+          pendientes={pendientes}
+          onBorrarExcedidos={yDespues(onBorrarExcedidos)}
           onCerrar={() => setDetalle(false)}
         />
       )}

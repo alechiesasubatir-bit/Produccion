@@ -268,7 +268,7 @@ describe('NuevaOrden · envasado', () => {
     cambiar('Fabricación a envasar', 'fab3')
     cambiar('Presentación', 'pr1')
     cambiar('Cantidad', '40')
-    expect(screen.getByRole('status')).toHaveTextContent('Quedan 100 L sin asignar en la fabricación y esta orden usa 200 L.')
+    expect(screen.getByRole('status')).toHaveTextContent('Quedan 100 L sin asignar en la fabricación y esta orden usa 200 L. Se pasa del granel: no se va a poder iniciar.')
     expect(screen.getByRole('button', { name: 'Crear orden' })).toBeEnabled()
   })
 })

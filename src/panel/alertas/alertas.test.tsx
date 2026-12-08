@@ -121,6 +121,13 @@ describe('Alertas sin_operaria y modo encargada', () => {
     expect(screen.getByText('Avisá a un administrador')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Marcar leída' })).not.toBeInTheDocument()
   })
+
+  it('granel_excedido: etiqueta y «Corregir» abre la fabricación en el flujo (también la encargada)', () => {
+    montarModo([alerta({ tipo: 'granel_excedido', entidad: 'fabricacion', entidad_id: 'F7' })], 'encargada', '/encargada')
+    expect(screen.getByText('No coincide con el granel')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Corregir' }))
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/encargada?orden=fabricacion:F7')
+  })
 })
 
 describe('useAvisoSonoro', () => {

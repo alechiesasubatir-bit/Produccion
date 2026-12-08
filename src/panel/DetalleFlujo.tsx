@@ -1,5 +1,6 @@
 import { useState, type RefObject } from 'react'
 import { accionesPosibles, type Accion } from '../domain/acciones'
+import type { ExcesoGranel } from '../domain/alertas'
 import type { FilaFlujo } from '../domain/flujo'
 import { unidadDeProducto } from '../domain/unidades'
 import { confirmacionPanel, etiquetaPanel, tituloTarea } from '../domain/tareas'
@@ -27,6 +28,9 @@ const chipDe = (f: FilaFlujo) => (f.entidad === 'fraccionado' && f.estado === 'a
 
 // Todo lo de una orden del flujo: datos, acciones, envasados cargados, operarias, MP y control.
 // La tarjeta queda chica; esto se abre al tocarla.
+// Hasta 3 decimales, sin ceros de más (105, 2.5).
+const numeroCorto = (n: number) => String(Math.round(n * 1000) / 1000)
+
 export function DetalleFlujo({
   fila,
   envasados,
@@ -40,6 +44,9 @@ export function DetalleFlujo({
   onCargarEnvasado,
   onEditar,
   onAsignarTanque,
+  exceso = null,
+  pendientes = [],
+  onBorrarExcedidos,
   onCerrar,
 }: {
   fila: FilaFlujo
@@ -57,8 +64,13 @@ export function DetalleFlujo({
   onEditar?: () => void
   /** Fabricación en cola: elegir, cambiar o sacar el tanque (solo el administrador, 029). */
   onAsignarTanque?: () => void
+  /** Los envasados de su lote se pasan del granel (036): aviso y borrado (admin y encargada). */
+  exceso?: ExcesoGranel | null
+  pendientes?: FilaFlujo[]
+  onBorrarExcedidos?: () => void
   onCerrar: () => void
 }) {
+  const [confirmandoBorrar, setConfirmandoBorrar] = useState(false)
   const [confirmando, setConfirmando] = useState<Accion | null>(null)
   // La encargada maneja envasados y fraccionados; crear, editar, cancelar y controlar es del administrador.
   const modo = useModoPanel()
@@ -194,6 +206,41 @@ export function DetalleFlujo({
       </div>
 
       {!habilitado && <p className="df-aviso">Sin conexión: las acciones vuelven cuando se reconecte.</p>}
+
+      {exceso && (
+        <div className="df-granel" role="alert">
+          <p>{exceso.texto}</p>
+          {onBorrarExcedidos &&
+            (confirmandoBorrar ? (
+              <section role="alertdialog" aria-label="Borrar envasados" className="df-granel-confirmar">
+                <p>Se borran los envasados de este lote que todavía no empezaron:</p>
+                {pendientes.length > 0 && (
+                  <ul>
+                    {pendientes.map((p) => (
+                      <li key={p.id}>{`${p.cantidad ?? 0} × ${p.presentacion ?? ''}`}</li>
+                    ))}
+                  </ul>
+                )}
+                {pendientes.length > 0 && (
+                  <p>{`Total: ${numeroCorto(pendientes.reduce((a, p) => a + (p.cantidad ?? 0) * (p.peso_presentacion ?? 0), 0))} ${unidadDeProducto(fila.producto_tipo)}`}</p>
+                )}
+                <p>Después hay que cargar el envasado correcto.</p>
+                <span className="df-granel-botones">
+                  <button type="button" className="boton-mini confirmar" disabled={!habilitado} onClick={onBorrarExcedidos}>
+                    Borrar
+                  </button>
+                  <button type="button" className="boton-mini" onClick={() => setConfirmandoBorrar(false)}>
+                    No
+                  </button>
+                </span>
+              </section>
+            ) : (
+              <button type="button" className="boton-mini" disabled={!habilitado} onClick={() => setConfirmandoBorrar(true)}>
+                Borrar envasados sin iniciar
+              </button>
+            ))}
+        </div>
+      )}
 
       {avisoInicio && (
         <p className="aviso-panel" role="alert">

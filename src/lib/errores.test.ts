@@ -177,3 +177,19 @@ describe('mensajeError: datos mal formados', () => {
     expect(mensajeError({ code: '42501', message: 'permission denied' }).codigo).toBe('DESCONOCIDO')
   })
 })
+
+describe('envasados que se pasan del granel (036)', () => {
+  it('GRANEL_EXCEDIDO usa el detalle', () => {
+    expect(mensajeError({ ok: false, codigo: 'GRANEL_EXCEDIDO', detalle: 'suman 105 L y el granel es 100 L' }).texto).toBe(
+      'Los envasados de este lote suman 105 L y el granel es 100 L. Hay que borrarlos y cargar el envasado correcto.',
+    )
+  })
+  it('SIN_EXCESO', () => {
+    expect(mensajeError({ ok: false, codigo: 'SIN_EXCESO', detalle: null }).texto).toBe('Ya está corregido.')
+  })
+  it('NADA_PARA_BORRAR', () => {
+    expect(mensajeError({ ok: false, codigo: 'NADA_PARA_BORRAR', detalle: null }).texto).toBe(
+      'Ya empezaron todos: no quedan envasados sin iniciar para borrar.',
+    )
+  })
+})

@@ -107,3 +107,29 @@ describe('crearOrden', () => {
     expect(llamadas.find((l) => l.tabla === 'fabricaciones')!.filtros[0][1]).toMatchObject({ tanque_id: 't1' })
   })
 })
+
+describe('cargarDatosOrden: lo ya envasado (036)', () => {
+  it('sinAsignar descuenta también las partes finalizadas; asignados sigue con las abiertas', async () => {
+    respuestas = {
+      fabricaciones: (l) => (l.cols === 'lote' ? [] : [{ id: 'a', lote: 'L1', producto_id: 'p', tanque_id: 't', litros: 100, estado: 'para_envasar' }]),
+      envasados: () => [
+        { fabricacion_id: 'a', estado: 'finalizado', cantidad: 15, presentaciones: { litros_equiv: 5 } },
+        { fabricacion_id: 'a', estado: 'cola', cantidad: 2, presentaciones: { litros_equiv: 5 } },
+      ],
+    }
+    const d = await cargarDatosOrden()
+    const env = llamadas.find((l) => l.tabla === 'envasados')!
+    expect(env.filtros).toContainEqual(['in', 'estado', ['cola', 'activo', 'pausado', 'finalizado']])
+    // Solo los de fabricaciones abiertas: el historial de envasados crece sin límite (PostgREST corta en 1000).
+    expect(env.filtros).toContainEqual(['in', 'fabricacion_id', ['a']])
+    expect(d.fabricacionesAbiertas[0].sinAsignar).toBe(15)
+    expect(d.asignados).toEqual({ a: 10 })
+  })
+})
+
+describe('cargarDatosOrden sin fabricaciones abiertas', () => {
+  it('no consulta envasados', async () => {
+    await cargarDatosOrden()
+    expect(llamadas.some((l) => l.tabla === 'envasados')).toBe(false)
+  })
+})

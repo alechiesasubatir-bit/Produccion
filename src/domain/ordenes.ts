@@ -139,7 +139,7 @@ export function advertenciaSinAsignar(cantidad: number, litrosEquiv: number | nu
   if (!entero(cantidad) || litrosRestantes === null || litrosEquiv === null) return null
   const usa = cantidad * litrosEquiv
   return usa > litrosRestantes
-    ? `Quedan ${litros(litrosRestantes)} L sin asignar en la fabricación y esta orden usa ${litros(usa)} L.`
+    ? `Quedan ${litros(litrosRestantes)} L sin asignar en la fabricación y esta orden usa ${litros(usa)} L. Se pasa del granel: no se va a poder iniciar.`
     : null
 }
 

@@ -3,6 +3,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FilaFlujo } from '../domain/flujo'
 import { Flujo } from './Flujo'
+import { ModoPanelProvider } from './modo'
 
 function Ubicacion() {
   const l = useLocation()
@@ -11,6 +12,8 @@ function Ubicacion() {
 
 const m = vi.hoisted(() => ({
   filas: [] as unknown[],
+  alertas: [] as unknown[],
+  borrarEnvasadosExcedidos: vi.fn(),
   accionPanel: vi.fn(),
   registrarControl: vi.fn(),
   asignarTanque: vi.fn(),
@@ -30,6 +33,7 @@ vi.mock('../lib/acciones', () => ({
   ordenarCola: m.ordenarCola,
   ejecutarAccion: m.ejecutarAccion,
   verificarTanqueLimpio: m.verificarTanqueLimpio,
+  borrarEnvasadosExcedidos: m.borrarEnvasadosExcedidos,
 }))
 vi.mock('./datosFlujo', async (original) => ({
   ...(await original<typeof import('./datosFlujo')>()),
@@ -47,7 +51,7 @@ vi.mock('../lib/useRealtime', () => ({
   useCambios: () => {},
   useRealtime: (tabla: string, _cargar: unknown, canales: string[]) => ({
     ...(m.canales[tabla] = canales, {}),
-    datos: tabla === 'v_flujo' ? m.filas : [{ empleado_id: 'E1', nombre: 'Laura Paz' }],
+    datos: tabla === 'v_flujo' ? m.filas : tabla === 'alertas' ? m.alertas : [{ empleado_id: 'E1', nombre: 'Laura Paz' }],
     cargado: true,
     conectado: true,
     enVivo: true,
@@ -123,7 +127,10 @@ describe('Flujo', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
   })
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    m.alertas = []
+  })
 
   it('la cola sigue el orden guardado y la prioritaria lleva el chip «Alta»', () => {
     m.filas = [
@@ -523,5 +530,86 @@ describe('Flujo', () => {
       expect(screen.getByTestId('url')).toHaveTextContent('/panel')
       expect(screen.getByTestId('url')).not.toHaveTextContent('orden=')
     })
+  })
+})
+
+describe('Flujo: envasados que se pasan del granel (036)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
+    m.borrarEnvasadosExcedidos.mockReset()
+    m.recargar.mockReset()
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    m.alertas = []
+  })
+  const texto = 'Los envasados del lote 18 (Lavandina) suman 105 L y el granel es 100 L.'
+  const armar = () => {
+    const fab = fila({ id: 'FX', estado: 'para_envasar', litros: 100 })
+    const e1 = fila({ entidad: 'envasado', id: 'EX1', estado: 'cola', fabricacion_id: 'FX', presentacion: '5 L', cantidad: 15, peso_presentacion: 5, tanque_codigo: 'T-01' })
+    const e2 = fila({ entidad: 'envasado', id: 'EX2', estado: 'cola', fabricacion_id: 'FX', presentacion: '1 L', cantidad: 30, peso_presentacion: 1, tanque_codigo: 'T-01' })
+    m.filas = [fab, e1, e2]
+    m.alertas = [{ id: 'al', tipo: 'granel_excedido', entidad: 'fabricacion', entidad_id: 'FX', texto, creada: '2026-12-08T10:00:00Z', leida: false, pospuesta_hasta: null }]
+  }
+
+  it('la fabricación y sus envasados muestran «No coincide con el granel»', () => {
+    armar()
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(screen.getAllByText('No coincide con el granel')).toHaveLength(3)
+  })
+
+  it('sin alerta no hay chip', () => {
+    armar()
+    m.alertas = []
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(screen.queryByText('No coincide con el granel')).not.toBeInTheDocument()
+  })
+
+  it('el detalle avisa y «Borrar envasados sin iniciar» confirma con la lista antes de borrar', async () => {
+    armar()
+    m.borrarEnvasadosExcedidos.mockResolvedValue({ ok: true, borrados: 2 })
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const tarjeta = screen.getAllByRole('article').find((a) => a.getAttribute('aria-label')?.includes('Lavandina') && !a.getAttribute('aria-label')?.includes('5 L') && !a.getAttribute('aria-label')?.includes('1 L'))!
+    const dialogo = await abrir(tarjeta)
+    expect(within(dialogo).getByText(texto)).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(dialogo).getByRole('button', { name: 'Borrar envasados sin iniciar' })))
+    expect(m.borrarEnvasadosExcedidos).not.toHaveBeenCalled()
+    const confirmar = screen.getByRole('alertdialog', { name: 'Borrar envasados' })
+    expect(within(confirmar).getByText('15 × 5 L')).toBeInTheDocument()
+    expect(within(confirmar).getByText('30 × 1 L')).toBeInTheDocument()
+    expect(within(confirmar).getByText('Total: 105 L')).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(confirmar).getByRole('button', { name: 'Borrar' })))
+    expect(m.borrarEnvasadosExcedidos).toHaveBeenCalledWith({ entidad: 'fabricacion', id: 'FX' })
+    expect(screen.getByText('Se borraron 2 envasados. Cargá el envasado correcto.')).toBeInTheDocument()
+    expect(m.recargar).toHaveBeenCalled()
+  })
+
+  it('la encargada también borra, firmando ella; el aviso le pide avisar al administrador', async () => {
+    armar()
+    m.borrarEnvasadosExcedidos.mockResolvedValue({ ok: true, borrados: 2 })
+    render(
+      <MemoryRouter>
+        <ModoPanelProvider valor={{ modo: 'encargada', encargada: { empleado_id: 'E4', nombre: 'Marta Sol' }, olvidar: vi.fn() }}>
+          <Flujo />
+        </ModoPanelProvider>
+      </MemoryRouter>,
+    )
+    const tarjeta = screen.getAllByRole('article').find((a) => /5 L/.test(a.getAttribute('aria-label') ?? ''))!
+    const dialogo = await abrir(tarjeta)
+    await act(async () => fireEvent.click(within(dialogo).getByRole('button', { name: 'Borrar envasados sin iniciar' })))
+    await act(async () => fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Borrar envasados' })).getByRole('button', { name: 'Borrar' })))
+    expect(m.borrarEnvasadosExcedidos).toHaveBeenCalledWith({ entidad: 'fabricacion', id: 'FX', registra: 'E4' })
+    expect(screen.getByText('Se borraron 2 envasados. Avisá a un administrador para cargar el correcto.')).toBeInTheDocument()
+  })
+
+  it('si falla, el motivo queda a la vista', async () => {
+    armar()
+    m.borrarEnvasadosExcedidos.mockResolvedValue({ ok: false, codigo: 'SIN_EXCESO', texto: 'Ya está corregido.' })
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const tarjeta = screen.getAllByRole('article').find((a) => /5 L/.test(a.getAttribute('aria-label') ?? ''))!
+    const dialogo = await abrir(tarjeta)
+    await act(async () => fireEvent.click(within(dialogo).getByRole('button', { name: 'Borrar envasados sin iniciar' })))
+    await act(async () => fireEvent.click(within(screen.getByRole('alertdialog', { name: 'Borrar envasados' })).getByRole('button', { name: 'Borrar' })))
+    expect(screen.getByText('Ya está corregido.')).toBeInTheDocument()
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { accionPanel, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
+import { accionPanel, borrarEnvasadosExcedidos, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
 
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ db: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -283,5 +283,24 @@ describe('accionPorOperaria', () => {
       p_empleado_id: 'E1',
       p_registra: 'e4',
     })
+  })
+})
+
+describe('borrarEnvasadosExcedidos', () => {
+  it('llama a la RPC con p_registra cuando lo hay', async () => {
+    rpc.mockResolvedValue({ data: { ok: true, borrados: 3 }, error: null })
+    const r = await borrarEnvasadosExcedidos({ entidad: 'fabricacion', id: 'f1', registra: 'e1' })
+    expect(rpc).toHaveBeenLastCalledWith('borrar_envasados_excedidos', { p_entidad: 'fabricacion', p_id: 'f1', p_registra: 'e1' })
+    expect(r).toEqual({ ok: true, borrados: 3 })
+  })
+  it('sin registra no manda p_registra', async () => {
+    rpc.mockResolvedValue({ data: { ok: true, borrados: 1 }, error: null })
+    await borrarEnvasadosExcedidos({ entidad: 'envasado', id: 'v1' })
+    expect(rpc).toHaveBeenLastCalledWith('borrar_envasados_excedidos', { p_entidad: 'envasado', p_id: 'v1' })
+  })
+  it('devuelve el error de la base', async () => {
+    rpc.mockResolvedValue({ data: { ok: false, codigo: 'SIN_EXCESO', detalle: null }, error: null })
+    const r = await borrarEnvasadosExcedidos({ entidad: 'fabricacion', id: 'f1' })
+    expect(r).toMatchObject({ ok: false, codigo: 'SIN_EXCESO', texto: 'Ya está corregido.' })
   })
 })

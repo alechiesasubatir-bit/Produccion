@@ -27,7 +27,8 @@ async function llamar(
     | 'arranque_general'
     | 'asignar_tanque'
     | 'ordenar_cola'
-    | 'verificar_tanque_limpio',
+    | 'verificar_tanque_limpio'
+    | 'borrar_envasados_excedidos',
   args: Record<string, unknown>,
 ): Promise<Respuesta | Resultado> {
   try {
@@ -244,4 +245,20 @@ export async function arranqueGeneral(ordenes: OrdenArranque[]): Promise<Resulta
   } catch (e) {
     return { ok: false, ...mensajeError(e) }
   }
+}
+
+// Borra los envasados sin iniciar de un lote que se pasa del granel (036). Admin o encargada (con
+// `registra`, la encargada que lo hace). `entidad`: la fabricación, o un envasado del grupo de stock.
+export async function borrarEnvasadosExcedidos(p: {
+  entidad: 'fabricacion' | 'envasado'
+  id: string
+  registra?: string
+}): Promise<Resultado<{ borrados: number }>> {
+  const r = await llamar('borrar_envasados_excedidos', {
+    p_entidad: p.entidad,
+    p_id: p.id,
+    ...(p.registra && { p_registra: p.registra }),
+  })
+  if (r && 'codigo' in r) return r
+  return { ok: true, borrados: Number((r as { borrados?: number } | null)?.borrados ?? 0) }
 }
