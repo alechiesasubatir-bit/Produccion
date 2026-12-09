@@ -275,3 +275,22 @@ th[aria-sort='descending'] .th-orden::after {
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* ---------- una línea por lote, con el color del producto (franja + fondo suave) ---------- */
+
+.tabla tbody tr.fila-lote td {
+  background: color-mix(in srgb, var(--producto) 9%, var(--tarjeta));
+}
+
+.tabla tbody tr.fila-lote td:first-child {
+  box-shadow: inset 6px 0 0 var(--producto);
+  padding-left: 14px;
+}
+
+.tabla tbody tr.fila-lote:hover td {
+  background: color-mix(in srgb, var(--producto) 17%, var(--tarjeta));
+}
+
+.tabla tbody tr.fila-lote.fila-elegida td {
+  background: color-mix(in srgb, var(--producto) 24%, var(--tarjeta));
+}

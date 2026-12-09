@@ -671,3 +671,61 @@
     --cinta-cifra: 76px;
   }
 }
+
+/* ---------- ficha del lote: sus partes ---------- */
+
+.ficha-volver {
+  margin-bottom: 8px;
+}
+
+.ficha-partes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ficha-partes > li {
+  border: 1px solid var(--linea);
+  border-left: 4px solid var(--producto);
+  border-radius: var(--radio);
+  padding: 8px 10px;
+}
+
+.ficha-parte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ficha-parte:hover .ficha-parte-titulo {
+  text-decoration: underline;
+}
+
+.ficha-parte:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.ficha-parte-titulo {
+  font-weight: 700;
+}
+
+.ficha-parte-dato {
+  font-variant-numeric: tabular-nums;
+}
+
+.ficha-partes .ficha-seccion {
+  margin-top: 8px;
+}

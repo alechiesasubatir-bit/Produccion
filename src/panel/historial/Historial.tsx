@@ -1,8 +1,11 @@
 import { unidadDeProducto } from '../../domain/unidades'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Entidad } from '../../domain/acciones'
-import { aCSV, descargarCSV, type ColumnaCSV } from '../../domain/csv'
+import type { ColumnaCSV } from '../../domain/csv'
+import { aHojaExcel } from '../../domain/excel'
+import { agruparPorLote, filtrarLotes, ordenarLotes, type ClaveLote, type LoteHistorial } from '../../domain/loteHistorial'
+import { descargarExcel } from '../../lib/excel'
 import {
   consumiblesTexto,
   controlAprobado,
@@ -12,7 +15,6 @@ import {
   filtrarHistorial,
   hoyMontevideo,
   moverRango,
-  ordenarHistorial,
   operariasTexto,
   unidadesDeParticipacion,
   rangoDe,
@@ -46,38 +48,40 @@ export const fechaHora = (ts: string | null) =>
       })
     : ''
 const minutos = (m: number | null) => (m === null ? '' : formatoCronometro(Math.round(m * 60)))
-const cantidad = (f: FilaHistorial) =>
-  f.entidad === 'fabricacion' ? `${f.litros ?? '?'} ${unidadDeProducto(f.producto_tipo)}` : `${f.cantidad ?? '?'} u`
 const nombresOperarias = (f: FilaHistorial) => operariasTexto(f)
 type FilaCSV = ReturnType<typeof filasPorParticipacion>[number]
 const fechaHoraP = (ts: string | null | undefined) => (ts ? fechaHora(ts) : null)
 
-type Columna = { clave: keyof FilaHistorial; titulo: string; celda: (f: FilaHistorial) => React.ReactNode }
+// Una línea por lote (fabricación + envasados del mismo lote). Con una sola orden se muestra como antes.
+type Columna = { clave: ClaveLote | null; titulo: string; celda: (l: LoteHistorial) => React.ReactNode }
+const sola = (l: LoteHistorial) => (l.miembros.length === 1 ? l.miembros[0] : null)
 
 const COLUMNAS: Columna[] = [
-  { clave: 'dia', titulo: 'Día', celda: (f) => f.dia.split('-').reverse().slice(0, 2).join('/') },
-  { clave: 'entidad', titulo: 'Tipo', celda: (f) => TIPOS[f.entidad] },
-  { clave: 'producto', titulo: 'Producto', celda: (f) => f.producto ?? '—' },
-  { clave: 'presentacion', titulo: 'Presentación', celda: (f) => f.presentacion ?? '—' },
-  { clave: 'litros', titulo: 'Cant./Litros', celda: cantidad },
-  { clave: 'lote', titulo: 'Lote', celda: (f) => f.lote ?? '—' },
-  { clave: 'tanque_codigo', titulo: 'Tanque', celda: (f) => f.tanque_codigo ?? '—' },
+  { clave: 'dia', titulo: 'Día', celda: (l) => l.dia.split('-').reverse().slice(0, 2).join('/') },
+  { clave: 'lote', titulo: 'Lote', celda: (l) => <strong>{l.lote ?? '—'}</strong> },
+  { clave: 'producto', titulo: 'Producto', celda: (l) => l.producto ?? '—' },
+  { clave: 'presentaciones', titulo: 'Presentación', celda: (l) => l.presentaciones.join(' · ') || '—' },
+  { clave: 'litros', titulo: 'Cant./Litros', celda: (l) => l.cantidadTexto || '—' },
+  { clave: 'tanque', titulo: 'Tanque', celda: (l) => l.tanque ?? '—' },
   {
-    clave: 'operaria_1_nombre',
+    clave: 'operarias',
     titulo: 'Operaria(s)',
-    celda: (f) => (
-      <>
-        {nombresOperarias(f) || '—'}
-        {f.registro && <div className="apagado">{`registró: ${f.registro}`}</div>}
-      </>
-    ),
+    celda: (l) => {
+      const f = sola(l)
+      return (
+        <>
+          {(f ? nombresOperarias(f) : l.operarias) || '—'}
+          {f?.registro && <div className="apagado">{`registró: ${f.registro}`}</div>}
+        </>
+      )
+    },
   },
-  { clave: 'inicio', titulo: 'Inicio', celda: (f) => fechaHora(f.inicio) },
-  { clave: 'fin', titulo: 'Fin', celda: (f) => fechaHora(f.fin) },
-  { clave: 'min_efectivos', titulo: 'Efectivo', celda: (f) => minutos(f.min_efectivos) },
-  { clave: 'min_pausa', titulo: 'Pausas', celda: (f) => minutos(f.min_pausa) },
-  { clave: 'estado', titulo: 'Estado', celda: (f) => <Chip estado={f.estado} /> },
-  { clave: 'controles', titulo: 'Parámetros de liberación', celda: controlTexto },
+  { clave: 'inicio', titulo: 'Inicio', celda: (l) => fechaHora(l.inicio) },
+  { clave: 'fin', titulo: 'Fin', celda: (l) => fechaHora(l.fin) },
+  { clave: 'minEfectivos', titulo: 'Efectivo', celda: (l) => minutos(l.minEfectivos) },
+  { clave: 'minPausa', titulo: 'Pausas', celda: (l) => minutos(l.minPausa) },
+  { clave: 'estado', titulo: 'Estado', celda: (l) => <Chip estado={l.estado} /> },
+  { clave: null, titulo: 'Parámetros de liberación', celda: (l) => controlTexto(l.principal) },
 ]
 
 const CSV: ColumnaCSV<FilaCSV>[] = [
@@ -128,9 +132,11 @@ export function Historial() {
   const [entidad, setEntidad] = useState<Entidad | ''>('')
   const [estado, setEstado] = useState('')
   const [texto, setTexto] = useState('')
-  const [orden, setOrden] = useState<{ por: keyof FilaHistorial; asc: boolean } | null>(null)
-  // La orden abierta en la ficha (entidad-id): sigue abierta aunque cambien filtros u orden.
+  const [orden, setOrden] = useState<{ por: ClaveLote; asc: boolean } | null>(null)
+  // El lote abierto en la ficha: sigue abierto aunque cambien filtros u orden. `parte`: la orden del lote
+  // que se está mirando (entidad-id), o null para ver el lote entero.
   const [elegida, setElegida] = useState<string | null>(null)
+  const [parte, setParte] = useState<string | null>(null)
 
   useEffect(() => {
     let vigente = true
@@ -153,17 +159,25 @@ export function Historial() {
     }
   }, [rango])
 
-  const visibles = useMemo(() => {
-    const f = filtrarHistorial(filas, { entidad, estado, texto })
-    return orden ? ordenarHistorial(f, orden.por, orden.asc) : f
+  // Mes y Semana siguen por orden; la tabla, por lote.
+  const visibles = useMemo(() => filtrarHistorial(filas, { entidad, estado, texto }), [filas, entidad, estado, texto])
+  const lotes = useMemo(() => {
+    const l = filtrarLotes(agruparPorLote(filas), { entidad, estado, texto })
+    return orden ? ordenarLotes(l, orden.por, orden.asc) : l
   }, [filas, entidad, estado, texto, orden])
 
   const claveDe = (f: FilaHistorial) => `${f.entidad}-${f.id}`
-  const posicion = elegida === null ? -1 : visibles.findIndex((f) => claveDe(f) === elegida)
-  const filaElegida = posicion >= 0 ? visibles[posicion] : null
+  const posicion = elegida === null ? -1 : lotes.findIndex((l) => l.clave === elegida)
+  const loteElegido = posicion >= 0 ? lotes[posicion] : null
+  const unica = loteElegido && loteElegido.miembros.length === 1 ? loteElegido.miembros[0] : null
+  const filaElegida = unica ?? loteElegido?.miembros.find((m) => claveDe(m) === parte) ?? null
+  const elegir = (clave: string | null) => {
+    setElegida(clave)
+    setParte(null)
+  }
   const mover = (d: number) => {
-    const f = visibles[posicion + d]
-    if (f) setElegida(claveDe(f))
+    const l = lotes[posicion + d]
+    if (l) elegir(l.clave)
   }
   const irAlTanque = (f: FilaHistorial) =>
     f.entidad === 'fabricacion' && ABIERTA.includes(f.estado) && f.tanque_codigo
@@ -175,11 +189,15 @@ export function Historial() {
     if (v === 'mes' || v === 'semana') setRango(moverRango(rango, v, 0))
   }
 
-  const ordenarPor = (por: keyof FilaHistorial) =>
+  const ordenarPor = (por: ClaveLote) =>
     setOrden((o) => (o?.por === por ? { por, asc: !o.asc } : { por, asc: true }))
 
+  // El Excel sigue con una fila por orden y operaria (para planillas), de las órdenes de los lotes visibles.
   const exportar = () =>
-    descargarCSV(`prodcontrol-historial-${rango.desde}_${rango.hasta}.csv`, aCSV(CSV, filasPorParticipacion(visibles)))
+    void descargarExcel(
+      `prodcontrol-historial-${rango.desde}_${rango.hasta}.xlsx`,
+      aHojaExcel(CSV, filasPorParticipacion(lotes.flatMap((l) => l.miembros))),
+    )
 
   return (
     <div className="historial">
@@ -192,8 +210,8 @@ export function Historial() {
             </button>
           ))}
         </div>
-        <button type="button" className="boton" onClick={exportar} disabled={visibles.length === 0}>
-          Exportar CSV
+        <button type="button" className="boton" onClick={exportar} disabled={lotes.length === 0}>
+          Exportar Excel
         </button>
       </div>
 
@@ -252,45 +270,56 @@ export function Historial() {
           <table className="tabla tabla-densa">
             <thead>
               <tr>
-                {COLUMNAS.map((c) => (
-                  <th
-                    key={c.clave}
-                    scope="col"
-                    aria-sort={orden?.por === c.clave ? (orden.asc ? 'ascending' : 'descending') : 'none'}
-                  >
-                    <button type="button" className="th-orden" onClick={() => ordenarPor(c.clave)}>
-                      {c.titulo}
-                    </button>
-                  </th>
-                ))}
+                {COLUMNAS.map((c) => {
+                  const clave = c.clave
+                  return (
+                    <th
+                      key={c.titulo}
+                      scope="col"
+                      aria-sort={clave && orden?.por === clave ? (orden.asc ? 'ascending' : 'descending') : clave ? 'none' : undefined}
+                    >
+                      {clave ? (
+                        <button type="button" className="th-orden" onClick={() => ordenarPor(clave)}>
+                          {c.titulo}
+                        </button>
+                      ) : (
+                        c.titulo
+                      )}
+                    </th>
+                  )
+                })}
               </tr>
             </thead>
             <tbody>
-              {visibles.map((f) => {
-                const clave = claveDe(f)
+              {lotes.map((l) => {
+                const f = sola(l)
+                const nombre = f
+                  ? `${TIPOS[f.entidad]} de ${f.producto ?? 'sin producto'}, ${f.dia.split('-').reverse().join('/')}`
+                  : `lote ${l.lote} de ${l.producto ?? 'sin producto'}`
                 return (
                   <tr
-                    key={clave}
-                    className={`fila-enlace${clave === elegida ? ' fila-elegida' : ''}`}
+                    key={l.clave}
+                    className={`fila-enlace fila-lote${l.clave === elegida ? ' fila-elegida' : ''}`}
+                    style={{ '--producto': l.color ?? 'var(--slate-400)' } as CSSProperties}
                     tabIndex={0}
-                    aria-label={`Abrir la ficha: ${TIPOS[f.entidad]} de ${f.producto ?? 'sin producto'}, ${f.dia.split('-').reverse().join('/')}`}
-                    onClick={() => setElegida(clave)}
+                    aria-label={`Abrir la ficha: ${nombre}`}
+                    onClick={() => elegir(l.clave)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()
-                        setElegida(clave)
+                        elegir(l.clave)
                       }
                     }}
                   >
                     {COLUMNAS.map((c) => (
-                      <td key={c.clave}>{c.celda(f)}</td>
+                      <td key={c.titulo}>{c.celda(l)}</td>
                     ))}
                   </tr>
                 )
               })}
             </tbody>
           </table>
-          {!cargando && visibles.length === 0 && <p className="vacio">No hay tareas en este rango.</p>}
+          {!cargando && lotes.length === 0 && <p className="vacio">No hay tareas en este rango.</p>}
         </div>
       ) : (
         <Calendario
@@ -306,12 +335,15 @@ export function Historial() {
 
       <FichaOrden
         fila={vista === 'tabla' ? filaElegida : null}
+        lote={vista === 'tabla' && !unica ? loteElegido : null}
         posicion={posicion}
-        total={visibles.length}
+        total={lotes.length}
         onAnterior={() => mover(-1)}
         onSiguiente={() => mover(1)}
         onIrAlTanque={filaElegida ? irAlTanque(filaElegida) : undefined}
-        onCerrar={() => setElegida(null)}
+        onElegirParte={(f) => setParte(claveDe(f))}
+        onVolverAlLote={() => setParte(null)}
+        onCerrar={() => elegir(null)}
       />
     </div>
   )

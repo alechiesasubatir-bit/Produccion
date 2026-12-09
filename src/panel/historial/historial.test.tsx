@@ -7,10 +7,12 @@ import { Historial } from './Historial'
 const m = vi.hoisted(() => ({ cargar: vi.fn(), descargar: vi.fn(), recorrido: vi.fn(), navegar: vi.fn() }))
 
 vi.mock('./datosHistorial', () => ({ cargarHistorial: m.cargar }))
-vi.mock('../../domain/csv', async (original) => ({
-  ...(await original<typeof import('../../domain/csv')>()),
-  descargarCSV: m.descargar,
-}))
+vi.mock('../../lib/excel', () => ({ descargarExcel: m.descargar }))
+vi.mock('../datosPallets', () => ({ palletsDe: () => Promise.resolve([]) }))
+
+/** La hoja exportada como texto: encabezado y filas, celdas vacías como ''. */
+const hoja = (): string[][] =>
+  (m.descargar.mock.calls[0][1] as ({ value: unknown } | null)[][]).map((r) => r.map((c) => (c ? String(c.value) : '')))
 vi.mock('../datosTanque', () => ({ cargarRecorridoOrden: m.recorrido }))
 vi.mock('react-router-dom', async (original) => ({
   ...(await original<typeof import('react-router-dom')>()),
@@ -97,12 +99,11 @@ describe('Historial', () => {
     expect(screen.getAllByRole('row')).toHaveLength(2)
   })
 
-  it('exporta CSV con nombre y encabezados', async () => {
+  it('exporta Excel con nombre y encabezados (una fila por orden, como antes)', async () => {
     await montar()
-    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
-    const [nombre, contenido] = m.descargar.mock.calls[0]
-    expect(nombre).toBe('prodcontrol-historial-2026-10-01_2026-10-31.csv')
-    expect(contenido).toMatch(/^﻿Día;Tipo;Producto;/)
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+    expect(m.descargar.mock.calls[0][0]).toBe('prodcontrol-historial-2026-10-01_2026-10-31.xlsx')
+    expect(hoja()[0].slice(0, 3)).toEqual(['Día', 'Tipo', 'Producto'])
   })
 
   it('la columna Operaria(s) muestra cada una con su cantidad y el CSV tiene una fila por participación', async () => {
@@ -119,13 +120,13 @@ describe('Historial', () => {
     m.cargar.mockResolvedValue([filaH({ dia: '2026-10-15', participaciones: [p('Marta', 'e1', 115), p('Ana', 'e2', 80)] })])
     await montar()
     expect(screen.getByText('Marta 115 L · Ana 80 L')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
-    const lineas = (m.descargar.mock.calls[0][1] as string).split(/\r\n/)
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+    const lineas = hoja()
     expect(lineas).toHaveLength(3)
-    expect(lineas[0]).toMatch(/;Operaria;Desde;Hasta;Cantidad operaria;Unidad;Unidades \(estim\.\);Motivo cantidad 0;Minutos operaria;pH;Densidad;Viscosidad;Perfume;Visual;Liberó;Fecha liberación;Lote documento;Consumibles$/)
-    expect(lineas[2]).toMatch(/;Ana;/)
+    expect(lineas[0].join(';')).toMatch(/;Operaria;Desde;Hasta;Cantidad operaria;Unidad;Unidades \(estim\.\);Motivo cantidad 0;Minutos operaria;pH;Densidad;Viscosidad;Perfume;Visual;Liberó;Fecha liberación;Lote documento;Consumibles$/)
+    expect(lineas[2]).toContain('Ana')
     // Las columnas numéricas de la orden van vacías en la 2.ª fila: no se duplican al sumar.
-    const [cab, f1, f2] = lineas.map((l) => l.split(';'))
+    const [cab, f1, f2] = lineas
     for (const col of ['Cantidad', 'Litros/kg', 'Unidad medida', 'Minutos efectivos', 'Minutos de pausa']) {
       expect(f2[cab.indexOf(col)]).toBe('')
     }
@@ -165,10 +166,10 @@ describe('Historial', () => {
     ])
     await montar()
     expect(screen.getByText('Aprobado (María, 2.º intento)')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
-    const [cab, f1, f2] = (m.descargar.mock.calls[0][1] as string).split(/\r\n/).map((l) => l.split(';'))
-    expect(f1[cab.indexOf('pH')]).toBe('7,5')
-    expect(f1[cab.indexOf('Densidad')]).toBe('1,03')
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+    const [cab, f1, f2] = hoja()
+    expect(f1[cab.indexOf('pH')]).toBe('7.5')
+    expect(f1[cab.indexOf('Densidad')]).toBe('1.03')
     expect(f1[cab.indexOf('Viscosidad')]).toBe('850')
     expect(f1[cab.indexOf('Perfume')]).toBe('OK')
     expect(f1[cab.indexOf('Visual')]).toBe('No OK: turbio')
@@ -192,7 +193,7 @@ describe('Historial', () => {
     ])
     await montar()
     const fila = screen.getAllByRole('row')[1]
-    expect(within(fila).getAllByRole('cell')[6]).toHaveTextContent('—')
+    expect(within(fila).getAllByRole('cell')[5]).toHaveTextContent('—')
     const ficha = await abrirFicha(fila)
     expect(within(ficha).getByText('DOC-77')).toBeInTheDocument()
     expect(within(ficha).getByText('ENV-1').closest('tr')).toHaveTextContent(/Envase 1 L.*100/)
@@ -282,7 +283,7 @@ describe('Historial', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
-  it('el CSV suma lote_doc y consumibles', async () => {
+  it('el Excel suma lote_doc y consumibles', async () => {
     m.cargar.mockResolvedValue([
       filaH({
         entidad: 'envasado',
@@ -294,11 +295,10 @@ describe('Historial', () => {
       }),
     ])
     await montar()
-    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
-    const [cab, f1] = (m.descargar.mock.calls[0][1] as string).split('\r\n')
-    expect(cab).toMatch(/;Lote documento;Consumibles$/)
-    // el texto de consumibles lleva «;» y por eso sale entrecomillado
-    expect(f1).toMatch(/;DOC-77;"ENV-1 ×1; TAP-2 ×1"$/)
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+    const [cab, f1] = hoja()
+    expect(cab.slice(-2)).toEqual(['Lote documento', 'Consumibles'])
+    expect(f1.slice(-2)).toEqual(['DOC-77', 'ENV-1 ×1; TAP-2 ×1'])
   })
 
   it('en la vista Mes, elegir un día muestra la tabla de ese día', async () => {
@@ -336,8 +336,8 @@ describe('Historial', () => {
       m.cargar.mockResolvedValue([frac(3)])
       await montar()
       expect(screen.getByText('Marta 30 kg ≈ 10 u')).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
-      const [cab, f1] = (m.descargar.mock.calls[0][1] as string).split(/\r\n/).map((l) => l.split(';'))
+      fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+      const [cab, f1] = hoja()
       expect(f1[cab.indexOf('Unidades (estim.)')]).toBe('10')
     })
 
@@ -345,9 +345,80 @@ describe('Historial', () => {
       m.cargar.mockResolvedValue([frac(null)])
       await montar()
       expect(screen.getByText('Marta 30 kg')).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }))
-      const [cab, f1] = (m.descargar.mock.calls[0][1] as string).split(/\r\n/).map((l) => l.split(';'))
+      fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+      const [cab, f1] = hoja()
       expect(f1[cab.indexOf('Unidades (estim.)')]).toBe('')
     })
   })
 })
+
+describe('Historial por lote', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-15T12:00:00-03:00'))
+    m.descargar.mockReset()
+    m.recorrido.mockReset().mockResolvedValue([])
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const fab = filaH({ entidad: 'fabricacion', id: 'F1', lote: '18015', producto: 'Pino', color: '#16a34a', litros: 500, producto_tipo: 'liquido', dia: '2026-10-20' })
+  const env1 = filaH({ entidad: 'envasado', id: 'V1', lote: '18015', producto: 'Pino', color: '#16a34a', presentacion: '5 L', cantidad: 80, litros: null, estado: 'finalizado', tanque_codigo: null, dia: '2026-10-21', operaria_1_nombre: 'Rosa Díaz' })
+  const env2 = filaH({ entidad: 'envasado', id: 'V2', lote: '18015', producto: 'Pino', color: '#16a34a', presentacion: '1 L', cantidad: 40, litros: null, estado: 'finalizado', tanque_codigo: null, dia: '2026-10-22' })
+  const cloro = filaH({ entidad: 'fabricacion', id: 'F2', lote: '18016', producto: 'Cloro', color: '#0284c7', dia: '2026-10-19' })
+
+  it('una línea por lote, con el lote donde iba el tipo y el color del producto', async () => {
+    m.cargar.mockResolvedValue([fab, env1, env2, cloro])
+    await montar()
+    const cabeceras = screen.getAllByRole('columnheader').map((c) => c.textContent)
+    expect(cabeceras.slice(0, 3)).toEqual(['Día', 'Lote', 'Producto'])
+    expect(cabeceras).not.toContain('Tipo')
+    expect(cabeceras.filter((c) => c === 'Lote')).toHaveLength(1)
+    const filas = screen.getAllByRole('row').slice(1)
+    expect(filas).toHaveLength(2)
+    const celdas = within(filas[0]).getAllByRole('cell')
+    expect(celdas[1]).toHaveTextContent('18015')
+    expect(celdas[3]).toHaveTextContent('5 L · 1 L')
+    expect(celdas[4]).toHaveTextContent('500 L · 120 u')
+    expect(filas[0].style.getPropertyValue('--producto')).toBe('#16a34a')
+    expect(filas[1].style.getPropertyValue('--producto')).toBe('#0284c7')
+  })
+
+  it('al tocar el lote se ve todo; se entra a cada parte y se vuelve al lote', async () => {
+    m.cargar.mockResolvedValue([fab, env1, env2])
+    await montar()
+    const ficha = await abrirFicha(screen.getAllByRole('row')[1])
+    expect(within(ficha).getByRole('heading', { name: 'Pino' })).toBeInTheDocument()
+    expect(within(ficha).getByText('Lote 18015')).toBeInTheDocument()
+    const partes = within(ficha).getByRole('region', { name: 'Partes del lote' })
+    const botones = within(partes).getAllByRole('button', { name: /^Ver / })
+    expect(botones.map((b) => b.textContent)).toEqual([
+      expect.stringContaining('Fabricación'),
+      expect.stringContaining('Envasado 5 L'),
+      expect.stringContaining('Envasado 1 L'),
+    ])
+    await act(async () => fireEvent.click(botones[1]))
+    const detalle = screen.getByRole('dialog')
+    expect(await within(detalle).findByText(/Envasado del/)).toBeInTheDocument()
+    expect(m.recorrido).toHaveBeenCalledWith('envasado', 'V1')
+    await act(async () => fireEvent.click(within(detalle).getByRole('button', { name: 'Volver al lote' })))
+    expect(await within(screen.getByRole('dialog')).findByRole('region', { name: 'Partes del lote' })).toBeInTheDocument()
+  })
+
+  it('un lote de una sola orden abre su ficha directo', async () => {
+    m.cargar.mockResolvedValue([cloro])
+    await montar()
+    const ficha = await abrirFicha(screen.getAllByRole('row')[1])
+    expect(within(ficha).getByText(/Fabricación del/)).toBeInTheDocument()
+    expect(within(ficha).queryByRole('button', { name: 'Volver al lote' })).toBeNull()
+  })
+
+  it('el filtro Tipo deja el lote entero', async () => {
+    m.cargar.mockResolvedValue([fab, env1, cloro])
+    await montar()
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'envasado' } })
+    const filas = screen.getAllByRole('row').slice(1)
+    expect(filas).toHaveLength(1)
+    expect(filas[0]).toHaveTextContent('500 L · 80 u')
+  })
+})
+

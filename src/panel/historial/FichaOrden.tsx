@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { ControlHistorial } from '../../domain/control'
 import { cintaDeOrden, rendimiento, type Cinta } from '../../domain/ficha'
-import { okTexto, type FilaHistorial } from '../../domain/historial'
+import { controlTexto, okTexto, type FilaHistorial } from '../../domain/historial'
+import type { LoteHistorial } from '../../domain/loteHistorial'
 import { textoEvento, type EventoRecorrido } from '../../domain/recorrido'
 import { formatoCronometro } from '../../domain/tareas'
 import { unidadDeProducto } from '../../domain/unidades'
@@ -55,14 +56,22 @@ const hecho = (f: FilaHistorial) => (f.entidad === 'fabricacion' ? f.litros : f.
 // sin cerrarla. Escape o el fondo la cierran.
 export function FichaOrden({
   fila,
+  lote = null,
   posicion,
   total,
   onAnterior,
   onSiguiente,
   onIrAlTanque,
+  onElegirParte,
+  onVolverAlLote,
   onCerrar,
 }: {
+  /** La orden que se mira (sola, o una parte del lote). */
   fila: FilaHistorial | null
+  /** El lote con varias órdenes: sin `fila` se ve el lote entero; con `fila`, «Volver al lote». */
+  lote?: LoteHistorial | null
+  onElegirParte?: (f: FilaHistorial) => void
+  onVolverAlLote?: () => void
   posicion: number
   total: number
   onAnterior: () => void
@@ -73,7 +82,7 @@ export function FichaOrden({
 }) {
   const quieto = useReducedMotion() ?? false
   const panel = useRef<HTMLElement>(null)
-  const abierta = fila !== null
+  const abierta = fila !== null || lote !== null
   const teclas = useRef({ onCerrar, onAnterior, onSiguiente })
   useEffect(() => {
     teclas.current = { onCerrar, onAnterior, onSiguiente }
@@ -112,7 +121,7 @@ export function FichaOrden({
 
   return createPortal(
     <AnimatePresence>
-      {fila && (
+      {(fila || lote) && (
         <motion.div
           key="fondo"
           className="ficha-fondo"
@@ -131,7 +140,7 @@ export function FichaOrden({
             aria-labelledby="ficha-titulo"
             style={
               {
-                '--producto': fila.color ?? 'var(--slate-400)',
+                '--producto': (fila ?? lote)?.color ?? 'var(--slate-400)',
               } as CSSProperties
             }
             onClick={(e) => e.stopPropagation()}
@@ -156,14 +165,25 @@ export function FichaOrden({
             </nav>
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={`${fila.entidad}-${fila.id}`}
+                key={fila ? `${fila.entidad}-${fila.id}` : `lote-${lote?.clave}`}
                 className="ficha-contenido"
                 initial={{ opacity: 0, y: quieto ? 0 : 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18 }}
               >
-                <Contenido f={fila} quieto={quieto} onIrAlTanque={onIrAlTanque} />
+                {fila ? (
+                  <>
+                    {lote && onVolverAlLote && (
+                      <button type="button" className="boton-mini ficha-volver" onClick={onVolverAlLote}>
+                        Volver al lote
+                      </button>
+                    )}
+                    <Contenido f={fila} quieto={quieto} onIrAlTanque={onIrAlTanque} />
+                  </>
+                ) : (
+                  lote && <ContenidoLote l={lote} onElegir={(f) => onElegirParte?.(f)} />
+                )}
               </motion.div>
             </AnimatePresence>
           </motion.aside>
@@ -171,6 +191,87 @@ export function FichaOrden({
       )}
     </AnimatePresence>,
     document.body,
+  )
+}
+
+// El lote entero: resumen arriba y cada orden abajo (con sus pallets); tocando una se ve su ficha.
+function ContenidoLote({ l, onElegir }: { l: LoteHistorial; onElegir: (f: FilaHistorial) => void }) {
+  return (
+    <>
+      <header className="ficha-cabecera">
+        <p className="ficha-tipo">Lote del {diaLargo(l.dia)}</p>
+        <h2 id="ficha-titulo" className="ficha-producto">
+          {l.producto ?? 'Sin producto'}
+        </h2>
+        <div className="ficha-marcas">
+          <Chip estado={l.estado} />
+          <span className="ficha-lote">Lote {l.lote}</span>
+          {l.tanque && <span className="ficha-lote">{l.tanque}</span>}
+        </div>
+      </header>
+      <dl className="ficha-cifras">
+        <div>
+          <dt>Cantidad</dt>
+          <dd>{l.cantidadTexto || '—'}</dd>
+        </div>
+        <div>
+          <dt>Tiempo efectivo</dt>
+          <dd>{reloj(l.minEfectivos)}</dd>
+        </div>
+        <div>
+          <dt>En pausa</dt>
+          <dd className={l.minPausa ? 'ficha-pausa' : undefined}>{reloj(l.minPausa)}</dd>
+        </div>
+        <div>
+          <dt>Partes</dt>
+          <dd>{l.miembros.length}</dd>
+        </div>
+      </dl>
+      <div className="ficha-cuerpo">
+        <div className="ficha-col">
+          <section className="ficha-seccion" aria-labelledby="ficha-lote-datos">
+            <h3 id="ficha-lote-datos">Datos del lote</h3>
+            <dl className="ficha-datos">
+              <Dato t="Inicio" v={fechaHora(l.inicio)} />
+              <Dato t="Fin" v={l.fin ? fechaHora(l.fin) : 'en curso'} />
+              <Dato t="Presentaciones" v={l.presentaciones.join(' · ') || '—'} />
+              <Dato t="Operarias" v={l.operarias || '—'} ancho />
+              {l.principal.entidad === 'fabricacion' && <Dato t="Liberación" v={controlTexto(l.principal) || '—'} ancho />}
+            </dl>
+          </section>
+        </div>
+        <div className="ficha-col">
+          <section className="ficha-seccion" aria-labelledby="ficha-partes">
+            <h3 id="ficha-partes">Partes del lote</h3>
+            <ul className="ficha-partes">
+              {l.miembros.map((m) => (
+                <li key={`${m.entidad}-${m.id}`}>
+                  <button type="button" className="ficha-parte" onClick={() => onElegir(m)} aria-label={`Ver ${TIPOS[m.entidad]}${m.presentacion ? ` ${m.presentacion}` : ''}`}>
+                    <span className="ficha-parte-titulo">
+                      {TIPOS[m.entidad]}
+                      {m.presentacion ? ` ${m.presentacion}` : ''}
+                    </span>
+                    <span className="ficha-parte-dato">
+                      {hecho(m) === null ? '—' : `${nf.format(hecho(m)!)} ${unidadDe(m)}`}
+                    </span>
+                    <Chip estado={m.estado} />
+                    <span className="ficha-parte-dato apagado">
+                      {fechaHora(m.inicio)}
+                      {m.fin ? ` → ${fechaHora(m.fin)}` : ''}
+                    </span>
+                  </button>
+                  {m.entidad !== 'fabricacion' && !modoDemo && (
+                    <PalletsFicha
+                      orden={{ entidad: m.entidad, id: m.id, producto: m.producto, presentacion: m.presentacion, descripcion: m.descripcion, lote: m.lote, lote_doc: m.lote_doc }}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      </div>
+    </>
   )
 }
 
