@@ -111,6 +111,7 @@ export function TarjetaTarea({
   empleadoId,
   onControlar,
   esperandoLiberacion = false,
+  asignadaA = null,
   bloqueadaPorPausa = false,
 }: {
   tarea: Tarea
@@ -130,6 +131,8 @@ export function TarjetaTarea({
   onControlar?: () => void
   /** Ya envió los parámetros: espera que admin o encargada aprueben (037). */
   esperandoLiberacion?: boolean
+  /** Disponible pero asignada a otra fabricante: se muestra a quién (cualquiera la puede iniciar). */
+  asignadaA?: string | null
   // Planta en pausa general: las acciones quedan deshabilitadas (los parámetros de liberación no).
   bloqueadaPorPausa?: boolean
 }) {
@@ -178,6 +181,7 @@ export function TarjetaTarea({
           {tarea.lote_doc && tarea.lote_doc !== tarea.lote && <span className="tarea-lote">Lote doc. {tarea.lote_doc}</span>}
           {enControl && tarea.control_intento !== null && <span className="tarea-intento">Intento {tarea.control_intento}</span>}
           {enControl && esperandoLiberacion && <span className="tarea-esperando">Esperando liberación</span>}
+          {disponible && asignadaA && <span className="tarea-con">Asignada a {asignadaA}</span>}
           {otras.length > 0 && <span className="tarea-con">Con: {otras.join(' · ')}</span>}
         </span>
         {etapas && <Etapas etapas={etapas} />}

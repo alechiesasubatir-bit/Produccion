@@ -94,8 +94,10 @@ export function clasificarTareas(
       tareas.filter((t) => EN_CURSO.includes(t.estado) && !esMia(t, empleadoId)),
       tanque,
     ),
+    // En cola y lista: cualquier fabricante la inicia, aunque esté asignada a otra (la asignación es
+    // una sugerencia; la orden queda a nombre de quien la inicia). La asignada la ve en Mías.
     disponibles: ordenar(
-      tareas.filter((t) => t.estado === 'cola' && t.operaria_1 === null && t.listo),
+      tareas.filter((t) => t.estado === 'cola' && t.listo && !esMia(t, empleadoId)),
       tanque,
     ),
   }

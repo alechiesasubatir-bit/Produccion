@@ -11,9 +11,12 @@ import { cargarFabricantes } from './datosFlujo'
 export function useIniciarFabricacion({
   id,
   tanque = null,
+  asignada = null,
   onHecho,
 }: {
   id: string
+  /** Fabricante asignada al crear la orden: viene marcada en «¿Quién la fabrica?». */
+  asignada?: string | null
   /** Código del tanque, para la casilla de tanque limpio al iniciar (034). */
   tanque?: string | null
   /** null = iniciada; texto = por qué no. */
@@ -48,6 +51,7 @@ export function useIniciarFabricacion({
       titulo={accion === 'iniciar' ? '¿Quién la fabrica?' : '¿Quién la retoma?'}
       operarias={candidatas}
       multiple={false}
+      inicial={accion === 'iniciar' && asignada && candidatas.some((c) => c.empleado_id === asignada) ? [asignada] : []}
       vacio="No hay fabricantes activas: marcalas en Configuración → Operarias."
       requisito={accion === 'iniciar' ? `Verificó que el tanque ${tanque ?? ''} está limpio`.replace('  ', ' ') : undefined}
       onConfirmar={(ids) => void confirmar(ids)}

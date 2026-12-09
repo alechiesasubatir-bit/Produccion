@@ -81,17 +81,12 @@ describe('clasificarTareas', () => {
     expect(clasificarTareas([t], 'E1').disponibles).toEqual([])
   })
 
-  it('una cola preasignada a mí está en Mías (y no en Disponibles de otra)', () => {
+  it('una cola preasignada a mí está en Mías; para las demás fabricantes, en Disponibles (cualquiera la inicia)', () => {
     const t = tarea({ operaria_1: 'E1' })
     expect(clasificarTareas([t], 'E1').mias).toEqual([t])
     expect(clasificarTareas([t], 'E1').disponibles).toEqual([])
     expect(clasificarTareas([t], 'E2').mias).toEqual([])
-    expect(clasificarTareas([t], 'E2').disponibles).toEqual([])
-  })
-
-  it('una cola preasignada a otra operaria no es disponible', () => {
-    const t = tarea({ operaria_1: 'E2' })
-    expect(clasificarTareas([t], 'E1').disponibles).toEqual([])
+    expect(clasificarTareas([t], 'E2').disponibles).toEqual([t])
   })
 
   it('las del tanque del QR van primero aunque sean más nuevas', () => {

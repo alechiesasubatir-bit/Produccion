@@ -259,6 +259,7 @@ export function MisTareas({
               key={t.id}
               tarea={t}
               disponible
+              asignadaA={t.operaria_1 ? (operarias.find((o) => o.empleado_id === t.operaria_1)?.nombre ?? null) : null}
               habilitado={conectado}
               bloqueadaPorPausa={enPausa}
               cargadoEn={cargadoEn}

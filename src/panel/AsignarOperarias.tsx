@@ -12,6 +12,7 @@ export function AsignarOperarias({
   onCancelar,
   vacio = 'No hay operarias para elegir.',
   requisito,
+  inicial = [],
 }: {
   titulo: string
   /** Texto cuando no hay nadie para elegir. */
@@ -23,8 +24,10 @@ export function AsignarOperarias({
   multiple: boolean
   onConfirmar: (ids: string[]) => void
   onCancelar: () => void
+  /** Las que vienen marcadas (p. ej. la fabricante asignada a la orden). */
+  inicial?: string[]
 }) {
-  const [elegidas, setElegidas] = useState<string[]>([])
+  const [elegidas, setElegidas] = useState<string[]>(inicial)
   const [cumple, setCumple] = useState(false)
 
   const tocar = (id: string) =>

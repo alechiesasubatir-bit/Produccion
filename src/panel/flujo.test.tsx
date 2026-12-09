@@ -385,6 +385,20 @@ describe('Flujo', () => {
     expect(m.recargar).toHaveBeenCalled()
   })
 
+  it('si la orden tiene fabricante asignada, «¿Quién la fabrica?» viene con ella marcada', async () => {
+    m.cargarFabricantes.mockReset().mockResolvedValue([
+      { empleado_id: 'E1', nombre: 'Laura Paz', ocupadaEn: null },
+      { empleado_id: 'E7', nombre: 'Noelia B', ocupadaEn: null },
+    ])
+    m.filas = [fila({ operaria_1: 'E7' })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    await abrir()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Iniciar' })))
+    const dialogo = screen.getByRole('dialog', { name: '¿Quién la fabrica?' })
+    expect(within(dialogo).getByRole('radio', { name: /Noelia B/ })).toBeChecked()
+    expect(within(dialogo).getByRole('radio', { name: /Laura Paz/ })).not.toBeChecked()
+  })
+
   it('iniciar una fabricación pregunta quién la fabrica (solo fabricantes) y la inicia a su nombre (031)', async () => {
     m.cargarFabricantes.mockReset().mockResolvedValue([{ empleado_id: 'E1', nombre: 'Laura Paz', ocupadaEn: null }])
     m.ejecutarAccion.mockReset().mockResolvedValue({ ok: true, fabricacionCerrada: false })

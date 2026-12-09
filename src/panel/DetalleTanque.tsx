@@ -54,7 +54,10 @@ function Acciones({
   onCargarEnvasado,
   onEditar,
   tanqueCodigo = null,
+  asignada = null,
 }: {
+  /** Fabricante asignada a la orden: viene marcada al iniciar. */
+  asignada?: string | null
   /** Para la casilla de tanque limpio al iniciar una fabricación (034). */
   tanqueCodigo?: string | null
   entidad: Entidad
@@ -86,7 +89,7 @@ function Acciones({
     sinOperarias: () => (esEncargada ? onHecho('Asigná operarias primero.') : void accionar('finalizar')),
   })
   // Una fabricación no se inicia sin fabricante (031): el panel pregunta quién la fabrica.
-  const iniciar = useIniciarFabricacion({ id, tanque: tanqueCodigo, onHecho })
+  const iniciar = useIniciarFabricacion({ id, tanque: tanqueCodigo, asignada, onHecho })
   if (acciones.length === 0 && !lista) return null
 
   const accionar = async (a: Accion) => {
@@ -304,6 +307,7 @@ export function DetalleTanque({
               entidad="fabricacion"
               id={tanque.fabricacion_id}
               tanqueCodigo={tanque.codigo}
+              asignada={tanque.operaria_id}
               estado={estados.fabricacion}
               titulo="Fabricación"
               productoTipo={tanque.producto_tipo}

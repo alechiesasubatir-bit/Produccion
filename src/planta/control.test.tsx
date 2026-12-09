@@ -139,3 +139,31 @@ describe('control para liberación en la tablet', () => {
     expect(within(screen.getByRole('region', { name: 'Mis tareas' })).queryByText('Rechazado: pH alto')).toBeNull()
   })
 })
+
+describe('tablet: orden asignada a otra fabricante', () => {
+  afterEach(() => {
+    cleanup()
+    vi.clearAllMocks()
+  })
+  it('aparece en Disponibles con «Asignada a …» y se puede iniciar', () => {
+    const t = tarea({ operaria_1: 'E7' })
+    render(
+      <MisTareas
+        nombre="Laura Paz"
+        tareas={[t]}
+        empleadoId="E1"
+        tanque={null}
+        conectado
+        cargadoEn={0}
+        aviso={null}
+        operarias={[{ empleado_id: 'E7', nombre: 'Noelia Bentancur' } as never]}
+        onAccion={vi.fn()}
+        onSalir={vi.fn()}
+      />,
+    )
+    const g = within(screen.getByRole('region', { name: 'Disponibles para tomar' }))
+    expect(g.getByText('Asignada a Noelia Bentancur')).toBeInTheDocument()
+    expect(g.getByRole('button', { name: 'Tomar' })).toBeEnabled()
+  })
+})
+
