@@ -7,7 +7,7 @@ const MARGEN = 14
 // lo que no está se cambia por «?» para no romper el PDF.
 const WIN_ANSI_EXTRA = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ'
 const seguro = (t: string) =>
-  Array.from(t, (c) => (/[ -~ -ÿ]/.test(c) || WIN_ANSI_EXTRA.includes(c) ? c : '?')).join('')
+  Array.from(t, (c) => (/[\u0020-\u007e\u00a0-\u00ff]/.test(c) || WIN_ANSI_EXTRA.includes(c) ? c : '?')).join('')
 
 export async function generarEtiquetaPallet(d: DatosEtiqueta): Promise<Uint8Array> {
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib')
