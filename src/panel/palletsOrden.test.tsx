@@ -34,6 +34,7 @@ describe('PalletsOrden (039)', () => {
     m.abrir.mockResolvedValue(true)
     m.retirar.mockResolvedValue({ ok: true })
     m.editar.mockResolvedValue({ ok: true })
+    m.guardar.mockResolvedValue(undefined)
   })
 
   it('declara un pallet y guarda su etiqueta (sin abrir el navegador)', async () => {
