@@ -352,10 +352,41 @@ export type Database = {
         },
         'id' | 'empleado_id' | 'usuario_id' | 'registra_empleado' | 'dispositivo' | 'at' | 'datos'
       >
+      // Parámetros de liberación que envió la fabricante y todavía nadie resolvió (037).
+      parametros_enviados: Tabla<
+        {
+          fabricacion_id: Uuid
+          con_parametros: boolean
+          ph: number | null
+          densidad: number | null
+          viscosidad: number | null
+          perfume_ok: boolean | null
+          perfume_comentario: string | null
+          visual_ok: boolean | null
+          visual_comentario: string | null
+          observaciones: string | null
+          cargado_empleado: Uuid | null
+          cargado_at: Ts
+        },
+        'cargado_at'
+      >
+      // Firmas de las personas habilitadas para liberar (037): usuario del panel o encargada.
+      firmas: Tabla<
+        {
+          id: Uuid
+          perfil_id: Uuid | null
+          empleado_id: Uuid | null
+          nombre: string
+          archivo: string
+          activo: boolean
+          actualizada_at: Ts
+        },
+        'id' | 'activo' | 'actualizada_at'
+      >
       alertas: Tabla<
         {
           id: Uuid
-          tipo: 'exceso_9h' | 'desvio_estandar' | 'pausa_larga' | 'falta_envasado' | 'sin_operaria' | 'sin_control' | 'granel_excedido'
+          tipo: 'exceso_9h' | 'desvio_estandar' | 'pausa_larga' | 'falta_envasado' | 'sin_operaria' | 'sin_control' | 'granel_excedido' | 'liberar'
           entidad: EntidadEvento | null
           entidad_id: Uuid | null
           texto: string
@@ -572,6 +603,7 @@ export type Database = {
           p_observaciones: string
           p_resultado: 'aprobado' | 'rechazado'
           p_firmante?: Uuid
+          p_registra?: Uuid
           p_viscosidad?: number | null
           p_con_parametros?: boolean
         }
@@ -619,6 +651,30 @@ export type Database = {
         Returns: Json
       }
       /** Borra los envasados sin iniciar de un lote que se pasa del granel (036). Admin o encargada. */
+      enviar_parametros: {
+        Args: {
+          p_fab_id: Uuid
+          p_ph: number | null
+          p_densidad: number | null
+          p_perfume_ok: boolean | null
+          p_perfume_comentario: string
+          p_visual_ok: boolean | null
+          p_visual_comentario: string
+          p_observaciones: string
+          p_viscosidad: number | null
+          p_con_parametros: boolean
+          p_empleado: Uuid
+        }
+        Returns: Json
+      }
+      guardar_firma: {
+        Args: { p_perfil: Uuid | null; p_empleado: Uuid | null; p_nombre: string; p_archivo: string }
+        Returns: Json
+      }
+      quitar_firma: {
+        Args: { p_id: Uuid }
+        Returns: Json
+      }
       borrar_envasados_excedidos: {
         Args: { p_entidad: string; p_id: Uuid; p_registra?: Uuid }
         Returns: Json

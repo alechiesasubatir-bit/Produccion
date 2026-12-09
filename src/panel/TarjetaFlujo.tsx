@@ -56,6 +56,8 @@ export function TarjetaFlujo({
   onCargarEnvasado,
   onEditar,
   abrirAlMontar = false,
+  abrirControlAlMontar = false,
+  esperandoLiberacion = false,
   exceso = null,
   pendientes = [],
   onBorrarExcedidos,
@@ -79,6 +81,10 @@ export function TarjetaFlujo({
   onEditar?: () => void
   /** Abre el detalle apenas se monta (viene de un aviso con ?orden=). */
   abrirAlMontar?: boolean
+  /** Abre directo la liberación (viene de la alerta «Lista para liberar», 037). */
+  abrirControlAlMontar?: boolean
+  /** La fabricante ya envió los parámetros: falta que admin o encargada liberen. */
+  esperandoLiberacion?: boolean
   /** Los envasados de su lote se pasan del granel (036). */
   exceso?: ExcesoGranel | null
   /** Envasados sin iniciar de ese lote: lo que se borraría. */
@@ -86,7 +92,7 @@ export function TarjetaFlujo({
   onBorrarExcedidos?: () => void
 }) {
   const [detalle, setDetalle] = useState(abrirAlMontar)
-  const [controlando, setControlando] = useState(false)
+  const [controlando, setControlando] = useState(abrirControlAlMontar)
   const [asignandoTanque, setAsignandoTanque] = useState(false)
   const cerrarControl = useCallback(() => setControlando(false), [])
   const disparador = useRef<HTMLButtonElement>(null)
@@ -125,6 +131,7 @@ export function TarjetaFlujo({
             <ChipPrioridad fila={fila} />
             {fila.tanque_codigo && <span className="mono">{fila.tanque_codigo}</span>}
             {sinTanque && <span className="tf-sin-tanque">Sin tanque</span>}
+            {esperandoLiberacion && <span className="tf-esperando">Esperando liberación</span>}
             {exceso && <span className="tf-granel">No coincide con el granel</span>}
           </span>
         </span>

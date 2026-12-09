@@ -1,12 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clasificarTareas, type Tarea } from '../domain/tareas'
-import { MisTareas } from './MisTareas'
+import { MisTareas, type ParametrosEnviados } from './MisTareas'
 
-const m = vi.hoisted(() => ({ registrarControl: vi.fn() }))
+const m = vi.hoisted(() => ({ registrarControl: vi.fn(), enviarParametros: vi.fn() }))
 vi.mock('../lib/supabase', () => ({ db: {} }))
 vi.mock('../lib/acciones', () => ({
   registrarControl: m.registrarControl,
+  enviarParametros: m.enviarParametros,
   setVencimientoOrden: vi.fn(),
   guardarMp: vi.fn(),
 }))
@@ -45,9 +46,10 @@ function tarea(over: Partial<Tarea> = {}): Tarea {
   } as Tarea
 }
 
-function montar(tareas: Tarea[], onControlado = vi.fn()) {
+function montar(tareas: Tarea[], onControlado = vi.fn(), enviados: Map<string, ParametrosEnviados> = new Map()) {
   render(
     <MisTareas
+      enviados={enviados}
       nombre="Laura Paz"
       tareas={tareas}
       empleadoId="E1"
@@ -90,26 +92,41 @@ describe('control para liberación en la tablet', () => {
     expect(g.getAllByRole('button').map((b) => b.textContent)).toEqual(['Parámetros de liberación'])
   })
 
-  it('flujo: «Parámetros de liberación» abre el formulario y firma la operaria de la sesión', async () => {
-    m.registrarControl.mockResolvedValue({ ok: true, intento: 2 })
+  it('flujo: la fabricante carga los parámetros y los envía a liberación (no aprueba)', async () => {
+    m.enviarParametros.mockResolvedValue({ ok: true })
     const t = enControl()
     const onControlado = montar([t])
     fireEvent.click(screen.getByRole('button', { name: 'Parámetros de liberación' }))
-    expect(screen.queryByText('¿Quién controla?')).toBeNull()
     expect(screen.getByText(/Parámetros de liberación — Intento 2/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Aprobar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Rechazar' })).toBeNull()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Lleva parámetros' }))
     fireEvent.change(screen.getByLabelText('pH'), { target: { value: '7,5' } })
     fireEvent.change(screen.getByLabelText('Densidad'), { target: { value: '1,02' } })
     fireEvent.change(screen.getByLabelText('Viscosidad'), { target: { value: '850' } })
     marcar('Perfume', 'OK')
     marcar('Visual', 'OK')
-    fireEvent.click(screen.getByRole('button', { name: 'Aprobar' }))
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sí, aprobar' })))
-    expect(m.registrarControl).toHaveBeenCalledWith(
-      expect.objectContaining({ fabricacionId: t.id, conParametros: true, ph: 7.5, densidad: 1.02, viscosidad: 850, perfumeOk: true, visualOk: true, resultado: 'aprobado', firmante: 'E1' }),
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar a liberación' }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sí, enviar' })))
+    expect(m.enviarParametros).toHaveBeenCalledWith(
+      expect.objectContaining({ fabricacionId: t.id, empleadoId: 'E1', conParametros: true, ph: 7.5, densidad: 1.02, viscosidad: 850, perfumeOk: true, visualOk: true }),
     )
-    await waitFor(() => expect(onControlado).toHaveBeenCalledWith(t, 'aprobado'))
-    expect(screen.queryByText(/Parámetros de liberación — Intento/)).toBeNull()
+    expect(m.registrarControl).not.toHaveBeenCalled()
+    await waitFor(() => expect(onControlado).toHaveBeenCalledWith(t, 'enviado'))
+  })
+
+  it('con los parámetros ya enviados: «Esperando liberación» y al reabrir aparecen cargados', () => {
+    const t = enControl()
+    const enviado: ParametrosEnviados = {
+      fabricacion_id: t.id, con_parametros: true, ph: 7.5, densidad: 1.02, viscosidad: null, perfume_ok: true, perfume_comentario: null,
+      visual_ok: false, visual_comentario: 'turbio', observaciones: 'ok', cargado_empleado: 'E1', cargado_at: '2026-12-08T10:00:00Z',
+    }
+    montar([t], vi.fn(), new Map([[t.id, enviado]]))
+    const g = within(screen.getByRole('region', { name: 'Parámetros de liberación' }))
+    expect(g.getByText('Esperando liberación')).toBeInTheDocument()
+    fireEvent.click(g.getByRole('button', { name: 'Volver a enviar parámetros' }))
+    expect(screen.getByLabelText('pH')).toHaveValue('7,5')
+    expect(screen.getByLabelText('¿Qué está mal con lo visual?')).toHaveValue('turbio')
   })
 
   it('fabricación rechazada vuelve sin nadie: aparece en «En curso — sumarme» también para quien la empezó', () => {

@@ -142,3 +142,12 @@
   outline: 3px solid var(--foco);
   outline-offset: 2px;
 }
+
+/* sin firma cargada: se ven los parámetros, sin Aprobar/Rechazar (037) */
+.fc-aviso {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--senal);
+  background: color-mix(in srgb, var(--senal) 8%, transparent);
+  font-weight: 600;
+}

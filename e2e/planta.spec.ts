@@ -111,8 +111,8 @@ test('equipo: sumarme a una fabricación en curso y salir de la orden', async ({
   await expect(enCurso.getByText('Con: Rosa Díaz')).toBeVisible()
 })
 
-test('parámetros de liberación: tilde → pH/densidad/viscosidad/OK → Aprobar → confirmar (firma la operaria de la sesión)', async ({ page }) => {
-  const { controlesRegistrados } = await simularSupabase(page, 'planta', { enControl: true })
+test('parámetros de liberación: la fabricante carga y envía a liberación (aprueban admin o encargada, 037)', async ({ page }) => {
+  const { controlesRegistrados, parametrosEnviados } = await simularSupabase(page, 'planta', { enControl: true })
   await page.goto('planta?tanque=T-01')
   await page.getByRole('button', { name: /Laura Paz/ }).click()
 
@@ -125,8 +125,8 @@ test('parámetros de liberación: tilde → pH/densidad/viscosidad/OK → Aproba
   await page.screenshot({ path: 'test-results/planta-en-control-1180.png', fullPage: true })
   await grupo.getByRole('button', { name: 'Parámetros de liberación' }).click()
 
-  await expect(page.getByRole('heading', { name: '¿Quién controla?' })).toHaveCount(0)
   await expect(page.getByText(/Parámetros de liberación — Intento 1/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Aprobar' })).toHaveCount(0)
   await page.getByRole('checkbox', { name: 'Lleva parámetros' }).check()
   await page.getByLabel('pH').fill('7,5')
   await page.getByLabel('Densidad').fill('1,02')
@@ -134,12 +134,13 @@ test('parámetros de liberación: tilde → pH/densidad/viscosidad/OK → Aproba
   await page.getByRole('group', { name: 'Perfume' }).getByRole('button', { name: 'OK', exact: true }).click()
   await page.getByRole('group', { name: 'Visual' }).getByRole('button', { name: 'OK', exact: true }).click()
   await page.screenshot({ path: 'test-results/planta-control-1180.png', fullPage: true })
-  await page.getByRole('button', { name: 'Aprobar' }).click()
-  await page.getByRole('button', { name: 'Sí, aprobar' }).click()
+  await page.getByRole('button', { name: 'Enviar a liberación' }).click()
+  await page.getByRole('button', { name: 'Sí, enviar' }).click()
 
   await expect(page.getByText(/Parámetros de liberación — Intento/)).toHaveCount(0)
-  expect(controlesRegistrados).toHaveLength(1)
-  expect(controlesRegistrados[0]).toMatchObject({
+  expect(controlesRegistrados).toHaveLength(0)
+  expect(parametrosEnviados).toHaveLength(1)
+  expect(parametrosEnviados[0]).toMatchObject({
     p_fab_id: 'F1',
     p_ph: 7.5,
     p_densidad: 1.02,
@@ -147,7 +148,6 @@ test('parámetros de liberación: tilde → pH/densidad/viscosidad/OK → Aproba
     p_con_parametros: true,
     p_perfume_ok: true,
     p_visual_ok: true,
-    p_resultado: 'aprobado',
-    p_firmante: 'E1',
+    p_empleado: 'E1',
   })
 })

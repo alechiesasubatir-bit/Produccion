@@ -68,13 +68,15 @@ export function Alertas({ todas, recargar, base = '/panel' }: { todas: Alerta[];
               <span className="apagado">{hace(a.creada)}</span>
             </div>
             <div className="alerta-acciones">
-              {(a.tipo === 'sin_operaria' || a.tipo === 'granel_excedido') && a.entidad && a.entidad_id ? (
+              {(a.tipo === 'sin_operaria' || a.tipo === 'granel_excedido' || a.tipo === 'liberar') && a.entidad && a.entidad_id ? (
                 <button
                   type="button"
                   className="boton-mini"
-                  onClick={() => navegar(`${base}?orden=${a.entidad}:${encodeURIComponent(a.entidad_id!)}`)}
+                  onClick={() =>
+                    navegar(`${base}?orden=${a.entidad}:${encodeURIComponent(a.entidad_id!)}${a.tipo === 'liberar' ? '&liberar=1' : ''}`)
+                  }
                 >
-                  {a.tipo === 'sin_operaria' ? 'Asignar' : 'Corregir'}
+                  {a.tipo === 'sin_operaria' ? 'Asignar' : a.tipo === 'granel_excedido' ? 'Corregir' : 'Liberar'}
                 </button>
               ) : (
                 <button type="button" className="boton-mini" onClick={() => navegar(base)}>

@@ -1,4 +1,4 @@
-import type { DatosComprobante, OrdenComprobante } from '../../domain/comprobante'
+import type { ControlComprobante, DatosComprobante, OrdenComprobante } from '../../domain/comprobante'
 import type { FilaHistorial } from '../../domain/historial'
 import { db, supabase } from '../../lib/supabase'
 
@@ -67,6 +67,19 @@ async function ordenesDe(filas: FilaHistorial[]): Promise<OrdenComprobante[]> {
   const fabVenc = conFab.length
     ? await leer<{ id: string; vencimiento: string | null }>(db.from('fabricaciones').select('id, vencimiento').in('id', conFab))
     : []
+  // Firma de quien liberó (037): la imagen guardada en el control aprobado, no la firma actual.
+  // Si la consulta falla (p. ej. la base todavía sin la 037) el comprobante sale igual, con el nombre.
+  const archivos = fabIds.length
+    ? await leer<{ fabricacion_id: string; intento: number; firma_archivo: string | null }>(
+        db.from('controles').select('fabricacion_id, intento, firma_archivo').in('fabricacion_id', fabIds).eq('resultado', 'aprobado'),
+      ).catch(() => [])
+    : []
+  const firmas = new Map<string, ControlComprobante['firma']>()
+  await Promise.all(
+    archivos
+      .filter((a) => a.firma_archivo)
+      .map(async (a) => firmas.set(`${a.fabricacion_id}:${a.intento}`, await bajarFirma(a.firma_archivo!))),
+  )
   const vencDeFab = (id: string | null | undefined) => (id ? (fabVenc.find((v) => v.id === id)?.vencimiento ?? null) : null)
   // vencimiento efectivo: el de la fabricación; el envasado, el de su tanque o el propio (granel sin fecha)
   const vencimientoDe = (f: FilaHistorial) => {
@@ -116,10 +129,22 @@ async function ordenesDe(filas: FilaHistorial[]): Promise<OrdenComprobante[]> {
         observaciones: aprobado.observaciones,
         firmante: aprobado.firmado_nombre,
         fecha: aprobado.created_at,
+        firma: firmas.get(`${f.id}:${aprobado.intento}`) ?? null,
       },
       rechazos: controles.filter((c) => c.resultado === 'rechazado').map((c) => ({ motivo: c.observaciones ?? 'sin motivo', fecha: c.created_at })),
     }
   })
+}
+
+// La imagen de una firma del bucket privado `firmas`; null si no se puede (el comprobante sale con el nombre).
+async function bajarFirma(ruta: string): Promise<ControlComprobante['firma']> {
+  try {
+    const { data, error } = await supabase.storage.from('firmas').download(ruta)
+    if (error || !data) return null
+    return { bytes: new Uint8Array(await data.arrayBuffer()), tipo: /\.png$/i.test(ruta) ? 'png' : 'jpg' }
+  } catch {
+    return null
+  }
 }
 
 async function descargar(ruta: string): Promise<Blob | null> {

@@ -90,6 +90,9 @@ export function crearFetchDemo(sim: Simulador, onCambio: () => void): typeof fet
         r = sim.setVencimientoOrden(texto('p_entidad') as Entidad, String(args.p_id), texto('p_fecha'), texto('p_empleado_id'))
       } else if (ruta === 'rpc/set_vencimiento') {
         r = sim.setVencimiento(String(args.p_fab_id), texto('p_fecha'), texto('p_empleado_id'))
+      } else if (ruta === 'rpc/enviar_parametros') {
+        // la tablet envía los parámetros (037); la DEMO no guarda el envío: se libera desde el panel
+        r = { ok: true }
       } else if (ruta === 'rpc/registrar_control') {
         const numero = (k: string) => (args[k] === null || args[k] === undefined ? null : Number(args[k]))
         const bool = (k: string) => (typeof args[k] === 'boolean' ? (args[k] as boolean) : null)

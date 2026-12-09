@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { accionPanel, borrarEnvasadosExcedidos, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
+import { accionPanel, borrarEnvasadosExcedidos, enviarParametros, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
 
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ db: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -178,12 +178,12 @@ describe('registrarControl', () => {
     })
   })
 
-  it('manda p_firmante cuando hay firmante (tablet) y valores nulos sin el tilde', async () => {
+  it('manda p_registra cuando firma la encargada y valores nulos sin el tilde', async () => {
     rpc.mockResolvedValue({ data: { ok: true, intento: 1 }, error: null })
-    await registrarControl({ ...c, conParametros: false, ph: null, densidad: null, viscosidad: null, firmante: 'L1' })
+    await registrarControl({ ...c, conParametros: false, ph: null, densidad: null, viscosidad: null, registra: 'E4' })
     expect(rpc).toHaveBeenLastCalledWith(
       'registrar_control',
-      expect.objectContaining({ p_ph: null, p_densidad: null, p_viscosidad: null, p_con_parametros: false, p_firmante: 'L1' }),
+      expect.objectContaining({ p_ph: null, p_densidad: null, p_viscosidad: null, p_con_parametros: false, p_registra: 'E4' }),
     )
   })
 
@@ -302,5 +302,23 @@ describe('borrarEnvasadosExcedidos', () => {
     rpc.mockResolvedValue({ data: { ok: false, codigo: 'SIN_EXCESO', detalle: null }, error: null })
     const r = await borrarEnvasadosExcedidos({ entidad: 'fabricacion', id: 'f1' })
     expect(r).toMatchObject({ ok: false, codigo: 'SIN_EXCESO', texto: 'Ya está corregido.' })
+  })
+})
+
+describe('liberación con firma (037)', () => {
+  const datos = { conParametros: true, ph: 7, densidad: 1.02, viscosidad: 800, perfumeOk: true, perfumeComentario: '', visualOk: true, visualComentario: '', observaciones: '' }
+  it('enviarParametros llama a enviar_parametros con la fabricante', async () => {
+    rpc.mockResolvedValue({ data: { ok: true }, error: null })
+    expect(await enviarParametros({ fabricacionId: 'F1', empleadoId: 'E1', ...datos })).toEqual({ ok: true })
+    expect(rpc).toHaveBeenLastCalledWith('enviar_parametros', {
+      p_fab_id: 'F1', p_ph: 7, p_densidad: 1.02, p_perfume_ok: true, p_perfume_comentario: '', p_visual_ok: true,
+      p_visual_comentario: '', p_observaciones: '', p_viscosidad: 800, p_con_parametros: true, p_empleado: 'E1',
+    })
+  })
+  it('registrarControl manda p_registra cuando firma la encargada', async () => {
+    rpc.mockResolvedValue({ data: { ok: true, intento: 1 }, error: null })
+    await registrarControl({ fabricacionId: 'F1', ...datos, resultado: 'aprobado', registra: 'E4' })
+    expect(rpc.mock.lastCall?.[1]).toMatchObject({ p_registra: 'E4' })
+    expect(rpc.mock.lastCall?.[1]).not.toHaveProperty('p_firmante')
   })
 })

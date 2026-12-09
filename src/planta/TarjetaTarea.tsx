@@ -110,6 +110,7 @@ export function TarjetaTarea({
   enCurso = false,
   empleadoId,
   onControlar,
+  esperandoLiberacion = false,
   bloqueadaPorPausa = false,
 }: {
   tarea: Tarea
@@ -127,6 +128,8 @@ export function TarjetaTarea({
   empleadoId?: string
   // Fabricación en control: la única acción es cargar los parámetros de liberación.
   onControlar?: () => void
+  /** Ya envió los parámetros: espera que admin o encargada aprueben (037). */
+  esperandoLiberacion?: boolean
   // Planta en pausa general: las acciones quedan deshabilitadas (los parámetros de liberación no).
   bloqueadaPorPausa?: boolean
 }) {
@@ -174,6 +177,7 @@ export function TarjetaTarea({
           {tarea.lote && <span className="tarea-lote">Lote {tarea.lote}</span>}
           {tarea.lote_doc && tarea.lote_doc !== tarea.lote && <span className="tarea-lote">Lote doc. {tarea.lote_doc}</span>}
           {enControl && tarea.control_intento !== null && <span className="tarea-intento">Intento {tarea.control_intento}</span>}
+          {enControl && esperandoLiberacion && <span className="tarea-esperando">Esperando liberación</span>}
           {otras.length > 0 && <span className="tarea-con">Con: {otras.join(' · ')}</span>}
         </span>
         {etapas && <Etapas etapas={etapas} />}
@@ -196,7 +200,7 @@ export function TarjetaTarea({
       <div className="tarea-acciones">
         {enControl && (
           <button type="button" className="accion accion-controlar" disabled={!habilitado} onClick={onControlar}>
-            Parámetros de liberación
+            {esperandoLiberacion ? 'Volver a enviar parámetros' : 'Parámetros de liberación'}
           </button>
         )}
         {acciones.map((a) => {

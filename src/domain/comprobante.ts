@@ -19,7 +19,12 @@ export type ControlComprobante = {
   observaciones: string | null
   firmante: string | null
   fecha: string // ISO
+  /** Imagen de la firma de quien liberó (037); null en las liberaciones viejas o si no se pudo bajar. */
+  firma?: { bytes: Uint8Array; tipo: 'jpg' | 'png' } | null
 }
+
+/** Dónde va la imagen de la firma sobre el original (rectángulo con la base en `y`). */
+export type LugarFirma = { pagina: number; x: number; y: number; ancho: number; alto: number; ordenId: string }
 export type OrdenComprobante = {
   entidad: 'fabricacion' | 'envasado' | 'fraccionado'
   id: string
@@ -55,6 +60,8 @@ export type PlanComprobante = {
   observaciones: string[]
   /** Lo que no tuvo lugar en el papel (sin rótulo «Observaciones» o porque no entró): va en una hoja anexa. */
   anexo: string[]
+  /** Firmas de liberación a dibujar sobre el original (037). */
+  firmas?: LugarFirma[]
   pie: string
   estado: { terminadas: number; total: number }
 }
@@ -345,6 +352,7 @@ type Grupo = { pagina: number; fragmentos: Fragmento[]; ordenes: OrdenComprobant
 
 function planInterno(fr: Fragmento[] | null, d: DatosComprobante, segs: Segmento[] = []) {
   const escrituras: Escritura[] = []
+  const firmas: LugarFirma[] = []
   const tipoPdf = d.tipo === 'sin_pdf' || !fr ? null : d.tipo
   const ordenesPdf = tipoPdf && fr ? ordenesDelPdf(fr, tipoPdf) : []
 
@@ -485,7 +493,15 @@ function planInterno(fr: Fragmento[] | null, d: DatosComprobante, segs: Segmento
         if (c.densidad !== null) derechaDe(/^Densidad$/i, num(c.densidad))
         derechaDe(/^Perfume$/i, okNo(c.perfumeOk))
         derechaDe(/^Visual$/i, okNo(c.visualOk))
-        if (c.firmante && !sobreLinea(buscar(debajo, /^Firma:/i), 'Firma:', c.firmante)) obs.push(`Controló: ${c.firmante}`)
+        const raya = buscar(debajo, /^Firma:/i)
+        const x0 = raya ? raya.x + anchoTexto('Firma:', tamanoDe(raya)) + 2 : 0
+        // sin raya escrita (o muy corta) no hay dónde poner la imagen: el nombre, como antes
+        const ancho = raya ? Math.min(finDe(raya) - x0, 140) : 0
+        if (c.firma && raya && ancho >= 20) {
+          // la imagen sobre la raya y el nombre chico debajo (037)
+          firmas.push({ pagina: g.pagina, x: x0, y: raya.y - 1, ancho, alto: 16, ordenId: o.id })
+          if (c.firmante) escrituras.push({ pagina: g.pagina, x: x0, y: Math.round(raya.y - 8), texto: c.firmante, tamano: 6 })
+        } else if (c.firmante && !sobreLinea(raya, 'Firma:', c.firmante)) obs.push(`Controló: ${c.firmante}`)
         sobreLinea(buscar(debajo, /^Fecha:/i), 'Fecha:', fechaHora(c.fecha))
       } else obs.push(`${controles.length > 1 ? `${o.producto} — ` : ''}${lineaControl(c)}`)
     }
@@ -516,16 +532,17 @@ function planInterno(fr: Fragmento[] | null, d: DatosComprobante, segs: Segmento
     }
     todas.push(...lineas)
   }
-  return { escrituras: tipoPdf ? escrituras : [], observaciones: todas, anexo }
+  return { escrituras: tipoPdf ? escrituras : [], firmas: tipoPdf ? firmas : [], observaciones: todas, anexo }
 }
 
 export function planComprobante(fr: Fragmento[] | null, d: DatosComprobante, generadoAt: Date, segmentos: Segmento[] = []): PlanComprobante {
-  const { escrituras, observaciones, anexo } = planInterno(fr, d, segmentos)
+  const { escrituras, firmas, observaciones, anexo } = planInterno(fr, d, segmentos)
   const carga = d.cargadoPor || d.cargadoAt
     ? `Cargado${d.cargadoPor ? ` por ${d.cargadoPor}` : ''}${d.cargadoAt ? ` el ${fechaLarga(d.cargadoAt)}` : ''}`
     : 'Cargado a mano'
   return {
     escrituras,
+    firmas,
     observaciones,
     anexo,
     pie: `${carga} · Comprobante generado el ${fechaHora(generadoAt.toISOString())}`,

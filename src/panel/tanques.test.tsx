@@ -28,6 +28,10 @@ const m2 = vi.hoisted(() => ({ fabricacion: null as { lote: string | null; venci
 
 vi.mock('../lib/supabase', () => ({ db: {}, fetchAll: vi.fn() }))
 vi.mock('../lib/acciones', () => ({ accionPanel: vi.fn() }))
+vi.mock('./datosFirmas', () => ({
+  miFirma: () => Promise.resolve({ id: 'S1', nombre: 'Ana Admin' }),
+  parametrosEnviadosDe: () => Promise.resolve(null),
+}))
 vi.mock('./NuevaOrden', () => ({
   NuevaOrden: (p: { abierta: boolean; tipoInicial?: string; fabricacionInicial?: string }) =>
     p.abierta ? <p>{`nueva orden ${p.tipoInicial ?? 'fabricacion'} ${p.fabricacionInicial ?? ''}`.trim()}</p> : null,

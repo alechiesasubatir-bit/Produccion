@@ -187,15 +187,16 @@ describe('PanelApp en modo encargada', () => {
     expect(screen.queryByRole('button', { name: /^Mover / })).not.toBeInTheDocument()
   })
 
-  it('en el detalle de una fabricación: sin acciones, Cargar envasado, Editar ni Controlar', async () => {
+  it('en el detalle de una fabricación: sin acciones, Cargar envasado ni Editar; la liberación sí (037)', async () => {
     m.filas = [fila({ estado: 'en_control' }), fila({ estado: 'para_envasar' })]
     montar()
     await elegirMarta()
     for (const tarjeta of screen.getAllByRole('article')) {
+      const enControl = /liberación/i.test(tarjeta.textContent ?? '')
       await act(async () => fireEvent.click(within(tarjeta).getByRole('button', { name: /^Ver detalle de / })))
       const detalle = screen.getByRole('dialog', { name: /^Detalle de / })
-      expect(within(detalle).queryByRole('button', { name: /Parámetros de liberación|Cargar envasado|Editar|Cancelar|Finalizar|Iniciar|Pausar/ })).not.toBeInTheDocument()
-      expect(within(detalle).queryByText('Parámetros de liberación')).not.toBeInTheDocument()
+      expect(within(detalle).queryByRole('button', { name: /Cargar envasado|Editar|Cancelar|Finalizar|Iniciar|Pausar/ })).not.toBeInTheDocument()
+      expect(within(detalle).queryAllByRole('button', { name: 'Parámetros de liberación' })).toHaveLength(enControl ? 1 : 0)
       await act(async () => fireEvent.keyDown(window, { key: 'Escape' }))
     }
   })

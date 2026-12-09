@@ -34,6 +34,7 @@ export function Flujo() {
   // Lotes cuyos envasados se pasan del granel (036): la alerta abierta es la fuente.
   const alertas = useRealtime('alertas', cargarAlertas, ['alertas'])
   const mapaExcesos = useMemo(() => excedidos(alertas.datos), [alertas.datos])
+  const porLiberar = useMemo(() => new Set(alertas.datos.filter((a) => a.tipo === 'liberar').map((a) => a.entidad_id)), [alertas.datos])
   // Una tarjeta por lote (envasados y fraccionados del mismo lote); las estaciones siguen contando órdenes.
   const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(flujo.datos), [flujo.datos])
   const sueltas = useMemo(() => agruparFlujo(flujo.datos), [flujo.datos])
@@ -43,11 +44,13 @@ export function Flujo() {
   // Un aviso manda acá con ?orden=<entidad>:<id>: se abre el detalle de esa tarjeta y se limpia la URL.
   const [params, setParams] = useSearchParams()
   const [abrirOrden, setAbrirOrden] = useState(() => params.get('orden'))
+  // …y con &liberar=1 (alerta «Lista para liberar») se abre directo la liberación.
+  const [abrirLiberar] = useState(() => params.get('liberar') === '1')
   useEffect(() => {
     // Tras la primera carga la tarjeta ya se montó (o no existe): el parámetro se descarta en los dos casos.
     if (!abrirOrden || !flujo.cargado) return
     setAbrirOrden(null)
-    setParams((p) => (p.delete('orden'), p), { replace: true })
+    setParams((p) => (p.delete('orden'), p.delete('liberar'), p), { replace: true })
   }, [abrirOrden, flujo.cargado, setParams])
   const tanques = useTanques()
   const estadosTanque = useMemo(() => tanques.datos.map((t) => t.estado), [tanques.datos])
@@ -188,7 +191,9 @@ export function Flujo() {
         habilitado={flujo.conectado}
         cargadoEn={cargadoEn}
         envasados={f.entidad === 'fabricacion' ? envasadosDe.get(f.id) : undefined}
-        abrirAlMontar={abrirOrden === `${f.entidad}:${f.id}`}
+        abrirAlMontar={abrirOrden === `${f.entidad}:${f.id}` && !abrirLiberar}
+        abrirControlAlMontar={abrirOrden === `${f.entidad}:${f.id}` && abrirLiberar}
+        esperandoLiberacion={porLiberar.has(f.id)}
         proyeccionMin={proyeccion(f)}
         onAccion={(a) => void accionar(f, a)}
         onCambio={flujo.recargar}

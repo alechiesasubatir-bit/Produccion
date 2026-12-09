@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { BotonAvisos } from '../../ui/BotonAvisos'
 import { Tanque } from '../../ui/Tanque'
 import { EditorCatalogo, type Campo } from './EditorCatalogo'
+import { Firmas } from './Firmas'
 import { Operarias } from './Operarias'
 import { Usuarios } from './Usuarios'
 import { VidaUtil } from './VidaUtil'
 
-type Seccion = 'productos' | 'vencimientos' | 'presentaciones' | 'etiquetas' | 'tanques' | 'operarias' | 'usuarios' | 'avisos'
+type Seccion = 'productos' | 'vencimientos' | 'presentaciones' | 'etiquetas' | 'tanques' | 'operarias' | 'usuarios' | 'firmas' | 'avisos'
 
 const SECCIONES: { id: Seccion; texto: string }[] = [
   { id: 'productos', texto: 'Productos' },
@@ -16,6 +17,7 @@ const SECCIONES: { id: Seccion; texto: string }[] = [
   { id: 'tanques', texto: 'Tanques' },
   { id: 'operarias', texto: 'Operarias' },
   { id: 'usuarios', texto: 'Usuarios' },
+  { id: 'firmas', texto: 'Firmas' },
   { id: 'avisos', texto: 'Avisos' },
 ]
 
@@ -103,6 +105,7 @@ export function Configuracion({ soloAvisos = false }: { soloAvisos?: boolean }) 
       )}
       {seccion === 'operarias' && <Operarias />}
       {seccion === 'usuarios' && <Usuarios />}
+      {seccion === 'firmas' && <Firmas />}
       {seccion === 'avisos' && <ConfigAvisos />}
     </div>
   )

@@ -10,7 +10,7 @@ import { FranjaPausa } from '../panel/PausaGeneral'
 import { db, fetchAll } from '../lib/supabase'
 import { useRealtime } from '../lib/useRealtime'
 import { Confirmacion } from './Confirmacion'
-import { MisTareas } from './MisTareas'
+import { MisTareas, type ParametrosEnviados } from './MisTareas'
 import { QuienTrabaja, type OperariaFila } from './QuienTrabaja'
 import { PulsoVivo } from '../ui/PulsoVivo'
 import './planta.css'
@@ -21,6 +21,9 @@ const cargarOperarias = () =>
   fetchAll<OperariaFila>((from, to) => db.from('v_operarias').select('*').order('nombre').range(from, to))
 const cargarTareas = () =>
   fetchAll<Tarea>((from, to) => db.from('v_tareas').select('*').order('created_at').range(from, to))
+// Parámetros de liberación ya enviados (037): pocos, uno por fabricación en control.
+const cargarEnviados = () =>
+  fetchAll<ParametrosEnviados>((from, to) => db.from('parametros_enviados').select('*').order('fabricacion_id').range(from, to))
 
 type Pantalla = 'quien' | 'tareas' | 'confirmacion'
 
@@ -41,6 +44,8 @@ export function PlantaApp({ embebida = false }: { embebida?: boolean } = {}) {
 
   const operarias = useRealtime('v_operarias', cargarOperarias, [])
   const tareas = useRealtime('v_tareas', cargarTareas, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles', 'consumibles'])
+  const enviados = useRealtime('parametros_enviados', cargarEnviados, ['parametros_enviados'])
+  const enviadosPorFab = useMemo(() => new Map(enviados.datos.map((p) => [p.fabricacion_id, p])), [enviados.datos])
   const pausa = usePausaGeneral()
   // El cronómetro suma desde el momento en que llegaron los datos.
   const cargadoEn = useMemo(() => Date.now(), [tareas.datos])
@@ -96,9 +101,10 @@ export function PlantaApp({ embebida = false }: { embebida?: boolean } = {}) {
     setAviso(r.texto)
   }
 
-  const controlado = (t: Tarea, resultado: 'aprobado' | 'rechazado') => {
+  const controlado = (t: Tarea, _resultado: 'enviado') => {
     setAviso(null)
-    setConfirmacion({ color: t.color ?? '#0f172a', texto: resultado === 'aprobado' ? 'Liberación aprobada' : 'Liberación rechazada' })
+    setConfirmacion({ color: t.color ?? '#0f172a', texto: 'Parámetros enviados a liberación' })
+    enviados.recargar()
     setPantalla('confirmacion')
   }
 
@@ -163,6 +169,7 @@ export function PlantaApp({ embebida = false }: { embebida?: boolean } = {}) {
         {pantalla === 'quien' && <QuienTrabaja operarias={operarias.datos} tareas={tareas.datos} onElegir={elegir} />}
         {pantalla === 'tareas' && operaria && (
           <MisTareas
+            enviados={enviadosPorFab}
             nombre={operaria.nombre}
             tareas={tareas.datos}
             empleadoId={operaria.empleado_id}

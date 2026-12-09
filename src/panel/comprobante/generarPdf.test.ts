@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import type { DatosComprobante, PlanComprobante } from '../../domain/comprobante'
 import { generarPdfComprobante } from './generarPdf'
@@ -27,6 +27,42 @@ const datos: DatosComprobante = {
     control: null, rechazos: [],
   }],
 }
+
+// PNG de 1×1 (transparente), para probar el dibujo de la firma sin fotos reales
+const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))
+async function imagenes(bytes: Uint8Array): Promise<number> {
+  const pdf = await getDocument({ data: bytes.slice() }).promise // copia: pdf.js se queda con el buffer
+  let n = 0
+  for (let p = 1; p <= pdf.numPages; p++) n += (await (await pdf.getPage(p)).getOperatorList()).fnArray.filter((f) => f === OPS.paintImageXObject).length
+  return n
+}
+
+describe('generarPdfComprobante: firma de quien liberó (037)', () => {
+  const c = { ph: 7, densidad: null, viscosidad: null, perfumeOk: true, perfumeComentario: null, visualOk: true, visualComentario: null, observaciones: null, firmante: 'Marta Sol', fecha: '2026-11-10T15:00:00Z' }
+  const plan: PlanComprobante = { escrituras: [], observaciones: [], anexo: [], pie: 'p', estado: { terminadas: 1, total: 1 } }
+
+  it('sin original: dibuja la imagen en «Firma:» y deja el nombre', async () => {
+    const d = { ...datos, ordenes: [{ ...datos.ordenes[0], control: { ...c, firma: { bytes: PNG, tipo: 'png' as const } } }] }
+    const pdf = await generarPdfComprobante(null, plan, d)
+    expect(await imagenes(pdf)).toBe(1)
+    expect((await textos(pdf)).map((f) => f.str)).toContain('Marta Sol')
+  })
+
+  it('sin imagen: solo el nombre, como antes', async () => {
+    const d = { ...datos, ordenes: [{ ...datos.ordenes[0], control: c }] }
+    expect(await imagenes(await generarPdfComprobante(null, plan, d))).toBe(0)
+  })
+
+  it('sobre el original: la imagen va donde dice el plan', async () => {
+    const { PDFDocument } = await import('pdf-lib')
+    const base = await PDFDocument.create()
+    base.addPage([595, 842])
+    const original = await base.save()
+    const d = { ...datos, tipo: 'formula' as const, ordenes: [{ ...datos.ordenes[0], control: { ...c, firma: { bytes: PNG, tipo: 'png' as const } } }] }
+    const p2: PlanComprobante = { ...plan, firmas: [{ pagina: 1, x: 90, y: 100, ancho: 120, alto: 16, ordenId: 'f9' }] }
+    expect(await imagenes(await generarPdfComprobante(original, p2, d))).toBe(1)
+  })
+})
 
 describe('generarPdfComprobante', () => {
   it('sobre el original escribe cada texto en su lugar y conserva todo lo que ya tenía', async () => {

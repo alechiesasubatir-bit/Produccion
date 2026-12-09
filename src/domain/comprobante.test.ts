@@ -343,6 +343,31 @@ describe('planComprobante · casillas en blanco del original', () => {
     expect(en(419.4, 504.2, 'Visual').map((e) => e.texto)).toEqual(['No OK'])
   })
 
+  it('con imagen de la firma (037): va sobre la raya de «Firma:» del control y el nombre chico debajo', () => {
+    const firma = { bytes: new Uint8Array([1, 2, 3]), tipo: 'png' as const }
+    const p = planComprobante(frFormula, formula({ control: { ...orden().control!, firma } }), GENERADO, segs)
+    const rayas = frFormula.filter((f) => f.str.trim().startsWith('Firma:')).sort((a, b) => a.y - b.y)
+    const control = rayas[0] // la de «Controlado» está más abajo que la de «Elaborado»
+    expect(p.firmas).toHaveLength(1)
+    const f = p.firmas![0]
+    expect(f.ordenId).toBe('f1')
+    expect(Math.abs(f.y - control.y)).toBeLessThan(6)
+    expect(f.x).toBeGreaterThan(control.x)
+    expect(p.escrituras.some((e) => e.texto === 'Marta Sol' && e.tamano <= 6 && e.y < control.y)).toBe(true)
+  })
+
+  it('si la raya de «Firma:» no está en el texto (dibujada aparte), no estira la imagen: el nombre a Observaciones', () => {
+    const firma = { bytes: new Uint8Array([1]), tipo: 'png' as const }
+    const sinRaya = frFormula.map((f) => (f.str.trim().startsWith('Firma:') ? { ...f, str: 'Firma:' } : f))
+    const p = planComprobante(sinRaya, formula({ control: { ...orden().control!, firma } }), GENERADO, segs)
+    expect(p.firmas ?? []).toHaveLength(0)
+    expect(p.observaciones.join(' ')).toContain('Controló: Marta Sol')
+  })
+
+  it('sin imagen: el nombre sobre la raya, como antes', () => {
+    expect(planComprobante(frFormula, formula(), GENERADO, segs).firmas ?? []).toHaveLength(0)
+  })
+
   it('un tanque con nombre largo se achica para entrar en una línea', () => {
     const es = planComprobante(frFormula, formula({ tanque: 'T-01 - Agua Lavandina' }), GENERADO, segs).escrituras
     const e = es.find((x) => x.texto === 'T-01 - Agua Lavandina')!

@@ -20,11 +20,27 @@ export async function generarPdfComprobante(original: Uint8Array | null, plan: P
   const negrita = await doc.embedFont(StandardFonts.HelveticaBold)
   const tinta = rgb(0.07, 0.09, 0.16)
 
+  // Imagen de la firma de quien liberó (037), escalada al alto pedido sin pasarse del ancho.
+  const dibujarFirma = async (pag: ReturnType<typeof doc.getPages>[number], f: { bytes: Uint8Array; tipo: 'jpg' | 'png' }, x: number, y: number, ancho: number, alto: number) => {
+    try {
+      const img = f.tipo === 'png' ? await doc.embedPng(f.bytes) : await doc.embedJpg(f.bytes)
+      const escala = Math.min(alto / img.height, ancho / img.width)
+      pag.drawImage(img, { x, y, width: img.width * escala, height: img.height * escala })
+    } catch {
+      // una imagen rota no impide el comprobante: queda el nombre
+    }
+  }
+
   if (original) {
     const paginas = doc.getPages()
     for (const e of plan.escrituras) {
       const pag = paginas[e.pagina - 1]
       if (pag) pag.drawText(seguro(e.texto), { x: e.x, y: e.y, size: e.tamano, font: fuente, color: tinta })
+    }
+    for (const f of plan.firmas ?? []) {
+      const pag = paginas[f.pagina - 1]
+      const firma = d.ordenes.find((o) => o.id === f.ordenId)?.control?.firma
+      if (pag && firma) await dibujarFirma(pag, firma, f.x, f.y, f.ancho, f.alto)
     }
     // lo que no tuvo lugar en el papel: hoja anexa al final (nunca se pierde)
     if (plan.anexo.length) {
@@ -135,7 +151,10 @@ export async function generarPdfComprobante(original: Uint8Array | null, plan: P
     t('Controlado', 57, y)
     y -= 17
     t('Firma:', 54, y)
-    t(c?.firmante ?? '', 84, y + 2)
+    if (c?.firma) {
+      await dibujarFirma(pag, c.firma, 84, y - 2, 140, 18)
+      t(c.firmante ?? '', 84, y - 9, { tamano: 6 })
+    } else t(c?.firmante ?? '', 84, y + 2)
     t('Fecha:', 261, y)
     if (c) t(new Intl.DateTimeFormat('es-UY', { timeZone: 'America/Montevideo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(c.fecha)).replace(',', ''), 291, y + 2)
   }

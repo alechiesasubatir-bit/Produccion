@@ -193,3 +193,11 @@ describe('envasados que se pasan del granel (036)', () => {
     )
   })
 })
+
+describe('liberación con firma (037)', () => {
+  it('SIN_FIRMA', () => {
+    expect(mensajeError({ ok: false, codigo: 'SIN_FIRMA', detalle: null }).texto).toBe(
+      'Para liberar necesitás tu firma cargada en Configuración → Firmas.',
+    )
+  })
+})

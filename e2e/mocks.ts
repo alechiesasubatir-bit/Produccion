@@ -104,8 +104,9 @@ export async function simularSupabase(
   }
   // Lo que la tablet mandó a accion() (para verificar sumarse/salir y las cantidades declaradas).
   const llamadas: LlamadaAccion[] = []
-  // Lo que se mandó a registrar_control.
+  // Lo que se mandó a registrar_control (panel/encargada) y a enviar_parametros (tablet, 037).
   const controlesRegistrados: LlamadaControl[] = []
+  const parametrosEnviados: Record<string, unknown>[] = []
   // Lo que el panel mandó a insertar en envasados.
   const envasadosCreados: Record<string, unknown>[] = []
   const etiquetas = [
@@ -205,6 +206,13 @@ export async function simularSupabase(
     if (ruta === 'participaciones') return r.fulfill({ json: [] })
     if ((ruta === 'fraccionados' || ruta === 'consumibles') && metodo === 'GET') return r.fulfill({ json: [] })
     if (ruta === 'controles') return r.fulfill({ json: [] })
+    if (ruta === 'parametros_enviados') return r.fulfill({ json: [] })
+    if (ruta === 'rpc/enviar_parametros') {
+      const pedido = r.request().postDataJSON()
+      parametrosEnviados.push(pedido)
+      if (tarea.estado !== 'en_control') return r.fulfill({ json: { ok: false, codigo: 'TRANSICION_INVALIDA', detalle: null } })
+      return r.fulfill({ json: { ok: true } })
+    }
     if (ruta === 'rpc/registrar_control') {
       const pedido: LlamadaControl = r.request().postDataJSON()
       controlesRegistrados.push(pedido)
@@ -311,5 +319,5 @@ export async function simularSupabase(
     Object.assign(tanque, { estado: 'cola', fabricacion_id: 'NF1', producto_id: d.producto_id, producto: prod?.nombre, color: prod?.color, litros: d.litros, litros_restantes: d.litros })
   }
 
-  return { formulasCreadas, llamadas, envasadosCreados, controlesRegistrados }
+  return { formulasCreadas, llamadas, envasadosCreados, controlesRegistrados, parametrosEnviados }
 }

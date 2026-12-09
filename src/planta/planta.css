@@ -770,3 +770,12 @@
   font-size: 16px;
   font-weight: 600;
 }
+
+/* ya envió los parámetros de liberación: espera a admin o encargada (037) */
+.tarea-esperando {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--etapa-control-fondo);
+  color: var(--etapa-control-tinta);
+  font-weight: 600;
+}

@@ -1,3 +1,4 @@
+import type { Database } from '../lib/database.types'
 import { parsearCantidad } from './tareas'
 
 // Parámetros de liberación. `conParametros` es el tilde general: sin él no se guarda ningún valor.
@@ -107,3 +108,23 @@ export function motivoRechazo(c: {
   if (c.observaciones.trim()) partes.push(c.observaciones.trim())
   return partes.join('; ')
 }
+
+export type ParametrosEnviados = Database['produccion']['Tables']['parametros_enviados']['Row']
+
+const aTexto = (n: number | null) => (n === null ? '' : String(n).replace('.', ','))
+
+/** Lo que envió la fabricante, para precargar el formulario (al reenviar o al aprobar). */
+export function formDeParametros(p: ParametrosEnviados): FormControl {
+  return {
+    conParametros: p.con_parametros,
+    ph: aTexto(p.ph),
+    densidad: aTexto(p.densidad),
+    viscosidad: aTexto(p.viscosidad),
+    perfumeOk: p.perfume_ok,
+    perfumeComentario: p.perfume_comentario ?? '',
+    visualOk: p.visual_ok,
+    visualComentario: p.visual_comentario ?? '',
+    observaciones: p.observaciones ?? '',
+  }
+}
+

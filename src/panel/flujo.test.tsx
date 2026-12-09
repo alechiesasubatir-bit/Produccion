@@ -35,6 +35,10 @@ vi.mock('../lib/acciones', () => ({
   verificarTanqueLimpio: m.verificarTanqueLimpio,
   borrarEnvasadosExcedidos: m.borrarEnvasadosExcedidos,
 }))
+vi.mock('./datosFirmas', () => ({
+  miFirma: () => Promise.resolve({ id: 'S1', nombre: 'Ana Admin' }),
+  parametrosEnviadosDe: () => Promise.resolve(null),
+}))
 vi.mock('./datosFlujo', async (original) => ({
   ...(await original<typeof import('./datosFlujo')>()),
   cargarFabricantes: m.cargarFabricantes,
@@ -693,6 +697,43 @@ describe('Flujo por lote: arreglos de la revisión', () => {
     m.filas = lote(['activo', 'cola'])
     v.rerender(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(screen.getByRole('dialog', { name: 'Detalle del Lote 200 · Pino' })).toBeInTheDocument()
+  })
+})
+
+describe('Flujo: liberación (037)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    m.alertas = []
+  })
+  const liberar = { id: 'al', tipo: 'liberar', entidad: 'fabricacion', entidad_id: 'FC', texto: 'lista', creada: '2026-12-08T10:00:00Z', leida: false, pospuesta_hasta: null }
+
+  it('con la alerta «liberar» la tarjeta muestra «Esperando liberación»', () => {
+    m.filas = [fila({ id: 'FC', estado: 'en_control', corriendo: false, control_intento: 1 })]
+    m.alertas = [liberar]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(screen.getByText('Esperando liberación')).toBeInTheDocument()
+  })
+
+  it('?liberar=1 abre directo el diálogo de liberación', async () => {
+    m.filas = [fila({ id: 'FC', estado: 'en_control', corriendo: false, control_intento: 1 })]
+    await act(async () => render(<MemoryRouter initialEntries={['/panel?orden=fabricacion:FC&liberar=1']}><Flujo /></MemoryRouter>))
+    expect(screen.getByRole('dialog', { name: 'Parámetros de liberación' })).toBeInTheDocument()
+  })
+
+  it('la encargada también abre la liberación desde el detalle', async () => {
+    m.filas = [fila({ id: 'FC', estado: 'en_control', corriendo: false, control_intento: 1 })]
+    render(
+      <MemoryRouter>
+        <ModoPanelProvider valor={{ modo: 'encargada', encargada: { empleado_id: 'E4', nombre: 'Marta Sol' }, olvidar: vi.fn() }}>
+          <Flujo />
+        </ModoPanelProvider>
+      </MemoryRouter>,
+    )
+    const d = await abrir(screen.getByRole('article'))
+    expect(within(d).getByRole('button', { name: 'Parámetros de liberación' })).toBeInTheDocument()
   })
 })
 

@@ -28,7 +28,8 @@ async function llamar(
     | 'asignar_tanque'
     | 'ordenar_cola'
     | 'verificar_tanque_limpio'
-    | 'borrar_envasados_excedidos',
+    | 'borrar_envasados_excedidos'
+    | 'enviar_parametros',
   args: Record<string, unknown>,
 ): Promise<Respuesta | Resultado> {
   try {
@@ -142,9 +143,9 @@ export async function setVencimientoOrden(p: {
   return r && 'codigo' in r ? r : { ok: true }
 }
 
-// Registra los parámetros de liberación de una fabricación en_control: aprobada pasa a para_envasar,
-// rechazada vuelve a fabricando. Desde la tablet va con `firmante` = la operaria de la sesión (025);
-// desde el panel firma el usuario logueado. Sin `conParametros` no se guarda ningún valor (028).
+// Aprueba o rechaza la liberación de una fabricación en_control: aprobada pasa a para_envasar,
+// rechazada vuelve a fabricando. Solo personas habilitadas (con firma, 037): el panel firma con su
+// usuario; la encargada con `registra`. Sin `conParametros` no se guarda ningún valor (028).
 export async function registrarControl(p: {
   fabricacionId: string
   conParametros: boolean
@@ -157,7 +158,7 @@ export async function registrarControl(p: {
   visualComentario: string
   observaciones: string
   resultado: 'aprobado' | 'rechazado'
-  firmante?: string
+  registra?: string
 }): Promise<Resultado<{ intento: number }>> {
   const r = await llamar('registrar_control', {
     p_fab_id: p.fabricacionId,
@@ -171,7 +172,7 @@ export async function registrarControl(p: {
     p_resultado: p.resultado,
     p_viscosidad: p.viscosidad,
     p_con_parametros: p.conParametros,
-    ...(p.firmante && { p_firmante: p.firmante }),
+    ...(p.registra && { p_registra: p.registra }),
   })
   if (r && 'codigo' in r) return r
   return { ok: true, intento: Number((r as { intento?: number } | null)?.intento ?? 0) }
@@ -262,3 +263,34 @@ export async function borrarEnvasadosExcedidos(p: {
   if (r && 'codigo' in r) return r
   return { ok: true, borrados: Number((r as { borrados?: number } | null)?.borrados ?? 0) }
 }
+
+export type DatosParametros = {
+  conParametros: boolean
+  ph: number | null
+  densidad: number | null
+  viscosidad: number | null
+  perfumeOk: boolean | null
+  perfumeComentario: string
+  visualOk: boolean | null
+  visualComentario: string
+  observaciones: string
+}
+
+// La fabricante envía los parámetros a liberación desde la tablet (037): avisa a admin y encargadas.
+export async function enviarParametros(p: { fabricacionId: string; empleadoId: string } & DatosParametros): Promise<Resultado> {
+  const r = await llamar('enviar_parametros', {
+    p_fab_id: p.fabricacionId,
+    p_ph: p.ph,
+    p_densidad: p.densidad,
+    p_perfume_ok: p.perfumeOk,
+    p_perfume_comentario: p.perfumeComentario,
+    p_visual_ok: p.visualOk,
+    p_visual_comentario: p.visualComentario,
+    p_observaciones: p.observaciones,
+    p_viscosidad: p.viscosidad,
+    p_con_parametros: p.conParametros,
+    p_empleado: p.empleadoId,
+  })
+  return r && 'codigo' in r ? r : { ok: true }
+}
+

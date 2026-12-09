@@ -130,6 +130,15 @@ describe('Alertas sin_operaria y modo encargada', () => {
   })
 })
 
+describe('Alertas: lista para liberar (037)', () => {
+  it('«Liberar» abre la fabricación con el diálogo de liberación', () => {
+    montarModo([alerta({ tipo: 'liberar', entidad: 'fabricacion', entidad_id: 'F8' })], 'encargada', '/encargada')
+    expect(screen.getByText('Lista para liberar')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Liberar' }))
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/encargada?orden=fabricacion:F8&liberar=1')
+  })
+})
+
 describe('useAvisoSonoro', () => {
   beforeEach(() => {
     m.sonar.mockReset()

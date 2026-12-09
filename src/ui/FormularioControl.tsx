@@ -3,7 +3,7 @@ import { FORM_CONTROL_VACIO, hayNoOk, validarControl, type FormControl } from '.
 import type { Resultado } from '../lib/acciones'
 import './FormularioControl.css'
 
-type Accion = 'aprobar' | 'rechazar'
+type Accion = 'aprobar' | 'rechazar' | 'enviar'
 
 function MensajeError({ id, texto }: { id: string; texto?: string }) {
   return texto ? (
@@ -99,20 +99,29 @@ function Numero({
 
 // Parámetros de liberación: lo comparten la tablet y el panel. Los padres convierten con datosControl().
 // Tilde general «lleva parámetros»; con él, cada valor es opcional (para cualquier producto, 028).
+// La fabricante (tablet) solo envía (`onEnviar`); aprueban o rechazan las personas habilitadas (037).
+// Sin ninguna de las tres acciones se ve el formulario con `aviso` (p. ej. falta la firma).
 export function FormularioControl({
   intento,
   producto,
+  inicial,
+  aviso,
   onAprobar,
   onRechazar,
+  onEnviar,
   onCancelar,
 }: {
   intento: number
   producto?: string
-  onAprobar: (f: FormControl) => Promise<Resultado>
-  onRechazar: (f: FormControl) => Promise<Resultado>
+  /** Valores con los que arranca (lo que ya envió la fabricante). */
+  inicial?: FormControl
+  aviso?: string
+  onAprobar?: (f: FormControl) => Promise<Resultado>
+  onRechazar?: (f: FormControl) => Promise<Resultado>
+  onEnviar?: (f: FormControl) => Promise<Resultado>
   onCancelar: () => void
 }) {
-  const [f, setF] = useState<FormControl>(FORM_CONTROL_VACIO)
+  const [f, setF] = useState<FormControl>(inicial ?? FORM_CONTROL_VACIO)
   // Última acción intentada: rechazar exige un motivo, aprobar no.
   const [intentado, setIntentado] = useState<Accion | null>(null)
   const [confirmando, setConfirmando] = useState<Accion | null>(null)
@@ -158,7 +167,9 @@ export function FormularioControl({
     enCurso.current = true
     setPendiente(true)
     try {
-      const r = await (confirmando === 'aprobar' ? onAprobar(f) : onRechazar(f))
+      const hacer = confirmando === 'aprobar' ? onAprobar : confirmando === 'rechazar' ? onRechazar : onEnviar
+      if (!hacer) return
+      const r = await hacer(f)
       if (!r.ok) {
         setErrorServidor(r.texto)
         setConfirmando(null)
@@ -267,13 +278,24 @@ export function FormularioControl({
             </p>
           )}
 
+          {aviso && <p className="fc-aviso">{aviso}</p>}
+
           <div className="fc-acciones">
-            <button type="button" className="boton" disabled={pendiente} onClick={() => pedir('aprobar')}>
-              Aprobar
-            </button>
-            <button type="button" className="boton" disabled={pendiente} onClick={() => pedir('rechazar')}>
-              Rechazar
-            </button>
+            {onEnviar && (
+              <button type="button" className="boton" disabled={pendiente} onClick={() => pedir('enviar')}>
+                Enviar a liberación
+              </button>
+            )}
+            {onAprobar && (
+              <button type="button" className="boton" disabled={pendiente} onClick={() => pedir('aprobar')}>
+                Aprobar
+              </button>
+            )}
+            {onRechazar && (
+              <button type="button" className="boton" disabled={pendiente} onClick={() => pedir('rechazar')}>
+                Rechazar
+              </button>
+            )}
             <button type="button" className="boton boton-sec" disabled={pendiente} onClick={onCancelar}>
               Cancelar
             </button>
@@ -281,7 +303,9 @@ export function FormularioControl({
         </>
       ) : (
         <div ref={confirmacion} tabIndex={-1} className="fc-confirmacion">
-          {confirmando === 'aprobar' ? (
+          {confirmando === 'enviar' ? (
+            <p className="fc-confirmar">¿Enviar los parámetros a liberación? Avisamos a las encargadas para que los aprueben.</p>
+          ) : confirmando === 'aprobar' ? (
             <>
               <p className="fc-confirmar">¿Aprobar la liberación? El tanque queda listo para envasar.</p>
               {f.conParametros && hayNoOk(f) && <p className="fc-confirmar">Hay puntos No OK. ¿Aprobar igual?</p>}
@@ -291,7 +315,7 @@ export function FormularioControl({
           )}
           <div className="fc-acciones">
             <button type="button" className="boton" disabled={pendiente} onClick={confirmar}>
-              {confirmando === 'aprobar' ? 'Sí, aprobar' : 'Sí, rechazar'}
+              {confirmando === 'enviar' ? 'Sí, enviar' : confirmando === 'aprobar' ? 'Sí, aprobar' : 'Sí, rechazar'}
             </button>
             <button type="button" className="boton boton-sec" disabled={pendiente} onClick={() => setConfirmando(null)}>
               Volver

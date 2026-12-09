@@ -75,7 +75,8 @@ export function DetalleFlujo({
   const esEncargada = modo.modo === 'encargada'
   const acciones = accionesPosibles(fila.entidad, fila.estado, esEncargada ? 'encargada' : 'panel')
   const esFab = fila.entidad === 'fabricacion'
-  if (esEncargada) onControlar = onCargarEnvasado = onEditar = onAsignarTanque = undefined
+  // La liberación sí la ve la encargada (037): aprueba si tiene firma.
+  if (esEncargada) onCargarEnvasado = onEditar = onAsignarTanque = undefined
   // Sin tanque no se inicia: primero se le asigna uno (la base responde SIN_TANQUE igual).
   const sinTanque = esFab && !fila.tanque_codigo
   const lista = esFab && fila.estado === 'para_envasar' && !!onCargarEnvasado

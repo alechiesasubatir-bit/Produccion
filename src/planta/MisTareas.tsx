@@ -2,8 +2,8 @@ import { useState } from 'react'
 import type { Accion } from '../domain/acciones'
 import type { Cantidad, OperariaEnOrden } from '../domain/participaciones'
 import { clasificarTareas, pideCantidad, pideVencimiento, preguntaCantidad, tituloTarea, unidadDeclarada, type Tarea } from '../domain/tareas'
-import { datosControl, type FormControl } from '../domain/control'
-import { registrarControl, setVencimientoOrden, verificarTanqueLimpio } from '../lib/acciones'
+import { datosControl, formDeParametros, type FormControl, type ParametrosEnviados } from '../domain/control'
+import { enviarParametros, setVencimientoOrden, verificarTanqueLimpio } from '../lib/acciones'
 import { FormularioControl } from '../ui/FormularioControl'
 import { mensajeError } from '../lib/errores'
 import type { OperariaFila } from './QuienTrabaja'
@@ -83,7 +83,10 @@ function AntesDeIniciar({
   )
 }
 
+export type { ParametrosEnviados }
+
 export function MisTareas({
+  enviados = new Map(),
   nombre,
   tareas,
   empleadoId,
@@ -98,6 +101,8 @@ export function MisTareas({
   onControlado,
   onSalir,
 }: {
+  /** Parámetros de liberación ya enviados, por fabricación (037). */
+  enviados?: Map<string, ParametrosEnviados>
   nombre: string
   tareas: Tarea[]
   empleadoId: string
@@ -111,7 +116,7 @@ export function MisTareas({
   // Todas las operarias (para nombrar a quien marcó cada MP, aunque ya haya salido de la orden).
   operarias?: OperariaFila[]
   onAccion: (t: Tarea, a: Accion, cantidades?: Cantidad[]) => void
-  onControlado?: (t: Tarea, resultado: 'aprobado' | 'rechazado') => void
+  onControlado?: (t: Tarea, resultado: 'enviado') => void
   onSalir: () => void
 }) {
   const { mias, enControl, enCurso, disponibles } = clasificarTareas(tareas, empleadoId, tanque)
@@ -129,16 +134,12 @@ export function MisTareas({
     return faltan > 0 ? mensajeError({ codigo: 'MP_INCOMPLETA', detalle: String(faltan) }).texto : null
   }
 
-  const controlar = async (p: { t: Tarea; firmante: string }, f: FormControl, resultado: 'aprobado' | 'rechazado') => {
-    const r = await registrarControl({
-      fabricacionId: p.t.id,
-      ...datosControl(f),
-      resultado,
-      firmante: p.firmante,
-    })
+  // La fabricante envía los parámetros; aprueban o rechazan admin o encargada (037).
+  const enviar = async (p: { t: Tarea; firmante: string }, f: FormControl) => {
+    const r = await enviarParametros({ fabricacionId: p.t.id, empleadoId: p.firmante, ...datosControl(f) })
     if (r.ok) {
       setPaso(null)
-      onControlado?.(p.t, resultado)
+      onControlado?.(p.t, 'enviado')
     }
     return r
   }
@@ -224,6 +225,7 @@ export function MisTareas({
               habilitado={conectado}
               cargadoEn={cargadoEn}
               onAccion={() => {}}
+              esperandoLiberacion={enviados.has(t.id)}
               onControlar={() => setPaso({ tipo: 'control', t, firmante: empleadoId })}
             />
           ))}
@@ -281,8 +283,8 @@ export function MisTareas({
         <FormularioControl
           intento={paso.t.control_intento ?? 1}
           producto={paso.t.producto ?? undefined}
-          onAprobar={(f) => controlar(paso, f, 'aprobado')}
-          onRechazar={(f) => controlar(paso, f, 'rechazado')}
+          inicial={enviados.has(paso.t.id) ? formDeParametros(enviados.get(paso.t.id)!) : undefined}
+          onEnviar={(f) => enviar(paso, f)}
           onCancelar={() => setPaso(null)}
         />
       )}

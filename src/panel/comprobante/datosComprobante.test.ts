@@ -69,6 +69,41 @@ describe('cargarComprobante', () => {
   })
 })
 
+describe('cargarComprobante: firma de quien liberó (037)', () => {
+  const aprobado = { intento: 1, resultado: 'aprobado', con_parametros: false, ph: null, densidad: null, viscosidad: null, perfume_ok: null,
+    perfume_comentario: null, visual_ok: null, visual_comentario: null, observaciones: null, firmado_nombre: 'Ana Admin', origen: 'panel', created_at: '2026-12-08T12:00:00Z' }
+  const fab = () => filaH({ entidad: 'fabricacion', id: 'f9', documento_id: null, estado: 'para_envasar', controles: [aprobado] } as never)
+
+  it('baja la imagen guardada en el control aprobado (no la firma actual)', async () => {
+    m.respuestas['produccion.v_historial'] = () => [fab()]
+    m.respuestas['produccion.controles'] = () => [{ fabricacion_id: 'f9', intento: 1, firma_archivo: 'U1/1700000000000.png' }]
+    m.descarga.mockResolvedValue({ data: new Blob([new Uint8Array([137, 80, 78, 71])]), error: null })
+    const { datos } = await cargarComprobante({ entidad: 'fabricacion', id: 'f9' })
+    expect(m.descarga).toHaveBeenCalledWith('U1/1700000000000.png')
+    expect(datos.ordenes[0].control?.firma?.tipo).toBe('png')
+    expect(Array.from(datos.ordenes[0].control!.firma!.bytes)).toEqual([137, 80, 78, 71])
+  })
+
+  it('si la consulta de la firma falla (base sin la 037), el comprobante sale igual', async () => {
+    m.respuestas['produccion.v_historial'] = () => [fab()]
+    m.respuestas['produccion.controles'] = () => {
+      throw new Error('column controles.firma_archivo does not exist')
+    }
+    const { datos } = await cargarComprobante({ entidad: 'fabricacion', id: 'f9' })
+    expect(datos.ordenes[0].control?.firmante).toBe('Ana Admin')
+    expect(datos.ordenes[0].control?.firma).toBeNull()
+  })
+
+  it('si la imagen no se puede bajar, sigue sin firma (queda el nombre)', async () => {
+    m.respuestas['produccion.v_historial'] = () => [fab()]
+    m.respuestas['produccion.controles'] = () => [{ fabricacion_id: 'f9', intento: 1, firma_archivo: 'U1/1.jpg' }]
+    m.descarga.mockResolvedValue({ data: null, error: { message: 'no' } })
+    const { datos } = await cargarComprobante({ entidad: 'fabricacion', id: 'f9' })
+    expect(datos.ordenes[0].control?.firmante).toBe('Ana Admin')
+    expect(datos.ordenes[0].control?.firma).toBeNull()
+  })
+})
+
 describe('listarComprobantes', () => {
   it('agrupa por documento (con n de m) y deja cada orden sin PDF como fila propia', async () => {
     m.respuestas['produccion.v_historial'] = (l) => {
