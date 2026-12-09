@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { datosEtiqueta } from '../../domain/etiquetaPallet'
 import { normalizar } from '../../domain/historial'
+import { retirarPallet } from '../../lib/acciones'
 import { mensajeError } from '../../lib/errores'
+import { useModoPanel } from '../modo'
 import { palletsDelRango, type PalletConOrden } from '../datosPallets'
 import { abrirEtiquetaPallet } from '../etiquetaPallet'
 
@@ -15,22 +17,38 @@ const loteDe = (o: PalletConOrden['orden']) => o?.lote_doc ?? o?.lote ?? null
 export function PalletsHistorial({ rango, texto }: { rango: { desde: string; hasta: string }; texto: string }) {
   const [filas, setFilas] = useState<PalletConOrden[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [retirando, setRetirando] = useState<string | null>(null)
+  const [recarga, setRecarga] = useState(0)
+  const modo = useModoPanel()
 
   useEffect(() => {
     let vigente = true
-    setFilas(null)
     palletsDelRango(rango.desde, rango.hasta).then(
       (f) => {
         if (!vigente) return
         setFilas(f)
-        setError(null)
       },
       (e: unknown) => vigente && setError(mensajeError(e).texto),
     )
     return () => {
       vigente = false
     }
-  }, [rango.desde, rango.hasta])
+  }, [rango.desde, rango.hasta, recarga])
+  useEffect(() => setFilas(null), [rango.desde, rango.hasta])
+
+  // Marcar retirado desde acá (admin o encargada firmando ella), igual que en el detalle de la orden.
+  const retirar = useCallback(
+    async (p: PalletConOrden) => {
+      if (retirando) return
+      setRetirando(p.id)
+      const r = await retirarPallet({ id: p.id, ...(modo.modo === 'encargada' && { registra: modo.encargada.empleado_id }) })
+      setRetirando(null)
+      if (!r.ok && r.codigo === 'NO_AUTORIZADO' && modo.modo === 'encargada') return modo.olvidar()
+      setError(r.ok ? null : r.texto)
+      setRecarga((n) => n + 1)
+    },
+    [retirando, modo],
+  )
 
   const visibles = useMemo(() => {
     const q = normalizar(texto.trim())
@@ -58,7 +76,7 @@ export function PalletsHistorial({ rango, texto }: { rango: { desde: string; has
               </th>
             ))}
             <th scope="col" className="th-plano">
-              <span className="sr-only">Etiqueta</span>
+              <span className="sr-only">Acciones</span>
             </th>
           </tr>
         </thead>
@@ -80,10 +98,15 @@ export function PalletsHistorial({ rango, texto }: { rango: { desde: string; has
                   <span className="pallets-pendiente">Pendiente</span>
                 )}
               </td>
-              <td>
+              <td className="comprobante-acciones">
                 <button type="button" className="boton-mini" disabled={!p.orden} onClick={() => etiqueta(p)}>
                   Etiqueta
                 </button>
+                {!p.retirado_at && (
+                  <button type="button" className="boton-mini" disabled={retirando === p.id} onClick={() => void retirar(p)}>
+                    Retirado
+                  </button>
+                )}
               </td>
             </tr>
           ))}

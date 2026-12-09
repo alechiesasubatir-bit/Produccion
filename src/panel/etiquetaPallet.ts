@@ -76,6 +76,23 @@ export async function generarEtiquetaPallet(d: DatosEtiqueta): Promise<Uint8Arra
   return doc.save()
 }
 
+/** Nombre del archivo: lote y número de pallet, sin caracteres raros. */
+export const nombreEtiqueta = (d: DatosEtiqueta) =>
+  `Etiqueta-Pallet-${d.lote.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sin-lote'}-N${d.numero}.pdf`
+
+/** Guarda la etiqueta como archivo PDF (va a Descargas), sin abrir el navegador. */
+export async function guardarEtiquetaPallet(d: DatosEtiqueta): Promise<void> {
+  const bytes = await generarEtiquetaPallet(d)
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nombreEtiqueta(d)
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 /**
  * Pestaña para la etiqueta, abierta en el mismo toque: si se abre después de esperar a la base o de armar
  * el PDF, el navegador la bloquea (sobre todo en iPad/iPhone). null si igual la bloqueó.

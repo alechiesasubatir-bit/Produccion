@@ -5,7 +5,7 @@ import { declararPallet, editarPallet, retirarPallet } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
 import { BotonPallet } from '../ui/BotonPallet'
 import { palletsDe, type Pallet } from './datosPallets'
-import { abrirEtiquetaPallet, ventanaParaEtiqueta } from './etiquetaPallet'
+import { abrirEtiquetaPallet, guardarEtiquetaPallet, ventanaParaEtiqueta } from './etiquetaPallet'
 import { useModoPanel } from './modo'
 
 const DECLARABLE = ['activo', 'pausado', 'finalizado']
@@ -51,12 +51,10 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
     if (!aunqueSePase && fila.cantidad && suma > fila.cantidad) {
       return setExceso(`Suman ${suma.toLocaleString('es-UY')} u y la orden es de ${fila.cantidad.toLocaleString('es-UY')} u.`)
     }
-    const ventana = ventanaParaEtiqueta()
     setEnviando(true)
     const r = await declararPallet({ entidad, id: fila.id, unidades: n, ...(registra && { registra }) })
     setEnviando(false)
     if (!r.ok) {
-      ventana?.close()
       if (r.codigo === 'NO_AUTORIZADO' && modo.modo === 'encargada') return modo.olvidar()
       return setError(r.texto)
     }
@@ -64,7 +62,10 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
     setExceso(null)
     setDeclarando(false)
     setUnidades('')
-    void etiqueta({ numero: r.numero, unidades: n, declarado_at: r.declaradoAt }, ventana)
+    // al declarar, la etiqueta se guarda como archivo (sin abrir la vista de impresión)
+    void guardarEtiquetaPallet(datosEtiqueta(fila, { numero: r.numero, unidades: n, declarado_at: r.declaradoAt })).catch(
+      (e: unknown) => setError(mensajeError(e).texto),
+    )
     cargar()
   }
 

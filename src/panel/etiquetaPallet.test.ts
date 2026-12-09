@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
-import { generarEtiquetaPallet } from './etiquetaPallet'
+import { generarEtiquetaPallet, nombreEtiqueta } from './etiquetaPallet'
 
 const MEDIDA = (10 / 2.54) * 72 // 10 cm en puntos
 
@@ -44,3 +44,11 @@ describe('etiqueta: textos difíciles (detalles 039)', () => {
     expect(todo).toContain('“Pino” – 5 L ?')
   })
 })
+
+describe('nombreEtiqueta', () => {
+  it('lote y número de pallet en el nombre del archivo', () => {
+    expect(nombreEtiqueta({ titulo: 'x', lote: '18015', unidades: 1, numero: 2, fecha: 'x', tipo: 'Envasado' })).toBe('Etiqueta-Pallet-18015-N2.pdf')
+    expect(nombreEtiqueta({ titulo: 'x', lote: 'L 7/a', unidades: 1, numero: 1, fecha: 'x', tipo: 'Envasado' })).toBe('Etiqueta-Pallet-L-7-a-N1.pdf')
+  })
+})
+
