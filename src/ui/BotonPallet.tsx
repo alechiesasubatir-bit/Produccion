@@ -67,7 +67,12 @@ export function BotonPallet({
     <>
       <Pallet tipo={tipo} estatico={estatico} />
       {chico ? (
-        unidades !== undefined && <span className="bp-unidades">{`${unidades.toLocaleString('es-UY')} u`}</span>
+        unidades !== undefined && (
+          <>
+            {!onClick && <span className="sr-only">Pallets pendientes: </span>}
+            <span className="bp-unidades">{`${unidades.toLocaleString('es-UY')} u`}</span>
+          </>
+        )
       ) : (
         <span className="bp-texto">
           Pallet disponible

@@ -125,3 +125,46 @@ describe('PalletsOrden · etiqueta sin bloqueo del navegador (revisión 039)', (
   })
 })
 
+describe('PalletsOrden · detalles (039)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    m.ventana.mockReturnValue(null)
+    m.abrir.mockResolvedValue(true)
+  })
+
+  it('«Retirado» no se manda dos veces con un doble toque', async () => {
+    m.pallets.mockResolvedValue([pallet()])
+    let soltar: (v: unknown) => void = () => {}
+    m.retirar.mockImplementation(() => new Promise((res) => (soltar = res)))
+    await montar()
+    const boton = screen.getByRole('button', { name: 'Retirado' })
+    fireEvent.click(boton)
+    fireEvent.click(boton)
+    expect(m.retirar).toHaveBeenCalledTimes(1)
+    await act(async () => soltar({ ok: true }))
+  })
+
+  it('si la encargada ya no está habilitada al retirar, vuelve a pedir quién es', async () => {
+    m.pallets.mockResolvedValue([pallet()])
+    m.retirar.mockResolvedValue({ ok: false, codigo: 'NO_AUTORIZADO', texto: 'x' })
+    const olvidar = vi.fn()
+    render(
+      <ModoPanelProvider valor={{ modo: 'encargada', encargada: { empleado_id: 'E4', nombre: 'Marta' }, olvidar }}>
+        <PalletsOrden fila={fila()} habilitado />
+      </ModoPanelProvider>,
+    )
+    await act(async () => {})
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Retirado' })))
+    expect(olvidar).toHaveBeenCalled()
+  })
+
+  it('unidades fuera de rango: avisa sin llamar a la base', async () => {
+    m.pallets.mockResolvedValue([])
+    await montar()
+    fireEvent.click(screen.getByRole('button', { name: /Pallet disponible/ }))
+    fireEvent.change(screen.getByLabelText('Unidades del pallet'), { target: { value: '99999999999' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Declarar' }))
+    expect(m.declarar).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('Escribí las unidades del pallet')
+  })
+})

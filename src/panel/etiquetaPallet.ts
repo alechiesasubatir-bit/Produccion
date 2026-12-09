@@ -3,8 +3,11 @@ import type { DatosEtiqueta } from '../domain/etiquetaPallet'
 // Etiqueta de 10 × 10 cm para la etiquetadora (039). Lo importante en grande: lote y unidades.
 const LADO = (10 / 2.54) * 72
 const MARGEN = 14
-// Helvetica estándar solo tiene WinAnsi: lo que no está se cambia por «?» para no romper el PDF.
-const seguro = (t: string) => t.replace(/[^ -ÿ]/g, '?')
+// Helvetica estándar solo tiene WinAnsi (Latin-1 más comillas tipográficas, rayas, «…», «€», etc.):
+// lo que no está se cambia por «?» para no romper el PDF.
+const WIN_ANSI_EXTRA = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ'
+const seguro = (t: string) =>
+  Array.from(t, (c) => (/[ -~ -ÿ]/.test(c) || WIN_ANSI_EXTRA.includes(c) ? c : '?')).join('')
 
 export async function generarEtiquetaPallet(d: DatosEtiqueta): Promise<Uint8Array> {
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib')
@@ -37,7 +40,13 @@ export async function generarEtiquetaPallet(d: DatosEtiqueta): Promise<Uint8Arra
     tam -= 1
     lineas = partir(d.titulo, tam)
   }
-  lineas = lineas.slice(0, 3)
+  if (lineas.length > 3) {
+    // ni a 9 pt entra: el tercer renglón termina en «…»
+    lineas = lineas.slice(0, 3)
+    let ultima = lineas[2]
+    while (ultima && negrita.widthOfTextAtSize(`${ultima}…`, tam) > ancho) ultima = ultima.slice(0, -1).trimEnd()
+    lineas[2] = `${ultima}…`
+  }
 
   let y = LADO - MARGEN - 9
   pag.drawText(seguro(d.tipo), { x: MARGEN, y, size: 9, font: normal, color: tinta })

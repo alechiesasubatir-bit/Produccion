@@ -29,3 +29,18 @@ describe('generarEtiquetaPallet (10 × 10 cm)', () => {
     expect(r.textos.map((t) => t.str).join(' ').replace(/\s+/g, ' ')).toContain('Limpiador Desodorante')
   })
 })
+
+describe('etiqueta: textos difíciles (detalles 039)', () => {
+  it('un título que no entra en 3 renglones termina en «…»', async () => {
+    const titulo = Array.from({ length: 40 }, (_, i) => `Palabra${i}`).join(' ')
+    const r = await leer(await generarEtiquetaPallet({ titulo, lote: '1', unidades: 1, numero: 1, fecha: 'x', tipo: 'Envasado' }))
+    const todo = r.textos.map((t) => t.str).join(' ')
+    expect(todo).toContain('…')
+    for (const t of r.textos) expect(t.x + t.w).toBeLessThanOrEqual(MEDIDA)
+  })
+  it('comillas tipográficas y raya se imprimen como son; lo que no se puede, como «?»', async () => {
+    const r = await leer(await generarEtiquetaPallet({ titulo: 'Gel “Pino” – 5 L 漢', lote: '1', unidades: 1, numero: 1, fecha: 'x', tipo: 'Envasado' }))
+    const todo = r.textos.map((t) => t.str).join(' ')
+    expect(todo).toContain('“Pino” – 5 L ?')
+  })
+})

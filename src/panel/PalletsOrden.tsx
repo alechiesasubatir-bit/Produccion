@@ -11,7 +11,8 @@ import { useModoPanel } from './modo'
 const DECLARABLE = ['activo', 'pausado', 'finalizado']
 const hora = (iso: string) =>
   new Date(iso).toLocaleString('es-UY', { timeZone: 'America/Montevideo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
-const entero = (t: string): number | null => (/^\d+$/.test(t.trim()) && Number(t) > 0 ? Number(t) : null)
+// entero positivo que entra en la base (int de Postgres)
+const entero = (t: string): number | null => (/^\d+$/.test(t.trim()) && Number(t) > 0 && Number(t) <= 2_147_483_647 ? Number(t) : null)
 
 // Pallets disponibles de un envasado o fraccionado (039): declarar (admin y encargada), retirar, editar
 // unidades (solo admin) y la etiqueta de 10 × 10 cm.
@@ -28,6 +29,7 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
   const [editando, setEditando] = useState<string | null>(null)
   const [nuevas, setNuevas] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [retirando, setRetirando] = useState<string | null>(null)
   // la etiqueta que el navegador no dejó abrir sola: se ofrece «Abrir etiqueta»
   const [pendiente, setPendiente] = useState<{ numero: number; unidades: number; declarado_at: string } | null>(null)
 
@@ -67,7 +69,11 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
   }
 
   const retirar = async (p: Pallet) => {
+    if (retirando) return
+    setRetirando(p.id)
     const r = await retirarPallet({ id: p.id, ...(registra && { registra }) })
+    setRetirando(null)
+    if (!r.ok && r.codigo === 'NO_AUTORIZADO' && modo.modo === 'encargada') return modo.olvidar()
     setError(r.ok ? null : r.texto)
     cargar()
   }
@@ -142,7 +148,7 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
               </span>
               <span className="pallets-acciones">
                 {!p.retirado_at && (
-                  <button type="button" className="boton-mini" disabled={!habilitado} onClick={() => void retirar(p)}>
+                  <button type="button" className="boton-mini" disabled={!habilitado || retirando === p.id} onClick={() => void retirar(p)}>
                     Retirado
                   </button>
                 )}

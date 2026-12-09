@@ -32,3 +32,9 @@ describe('BotonPallet estático (revisión 039)', () => {
   })
 })
 
+describe('BotonPallet indicador accesible (detalles 039)', () => {
+  it('el lector de pantalla oye «Pallets pendientes: 240 u»', () => {
+    const { container } = render(<BotonPallet tipo="cajas" chico unidades={240} />)
+    expect(container.firstChild).toHaveTextContent('Pallets pendientes: 240 u')
+  })
+})
