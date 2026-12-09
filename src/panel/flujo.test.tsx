@@ -13,6 +13,7 @@ function Ubicacion() {
 const m = vi.hoisted(() => ({
   filas: [] as unknown[],
   alertas: [] as unknown[],
+  pallets: [] as unknown[],
   borrarEnvasadosExcedidos: vi.fn(),
   accionPanel: vi.fn(),
   registrarControl: vi.fn(),
@@ -55,7 +56,7 @@ vi.mock('../lib/useRealtime', () => ({
   useCambios: () => {},
   useRealtime: (tabla: string, _cargar: unknown, canales: string[]) => ({
     ...(m.canales[tabla] = canales, {}),
-    datos: tabla === 'v_flujo' ? m.filas : tabla === 'alertas' ? m.alertas : [{ empleado_id: 'E1', nombre: 'Laura Paz' }],
+    datos: tabla === 'v_flujo' ? m.filas : tabla === 'alertas' ? m.alertas : tabla === 'pallets' ? m.pallets : [{ empleado_id: 'E1', nombre: 'Laura Paz' }],
     cargado: true,
     conectado: true,
     enVivo: true,
@@ -748,6 +749,41 @@ describe('Flujo: liberación (037)', () => {
     )
     const d = await abrir(screen.getByRole('article'))
     expect(within(d).getByRole('button', { name: 'Parámetros de liberación' })).toBeInTheDocument()
+  })
+})
+
+describe('Flujo: pallets pendientes (039)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    m.pallets = []
+  })
+  const pallet = (entidad_id: string, unidades: number) => ({ id: `p-${entidad_id}-${unidades}`, entidad: 'envasado', entidad_id, numero: 1, unidades, retirado_at: null })
+
+  it('la tarjeta de una orden con pallets pendientes muestra las unidades', () => {
+    m.filas = [fila({ entidad: 'envasado', id: 'VP', estado: 'activo', fabricacion_id: 'FP', presentacion: '5 L', cantidad: 300, producto_tipo: 'liquido' })]
+    m.pallets = [pallet('VP', 120), pallet('VP', 100)]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(screen.getByText('220 u')).toBeInTheDocument()
+  })
+
+  it('sin pendientes no hay indicador', () => {
+    m.filas = [fila({ entidad: 'envasado', id: 'VP', estado: 'activo', fabricacion_id: 'FP', presentacion: '5 L', cantidad: 300 })]
+    m.pallets = []
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(document.querySelector('.bp-chico')).toBeNull()
+  })
+
+  it('la tarjeta de un lote suma los pallets de sus envasados', () => {
+    m.filas = [
+      fila({ entidad: 'envasado', id: 'V1', estado: 'activo', fabricacion_id: 'FL', producto: 'Pino', lote: '7', presentacion: '1 L', cantidad: 10 }),
+      fila({ entidad: 'envasado', id: 'V2', estado: 'activo', fabricacion_id: 'FL', producto: 'Pino', lote: '7', presentacion: '5 L', cantidad: 10 }),
+    ]
+    m.pallets = [pallet('V1', 50), pallet('V2', 30)]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(within(screen.getByRole('article', { name: 'Lote 7 · Pino' })).getByText('80 u')).toBeInTheDocument()
   })
 })
 

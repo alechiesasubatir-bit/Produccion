@@ -13,6 +13,7 @@ import { KpisFlujo } from '../KpisFlujo'
 import { LineaProceso } from '../linea/LineaProceso'
 import { TarjetaFlujo } from '../TarjetaFlujo'
 import { TarjetaLote } from '../TarjetaLote'
+import { palletsPendientes, pendientesPorOrden, type Pallet } from '../datosPallets'
 
 const VISIBLES = 6 // tarjetas por columna debajo de la línea en una TV 16:9; el resto se cuenta
 
@@ -34,6 +35,9 @@ export function Monitor({ salir }: { salir: string }) {
   const nombres = useMemo(() => new Map(operarias.datos.map((o) => [o.empleado_id, o.nombre])), [operarias.datos])
   const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(flujo.datos), [flujo.datos])
   const sueltas = useMemo(() => agruparFlujo(flujo.datos), [flujo.datos])
+  // pallets sin retirar (039): unidades pendientes por orden
+  const pallets = useRealtime<Pallet>('pallets', palletsPendientes, ['pallets'])
+  const palletsPorOrden = useMemo(() => pendientesPorOrden(pallets.datos), [pallets.datos])
   const kpis = useMemo(() => kpisFlujo(flujo.datos), [flujo.datos])
   const dia = useMemo(() => resumenDia(flujo.datos), [flujo.datos])
   // la TV no lleva la fila de estaciones ni Terminadas hoy (LineaProceso no la dibuja): solo las cuatro columnas
@@ -93,6 +97,7 @@ export function Monitor({ salir }: { salir: string }) {
                     cargadoEn={cargadoEn}
                     soloLectura
                     onAccion={sinAccion}
+                    palletUnidades={lote.miembros.reduce((a, m) => a + (palletsPorOrden.get(m.id) ?? 0), 0)}
                   />
                 )
               return (
@@ -104,6 +109,7 @@ export function Monitor({ salir }: { salir: string }) {
                   cargadoEn={cargadoEn}
                   soloLectura
                   onAccion={sinAccion}
+                  palletUnidades={palletsPorOrden.get(f.id) ?? 0}
                 />
               )
             }}

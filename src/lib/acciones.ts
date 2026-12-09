@@ -31,7 +31,10 @@ async function llamar(
     | 'borrar_envasados_excedidos'
     | 'enviar_parametros'
     | 'agregar_mp'
-    | 'quitar_mp',
+    | 'quitar_mp'
+    | 'declarar_pallet'
+    | 'retirar_pallet'
+    | 'editar_pallet',
   args: Record<string, unknown>,
 ): Promise<Respuesta | Resultado> {
   try {
@@ -304,6 +307,41 @@ export async function agregarMp(p: { fabricacionId: string; codigo: string; desc
 
 export async function quitarMp(id: string): Promise<Resultado> {
   const r = await llamar('quitar_mp', { p_id: id })
+  return r && 'codigo' in r ? r : { ok: true }
+}
+
+// Pallets disponibles (039): admin o encargada (con `registra`) declaran y retiran; solo el admin edita.
+export async function declararPallet(p: {
+  entidad: 'envasado' | 'fraccionado'
+  id: string
+  unidades: number
+  registra?: string
+}): Promise<Resultado<{ id: string; numero: number; suma: number; cantidadOrden: number; declaradoAt: string }>> {
+  const r = await llamar('declarar_pallet', {
+    p_entidad: p.entidad,
+    p_id: p.id,
+    p_unidades: p.unidades,
+    ...(p.registra && { p_registra: p.registra }),
+  })
+  if (r && 'codigo' in r) return r
+  const d = r as unknown as { id: string; numero: number; suma: number; cantidad_orden: number; declarado_at: string }
+  return {
+    ok: true,
+    id: d.id,
+    numero: Number(d.numero),
+    suma: Number(d.suma),
+    cantidadOrden: Number(d.cantidad_orden),
+    declaradoAt: d.declarado_at,
+  }
+}
+
+export async function retirarPallet(p: { id: string; registra?: string }): Promise<Resultado> {
+  const r = await llamar('retirar_pallet', { p_id: p.id, ...(p.registra && { p_registra: p.registra }) })
+  return r && 'codigo' in r ? r : { ok: true }
+}
+
+export async function editarPallet(p: { id: string; unidades: number }): Promise<Resultado> {
+  const r = await llamar('editar_pallet', { p_id: p.id, p_unidades: p.unidades })
   return r && 'codigo' in r ? r : { ok: true }
 }
 

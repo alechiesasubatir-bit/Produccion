@@ -5,6 +5,9 @@ import type { ExcesoGranel } from '../domain/alertas'
 import type { FilaFlujo, Lote } from '../domain/flujo'
 import { tituloTarea } from '../domain/tareas'
 import { unidadDeProducto } from '../domain/unidades'
+import { tipoPallet } from '../domain/etiquetaPallet'
+import { modoDemo } from '../lib/modoDemo'
+import { BotonPallet } from '../ui/BotonPallet'
 import { Chip } from '../ui/Chip'
 import { accionPrincipal, porOperaria } from './accionesOrden'
 import { AvisoGranel } from './AvisoGranel'
@@ -78,6 +81,7 @@ export function TarjetaLote({
   onEditar,
   onBorrarExcedidos,
   abierto: abiertoExterno,
+  palletUnidades = 0,
   onAbierto,
 }: {
   lote: Lote
@@ -102,6 +106,8 @@ export function TarjetaLote({
    */
   abierto?: LoteAbierto | null
   onAbierto?: (a: LoteAbierto | null) => void
+  /** Unidades en pallets pendientes de los miembros (039). */
+  palletUnidades?: number
 }) {
   const [propio, setPropio] = useState<LoteAbierto | null>(abrirAlMontar ? { miembro: null } : null)
   const estado = onAbierto ? (abiertoExterno ?? null) : propio
@@ -131,6 +137,7 @@ export function TarjetaLote({
             <span className="tl-cuenta">{`${miembros.length} ${lote.entidad === 'envasado' ? 'envasados' : 'fraccionados'}`}</span>
             {representante.tanque_codigo && <span className="mono">{representante.tanque_codigo}</span>}
             {exceso && <span className="tf-granel">No coincide con el granel</span>}
+            {palletUnidades > 0 && <BotonPallet tipo={tipoPallet(representante.producto_tipo)} chico unidades={palletUnidades} />}
           </span>
         </span>
       </span>
@@ -206,6 +213,16 @@ export function TarjetaLote({
                     </button>
                     <Chip estado={chipDe(m)} />
                     {quienes.length > 0 && <span className="df-env-quien">{quienes.join(' · ')}</span>}
+                    {!modoDemo && ['activo', 'pausado', 'finalizado'].includes(m.estado) && (
+                      // pallet de esta presentación: abre su detalle, donde se declara (039)
+                      <BotonPallet
+                        tipo={tipoPallet(m.producto_tipo)}
+                        chico
+                        estatico
+                        etiqueta={`Declarar pallet de ${tituloTarea(m)}`}
+                        onClick={() => setMiembro(m)}
+                      />
+                    )}
                     <span className="tl-accion">
                       <AccionPrincipal fila={m} habilitado={habilitado} onAccion={(a) => onAccion(m, a)} onCambio={onCambio} />
                     </span>

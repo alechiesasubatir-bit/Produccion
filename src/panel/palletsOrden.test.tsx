@@ -1,0 +1,127 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FilaFlujo } from '../domain/flujo'
+import { ModoPanelProvider } from './modo'
+import { PalletsOrden } from './PalletsOrden'
+
+const m = vi.hoisted(() => ({ pallets: vi.fn(), declarar: vi.fn(), retirar: vi.fn(), editar: vi.fn(), abrir: vi.fn(), ventana: vi.fn() }))
+vi.mock('./datosPallets', () => ({ palletsDe: m.pallets }))
+vi.mock('../lib/acciones', () => ({ declararPallet: m.declarar, retirarPallet: m.retirar, editarPallet: m.editar }))
+vi.mock('./etiquetaPallet', () => ({ abrirEtiquetaPallet: m.abrir, ventanaParaEtiqueta: m.ventana }))
+
+const fila = (over: Partial<FilaFlujo> = {}) =>
+  ({ entidad: 'envasado', id: 'V1', estado: 'activo', cantidad: 200, producto: 'Lavandina', presentacion: '5 L', descripcion: null, lote: '18015', lote_doc: null, producto_tipo: 'liquido', ...over }) as FilaFlujo
+const pallet = (over: object = {}) => ({
+  id: 'P1', entidad: 'envasado', entidad_id: 'V1', numero: 1, unidades: 120, declarado_por: null, declarado_empleado: null,
+  declarado_at: '2026-12-09T13:05:00Z', retirado_at: null, retirado_por: null, retirado_empleado: null, ...over,
+})
+
+async function montar(f = fila(), encargada = false) {
+  render(
+    <ModoPanelProvider valor={encargada ? { modo: 'encargada', encargada: { empleado_id: 'E4', nombre: 'Marta' }, olvidar: vi.fn() } : { modo: 'admin' }}>
+      <PalletsOrden fila={f} habilitado />
+    </ModoPanelProvider>,
+  )
+  await act(async () => {})
+}
+
+describe('PalletsOrden (039)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    m.pallets.mockResolvedValue([])
+    m.declarar.mockResolvedValue({ ok: true, id: 'P9', numero: 1, suma: 120, cantidadOrden: 200, declaradoAt: '2026-12-09T13:05:00Z' })
+    m.ventana.mockReturnValue({ fake: 'ventana' })
+    m.abrir.mockResolvedValue(true)
+    m.retirar.mockResolvedValue({ ok: true })
+    m.editar.mockResolvedValue({ ok: true })
+  })
+
+  it('declara un pallet y abre su etiqueta', async () => {
+    await montar()
+    fireEvent.click(screen.getByRole('button', { name: /Pallet disponible/ }))
+    fireEvent.change(screen.getByLabelText('Unidades del pallet'), { target: { value: '120' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Declarar' })))
+    expect(m.declarar).toHaveBeenCalledWith({ entidad: 'envasado', id: 'V1', unidades: 120 })
+    expect(m.abrir).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'Lavandina 5 L', lote: '18015', unidades: 120, numero: 1, tipo: 'Envasado' }), expect.anything())
+  })
+
+  it('si se pasa de la orden avisa y deja declarar igual', async () => {
+    m.pallets.mockResolvedValue([pallet({ unidades: 150 })])
+    await montar()
+    fireEvent.click(screen.getByRole('button', { name: /Pallet disponible/ }))
+    fireEvent.change(screen.getByLabelText('Unidades del pallet'), { target: { value: '100' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Declarar' }))
+    expect(screen.getByText('Suman 250 u y la orden es de 200 u.')).toBeInTheDocument()
+    expect(m.declarar).not.toHaveBeenCalled()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Declarar igual' })))
+    expect(m.declarar).toHaveBeenCalledTimes(1)
+  })
+
+  it('la encargada declara firmando ella y no ve «Editar unidades»', async () => {
+    m.pallets.mockResolvedValue([pallet()])
+    await montar(fila(), true)
+    expect(screen.queryByRole('button', { name: 'Editar unidades' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Pallet disponible/ }))
+    fireEvent.change(screen.getByLabelText('Unidades del pallet'), { target: { value: '10' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Declarar' })))
+    expect(m.declarar).toHaveBeenCalledWith({ entidad: 'envasado', id: 'V1', unidades: 10, registra: 'E4' })
+  })
+
+  it('lista los pallets: retirar, editar (admin) y reimprimir la etiqueta', async () => {
+    m.pallets.mockResolvedValue([pallet(), pallet({ id: 'P2', numero: 2, unidades: 80, retirado_at: '2026-12-09T15:00:00Z' })])
+    await montar()
+    const filas = screen.getAllByRole('listitem')
+    expect(within(filas[0]).getByText(/Nº 1 · 120 u/)).toBeInTheDocument()
+    expect(within(filas[1]).getByText(/Retirado/)).toBeInTheDocument()
+    expect(within(filas[1]).queryByRole('button', { name: 'Retirado' })).toBeNull()
+    await act(async () => fireEvent.click(within(filas[0]).getByRole('button', { name: 'Retirado' })))
+    expect(m.retirar).toHaveBeenCalledWith({ id: 'P1' })
+    fireEvent.click(within(filas[1]).getByRole('button', { name: 'Editar unidades' }))
+    fireEvent.change(within(filas[1]).getByLabelText('Unidades del pallet 2'), { target: { value: '90' } })
+    await act(async () => fireEvent.click(within(filas[1]).getByRole('button', { name: 'Guardar' })))
+    expect(m.editar).toHaveBeenCalledWith({ id: 'P2', unidades: 90 })
+    await act(async () => fireEvent.click(within(filas[0]).getByRole('button', { name: 'Etiqueta' })))
+    expect(m.abrir).toHaveBeenCalledWith(expect.objectContaining({ numero: 1, unidades: 120 }), expect.anything())
+  })
+
+  it('en cola no se puede declarar', async () => {
+    await montar(fila({ estado: 'cola' }))
+    expect(screen.queryByRole('button', { name: /Pallet disponible/ })).toBeNull()
+  })
+})
+
+describe('PalletsOrden · etiqueta sin bloqueo del navegador (revisión 039)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    m.pallets.mockResolvedValue([])
+    m.abrir.mockResolvedValue(true)
+  })
+
+  it('la ventana se abre en el toque (antes de esperar a la base) y la etiqueta va a esa ventana, con la hora del servidor', async () => {
+    let soltar: (v: unknown) => void = () => {}
+    m.declarar.mockImplementation(() => new Promise((res) => (soltar = res)))
+    const ventana = { fake: 'ventana' }
+    m.ventana.mockReturnValue(ventana)
+    await montar()
+    fireEvent.click(screen.getByRole('button', { name: /Pallet disponible/ }))
+    fireEvent.change(screen.getByLabelText('Unidades del pallet'), { target: { value: '120' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Declarar' })))
+    expect(m.ventana).toHaveBeenCalledTimes(1)
+    expect(m.abrir).not.toHaveBeenCalled()
+    await act(async () => soltar({ ok: true, id: 'P9', numero: 1, suma: 120, cantidadOrden: 200, declaradoAt: '2026-12-09T13:05:00Z' }))
+    expect(m.abrir).toHaveBeenCalledWith(expect.objectContaining({ fecha: '09/12/2026 10:05', numero: 1 }), ventana)
+  })
+
+  it('si el navegador bloqueó la ventana, ofrece «Abrir etiqueta»', async () => {
+    m.ventana.mockReturnValue(null)
+    m.abrir.mockResolvedValueOnce(false).mockResolvedValue(true)
+    m.declarar.mockResolvedValue({ ok: true, id: 'P9', numero: 1, suma: 120, cantidadOrden: 200, declaradoAt: '2026-12-09T13:05:00Z' })
+    await montar()
+    fireEvent.click(screen.getByRole('button', { name: /Pallet disponible/ }))
+    fireEvent.change(screen.getByLabelText('Unidades del pallet'), { target: { value: '120' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Declarar' })))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Abrir etiqueta' })))
+    expect(m.abrir).toHaveBeenCalledTimes(2)
+  })
+})
+

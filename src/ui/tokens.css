@@ -64,6 +64,11 @@
   --espectro-verde: #16a34a;
   --espectro-teal: #0d9488;
   --espectro-celeste: #0284c7;
+  /* pallet disponible (039): madera y cartón del dibujo */
+  --madera: #a16207;
+  --madera-oscura: #854d0e;
+  --carton: #d6a76c;
+  --carton-borde: #92400e;
   --espectro-violeta: #7c3aed;
   --espectro-ambar: #f59e0b;
 

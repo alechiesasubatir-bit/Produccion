@@ -12,6 +12,7 @@ import { accionPanel, borrarEnvasadosExcedidos, ordenarCola } from '../lib/accio
 import { useRealtime } from '../lib/useRealtime'
 import { useTanques } from '../pages/ParedTanques'
 import { cargarAlertas } from './alertas/datosAlertas'
+import { palletsPendientes, pendientesPorOrden, type Pallet } from './datosPallets'
 import { cargarFlujo, cargarOperarias } from './datosFlujo'
 import { cargarEstandares } from './historial/datosHistorial'
 import { EditarEnvasado } from './EditarEnvasado'
@@ -34,6 +35,9 @@ export function Flujo() {
   // Lotes cuyos envasados se pasan del granel (036): la alerta abierta es la fuente.
   const alertas = useRealtime('alertas', cargarAlertas, ['alertas'])
   const mapaExcesos = useMemo(() => excedidos(alertas.datos), [alertas.datos])
+  // Pallets disponibles sin retirar (039): unidades pendientes por orden, para el indicador de la tarjeta.
+  const pallets = useRealtime<Pallet>('pallets', palletsPendientes, ['pallets'])
+  const palletsPorOrden = useMemo(() => pendientesPorOrden(pallets.datos), [pallets.datos])
   const porLiberar = useMemo(() => new Set(alertas.datos.filter((a) => a.tipo === 'liberar').map((a) => a.entidad_id)), [alertas.datos])
   // Una tarjeta por lote (envasados y fraccionados del mismo lote); las estaciones siguen contando órdenes.
   const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(flujo.datos), [flujo.datos])
@@ -173,6 +177,7 @@ export function Flujo() {
         onCambio={flujo.recargar}
         onEditar={esEncargada ? undefined : (m) => setEditando(m.id)}
         onBorrarExcedidos={exceso ? () => void borrarExcedidos(exceso) : undefined}
+        palletUnidades={l.miembros.reduce((a, m) => a + (palletsPorOrden.get(m.id) ?? 0), 0)}
         abierto={loteAbierto?.clave === l.clave ? loteAbierto : null}
         onAbierto={(a) => setLoteAbierto(a ? { clave: l.clave, ...a } : undefined)}
       />
@@ -194,6 +199,7 @@ export function Flujo() {
         abrirAlMontar={abrirOrden === `${f.entidad}:${f.id}` && !abrirLiberar}
         abrirControlAlMontar={abrirOrden === `${f.entidad}:${f.id}` && abrirLiberar}
         esperandoLiberacion={porLiberar.has(f.id)}
+        palletUnidades={palletsPorOrden.get(f.id) ?? 0}
         proyeccionMin={proyeccion(f)}
         onAccion={(a) => void accionar(f, a)}
         onCambio={flujo.recargar}

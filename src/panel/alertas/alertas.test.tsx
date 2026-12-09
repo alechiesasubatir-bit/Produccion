@@ -139,6 +139,15 @@ describe('Alertas: lista para liberar (037)', () => {
   })
 })
 
+describe('Alertas: pallet disponible (039)', () => {
+  it('«Ver pallets» abre la orden en el flujo', () => {
+    montarModo([alerta({ tipo: 'pallet', entidad: 'envasado', entidad_id: 'V9' })], 'encargada', '/encargada')
+    expect(screen.getByText('Pallet disponible')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ver pallets' }))
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/encargada?orden=envasado:V9')
+  })
+})
+
 describe('useAvisoSonoro', () => {
   beforeEach(() => {
     m.sonar.mockReset()

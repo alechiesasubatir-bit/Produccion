@@ -370,6 +370,23 @@ export type Database = {
         },
         'cargado_at'
       >
+      // Pallets disponibles de un envasado o fraccionado (039).
+      pallets: Tabla<
+        {
+          id: Uuid
+          entidad: 'envasado' | 'fraccionado'
+          entidad_id: Uuid
+          numero: number
+          unidades: number
+          declarado_por: Uuid | null
+          declarado_empleado: Uuid | null
+          declarado_at: Ts
+          retirado_at: Ts | null
+          retirado_por: Uuid | null
+          retirado_empleado: Uuid | null
+        },
+        'id' | 'declarado_at'
+      >
       // Firmas de las personas habilitadas para liberar (037): usuario del panel o encargada.
       firmas: Tabla<
         {
@@ -386,7 +403,7 @@ export type Database = {
       alertas: Tabla<
         {
           id: Uuid
-          tipo: 'exceso_9h' | 'desvio_estandar' | 'pausa_larga' | 'falta_envasado' | 'sin_operaria' | 'sin_control' | 'granel_excedido' | 'liberar'
+          tipo: 'exceso_9h' | 'desvio_estandar' | 'pausa_larga' | 'falta_envasado' | 'sin_operaria' | 'sin_control' | 'granel_excedido' | 'liberar' | 'pallet'
           entidad: EntidadEvento | null
           entidad_id: Uuid | null
           texto: string
@@ -665,6 +682,18 @@ export type Database = {
           p_con_parametros: boolean
           p_empleado: Uuid
         }
+        Returns: Json
+      }
+      declarar_pallet: {
+        Args: { p_entidad: string; p_id: Uuid; p_unidades: number; p_registra?: Uuid }
+        Returns: Json
+      }
+      retirar_pallet: {
+        Args: { p_id: Uuid; p_registra?: Uuid }
+        Returns: Json
+      }
+      editar_pallet: {
+        Args: { p_id: Uuid; p_unidades: number }
         Returns: Json
       }
       agregar_mp: {

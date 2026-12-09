@@ -12,7 +12,9 @@ import { Etapas } from '../ui/Etapas'
 import { Tanque } from '../ui/Tanque'
 import { porOperaria as reglaPorOperaria } from './accionesOrden'
 import { AvisoGranel } from './AvisoGranel'
+import { modoDemo } from '../lib/modoDemo'
 import { ControlesOrden } from './ControlesOrden'
+import { PalletsOrden } from './PalletsOrden'
 import { useGestionOperarias } from './GestionOperarias'
 import { useIniciarFabricacion } from './IniciarFabricacion'
 import { Modal } from './Modal'
@@ -306,6 +308,8 @@ export function DetalleFlujo({
           )}
         </section>
       )}
+
+      {esOperaria && !modoDemo && <PalletsOrden fila={fila} habilitado={habilitado} />}
 
       <section className="detalle-seccion" aria-label="Operarias">
         <h3>Operarias</h3>

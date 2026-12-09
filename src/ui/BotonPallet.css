@@ -1,0 +1,96 @@
+/* «Pallet disponible» (039): opción C — pallet quieto con un saltito y globo naranja. */
+.boton-pallet {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 8px;
+  border: 2px solid var(--tinta);
+  border-radius: var(--radio);
+  background: var(--tarjeta);
+  color: var(--tinta);
+  font: inherit;
+  font-weight: 600;
+  box-shadow: 0 3px 0 var(--tinta);
+}
+
+button.boton-pallet {
+  cursor: pointer;
+}
+
+button.boton-pallet:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--tinta);
+}
+
+button.boton-pallet:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.boton-pallet .bp-texto {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  line-height: 1.2;
+}
+
+.boton-pallet .bp-texto small {
+  color: var(--tinta-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.bp-svg {
+  width: 56px;
+  height: 49px;
+  overflow: visible;
+  animation: bp-rebote 2.4s ease-in-out infinite;
+}
+
+.bp-madera { fill: var(--madera); }
+.bp-taco { fill: var(--madera-oscura); }
+.bp-bidon { fill: var(--espectro-celeste); }
+.bp-caja { fill: var(--carton); stroke: var(--carton-borde); }
+.bp-claro { opacity: 0.8; }
+.bp-globo { fill: var(--senal); }
+.bp-globo-texto { fill: var(--boton-tinta); font-size: 8px; font-weight: 700; }
+.bp-brillo { fill: var(--tarjeta); opacity: 0; animation: bp-brillo 2.4s ease-in-out infinite; }
+
+@keyframes bp-rebote {
+  0%, 70%, 100% { transform: translateY(0); }
+  80% { transform: translateY(-5px); }
+  90% { transform: translateY(0); }
+}
+
+@keyframes bp-brillo {
+  0%, 60%, 100% { opacity: 0; }
+  75% { opacity: 0.9; }
+}
+
+/* chico: indicador en las tarjetas del Flujo y el Monitor */
+.bp-chico {
+  gap: 4px;
+  padding: 1px 6px 1px 2px;
+  border-width: 1px;
+  border-radius: 999px;
+  box-shadow: none;
+  font-size: 11px;
+}
+
+.bp-chico .bp-svg {
+  width: 26px;
+  height: 23px;
+}
+
+/* para declarar: quieto, no es un aviso */
+.bp-estatico,
+.bp-estatico .bp-brillo {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-svg,
+  .bp-brillo {
+    animation: none;
+  }
+}

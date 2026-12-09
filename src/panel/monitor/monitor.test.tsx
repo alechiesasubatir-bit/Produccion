@@ -5,14 +5,14 @@ import type { FilaFlujo } from '../../domain/flujo'
 import type { EstadoTanqueFila } from '../../pages/ParedTanques'
 import { Monitor } from './Monitor'
 
-const m = vi.hoisted(() => ({ pausa: null as { id: string; inicio: string } | null, flujo: [] as unknown[], tanques: [] as unknown[], canales: {} as Record<string, string[]> }))
+const m = vi.hoisted(() => ({ pausa: null as { id: string; inicio: string } | null, flujo: [] as unknown[], tanques: [] as unknown[], canales: {} as Record<string, string[]>, pallets: [] as unknown[] }))
 
 vi.mock('../datosPausaGeneral', () => ({ usePausaGeneral: () => m.pausa }))
 vi.mock('../../lib/supabase', () => ({ db: {}, fetchAll: vi.fn() }))
 vi.mock('../../lib/useRealtime', () => ({
   useRealtime: (tabla: string, _cargar: unknown, canales: string[]) => ({
     ...(m.canales[tabla] = canales, {}),
-    datos: tabla === 'v_flujo' ? m.flujo : tabla === 'v_tanque_estado' ? m.tanques : [{ empleado_id: 'E1', nombre: 'Laura Paz' }],
+    datos: tabla === 'v_flujo' ? m.flujo : tabla === 'v_tanque_estado' ? m.tanques : tabla === 'pallets' ? m.pallets : [{ empleado_id: 'E1', nombre: 'Laura Paz' }],
     cargado: true,
     conectado: true,
     enVivo: true,
@@ -148,6 +148,22 @@ describe('Monitor: una tarjeta por lote', () => {
     expect(within(lote).getByText('Pino x 5 L · 40')).toBeInTheDocument()
     expect(screen.queryByRole('article', { name: 'Pino x 10 L · 135' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Ver detalle de Lote/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('Monitor: pallets pendientes (039)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    m.pallets = []
+  })
+  it('muestra las unidades pendientes, sin botón', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
+    m.tanques = []
+    m.flujo = [fila({ entidad: 'envasado', id: 'VM', estado: 'activo', fabricacion_id: 'F1', presentacion: '5 L', cantidad: 100 })]
+    m.pallets = [{ id: 'p1', entidad: 'envasado', entidad_id: 'VM', numero: 1, unidades: 60, retirado_at: null }]
+    montar()
+    expect(screen.getByText('60 u')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pallet disponible' })).toBeNull()
   })
 })
 

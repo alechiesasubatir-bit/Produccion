@@ -34,6 +34,7 @@ export type CodigoError =
   | 'NADA_PARA_BORRAR'
   | 'SIN_FIRMA'
   | 'SIN_MP'
+  | 'SIN_CAMBIOS'
   | 'GRANEL_DISTINTO'
   | 'NO_EDITABLE'
   | 'TANQUE_EN_USO'
@@ -83,6 +84,7 @@ const TEXTOS: Record<CodigoError, (detalle: string | null) => string> = {
   SIN_EXCESO: () => 'Ya está corregido.',
   NADA_PARA_BORRAR: () => 'Ya empezaron todos: no quedan envasados sin iniciar para borrar.',
   SIN_FIRMA: () => 'Para liberar necesitás tu firma cargada en Configuración → Firmas.',
+  SIN_CAMBIOS: () => 'Ese pallet ya estaba retirado.',
   SIN_MP: () => 'La fabricación no tiene materias primas cargadas: el administrador las carga desde el detalle de la fabricación.',
   COLA_CAMBIO: () => 'La cola cambió mientras la ordenabas: ya está actualizada, probá de nuevo.',
   GRANEL_DISTINTO: () => 'Ese tanque tiene otro granel.',

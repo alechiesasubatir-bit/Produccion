@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { accionPanel, agregarMp, borrarEnvasadosExcedidos, enviarParametros, quitarMp, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
+import { accionPanel, agregarMp, declararPallet, editarPallet, retirarPallet, borrarEnvasadosExcedidos, enviarParametros, quitarMp, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
 
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ db: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -331,6 +331,21 @@ describe('materias primas a mano (038)', () => {
     rpc.mockResolvedValue({ data: { ok: true }, error: null })
     await quitarMp('M1')
     expect(rpc).toHaveBeenLastCalledWith('quitar_mp', { p_id: 'M1' })
+  })
+})
+
+describe('pallets (039)', () => {
+  it('declarar, retirar y editar llaman a sus RPC (registra solo si hay)', async () => {
+    rpc.mockResolvedValue({ data: { ok: true, id: 'P1', numero: 2, suma: 240, cantidad_orden: 200, declarado_at: '2026-12-09T13:05:00Z' }, error: null })
+    expect(await declararPallet({ entidad: 'envasado', id: 'V1', unidades: 120, registra: 'E4' })).toEqual({
+      ok: true, id: 'P1', numero: 2, suma: 240, cantidadOrden: 200, declaradoAt: '2026-12-09T13:05:00Z',
+    })
+    expect(rpc).toHaveBeenLastCalledWith('declarar_pallet', { p_entidad: 'envasado', p_id: 'V1', p_unidades: 120, p_registra: 'E4' })
+    rpc.mockResolvedValue({ data: { ok: true }, error: null })
+    await retirarPallet({ id: 'P1' })
+    expect(rpc).toHaveBeenLastCalledWith('retirar_pallet', { p_id: 'P1' })
+    await editarPallet({ id: 'P1', unidades: 90 })
+    expect(rpc).toHaveBeenLastCalledWith('editar_pallet', { p_id: 'P1', p_unidades: 90 })
   })
 })
 

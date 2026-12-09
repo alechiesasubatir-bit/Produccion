@@ -6,6 +6,8 @@ import type { FilaFlujo } from '../domain/flujo'
 import { tituloTarea } from '../domain/tareas'
 import { Cronometro } from '../planta/TarjetaTarea'
 import { etapasDe } from '../domain/etapas'
+import { tipoPallet } from '../domain/etiquetaPallet'
+import { BotonPallet } from '../ui/BotonPallet'
 import { Chip } from '../ui/Chip'
 import { ChipPrioridad } from '../ui/ChipPrioridad'
 import { Etapas } from '../ui/Etapas'
@@ -58,6 +60,7 @@ export function TarjetaFlujo({
   abrirAlMontar = false,
   abrirControlAlMontar = false,
   esperandoLiberacion = false,
+  palletUnidades = 0,
   exceso = null,
   pendientes = [],
   onBorrarExcedidos,
@@ -85,6 +88,8 @@ export function TarjetaFlujo({
   abrirControlAlMontar?: boolean
   /** La fabricante ya envió los parámetros: falta que admin o encargada liberen. */
   esperandoLiberacion?: boolean
+  /** Unidades en pallets pendientes de retirar (039). */
+  palletUnidades?: number
   /** Los envasados de su lote se pasan del granel (036). */
   exceso?: ExcesoGranel | null
   /** Envasados sin iniciar de ese lote: lo que se borraría. */
@@ -133,6 +138,7 @@ export function TarjetaFlujo({
             {sinTanque && <span className="tf-sin-tanque">Sin tanque</span>}
             {esperandoLiberacion && <span className="tf-esperando">Esperando liberación</span>}
             {exceso && <span className="tf-granel">No coincide con el granel</span>}
+            {palletUnidades > 0 && <BotonPallet tipo={tipoPallet(fila.producto_tipo)} chico unidades={palletUnidades} />}
           </span>
         </span>
         <Cronometro tarea={fila} cargadoEn={cargadoEn} />

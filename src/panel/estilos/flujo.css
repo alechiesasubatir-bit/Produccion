@@ -907,3 +907,62 @@
   color: var(--tinta-2);
   font-size: 13px;
 }
+
+/* ---------- pallets disponibles (039) ---------- */
+
+.pallets-declarar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.pallets-declarar label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.pallets-exceso {
+  margin: 0;
+  color: var(--mal);
+  font-weight: 600;
+}
+
+.pallets-lista {
+  display: flex;
+  flex-direction: column;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pallets-lista li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--linea);
+}
+
+.pallets-dato {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pallets-pendiente {
+  color: var(--senal);
+  font-weight: 600;
+}
+
+.pallets-acciones {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.pallets-editar {
+  width: 72px;
+}

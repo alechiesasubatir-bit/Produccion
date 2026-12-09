@@ -10,6 +10,8 @@ import { textoEvento, type EventoRecorrido } from '../../domain/recorrido'
 import { formatoCronometro } from '../../domain/tareas'
 import { unidadDeProducto } from '../../domain/unidades'
 import { mensajeError } from '../../lib/errores'
+import { modoDemo } from '../../lib/modoDemo'
+import { PalletsFicha } from './PalletsFicha'
 import { Chip } from '../../ui/Chip'
 import { cargarRecorridoOrden } from '../datosTanque'
 import { TablaMp } from '../TablaMp'
@@ -357,6 +359,12 @@ function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: bool
                 </tbody>
               </table>
             </section>
+          )}
+
+          {f.entidad !== 'fabricacion' && !modoDemo && (
+            <PalletsFicha
+              orden={{ entidad: f.entidad, id: f.id, producto: f.producto, presentacion: f.presentacion, descripcion: f.descripcion, lote: f.lote, lote_doc: f.lote_doc }}
+            />
           )}
 
           {f.entidad !== 'fabricacion' && consumibles.length === 0 && (
