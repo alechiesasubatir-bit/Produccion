@@ -303,3 +303,41 @@ th[aria-sort='descending'] .th-orden::after {
 .tabla tbody tr.fila-lote.fila-elegida td {
   background: color-mix(in srgb, var(--producto) 24%, var(--tarjeta));
 }
+
+/* ---------- Historial → Pallets: una línea por lote que se despliega ---------- */
+
+.pallets-lote-boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pallets-lote-boton:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.pallets-lote-boton::before {
+  content: '▸';
+  width: 1em;
+  color: var(--tinta-2);
+}
+
+.pallets-lote-boton[aria-expanded='true']::before {
+  content: '▾';
+}
+
+.tabla tbody tr.pallets-detalle-fila > td {
+  padding: 4px 8px 12px 28px;
+  background: var(--papel-2);
+}
+
+.pallets-detalle {
+  width: 100%;
+}
