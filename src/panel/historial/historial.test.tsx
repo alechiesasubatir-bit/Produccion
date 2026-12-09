@@ -46,6 +46,23 @@ async function montar() {
   await act(async () => {})
 }
 
+vi.mock('./PalletsHistorial', () => ({
+  PalletsHistorial: (p: { rango: { desde: string; hasta: string }; texto: string }) => <p>{`pallets ${p.rango.desde} ${p.rango.hasta} «${p.texto}»`}</p>,
+}))
+
+describe('Historial · Pallets', () => {
+  it('Comprobante y Pallets van en un grupo aparte de Tabla / Mes / Semana; Pallets muestra los del rango', async () => {
+    m.cargar.mockResolvedValue([])
+    await montar()
+    const grupos = screen.getAllByRole('group')
+    expect(within(grupos[0]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Tabla', 'Mes', 'Semana'])
+    expect(within(grupos[1]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Comprobante de Producción', 'Pallets'])
+    fireEvent.click(screen.getByRole('button', { name: 'Pallets' }))
+    fireEvent.change(screen.getByLabelText(/Buscar/), { target: { value: '18015' } })
+    expect(screen.getByText(/^pallets \d{4}-\d{2}-\d{2} \d{4}-\d{2}-\d{2} «18015»$/)).toBeInTheDocument()
+  })
+})
+
 describe('Historial · Comprobante de Producción (034)', () => {
   it('la pestaña muestra los comprobantes del rango y del buscador', async () => {
     m.cargar.mockResolvedValue([])

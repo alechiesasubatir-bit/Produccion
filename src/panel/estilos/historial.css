@@ -17,8 +17,17 @@
   margin: 0;
 }
 
-.vista-barra > .boton {
+.vista-barra .segmentos-aparte {
   margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  .vista-barra {
+    flex-wrap: wrap;
+  }
+  .vista-barra .segmentos-aparte {
+    margin-left: 0;
+  }
 }
 
 .filtros {

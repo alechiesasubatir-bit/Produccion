@@ -27,11 +27,12 @@ import { mensajeError } from '../../lib/errores'
 import { Chip } from '../../ui/Chip'
 import { Calendario, tituloRango } from './Calendario'
 import { Comprobantes } from './Comprobantes'
+import { PalletsHistorial } from './PalletsHistorial'
 import { FichaOrden } from './FichaOrden'
 import { cargarHistorial } from './datosHistorial'
 import { SelectorRango } from './SelectorRango'
 
-type Vista = 'tabla' | 'mes' | 'semana' | 'comprobantes'
+type Vista = 'tabla' | 'mes' | 'semana' | 'comprobantes' | 'pallets'
 
 const TIPOS: Record<Entidad, string> = { fabricacion: 'Fabricación', envasado: 'Envasado', fraccionado: 'Fraccionado' }
 const ESTADOS = ['cola', 'fabricando', 'pausada', 'en_control', 'para_envasar', 'finalizada', 'activo', 'pausado', 'finalizado', 'cancelada', 'cancelado']
@@ -204,9 +205,17 @@ export function Historial() {
       <div className="vista-barra">
         <h1 className="titulo-panel">Historial</h1>
         <div className="segmentos" role="group" aria-label="Vista">
-          {(['tabla', 'mes', 'semana', 'comprobantes'] as const).map((v) => (
+          {(['tabla', 'mes', 'semana'] as const).map((v) => (
             <button key={v} type="button" className="segmento" aria-pressed={vista === v} onClick={() => cambiarVista(v)}>
-              {v === 'tabla' ? 'Tabla' : v === 'mes' ? 'Mes' : v === 'semana' ? 'Semana' : 'Comprobante de Producción'}
+              {v === 'tabla' ? 'Tabla' : v === 'mes' ? 'Mes' : 'Semana'}
+            </button>
+          ))}
+        </div>
+        {/* aparte, a la derecha: los documentos del período */}
+        <div className="segmentos segmentos-aparte" role="group" aria-label="Documentos">
+          {(['comprobantes', 'pallets'] as const).map((v) => (
+            <button key={v} type="button" className="segmento" aria-pressed={vista === v} onClick={() => cambiarVista(v)}>
+              {v === 'comprobantes' ? 'Comprobante de Producción' : 'Pallets'}
             </button>
           ))}
         </div>
@@ -216,7 +225,7 @@ export function Historial() {
       </div>
 
       <div className="filtros">
-        {vista === 'tabla' || vista === 'comprobantes' ? (
+        {vista === 'tabla' || vista === 'comprobantes' || vista === 'pallets' ? (
           <SelectorRango rango={rango} onCambiar={setRango} />
         ) : (
           <div className="navegador-periodo">
@@ -265,6 +274,8 @@ export function Historial() {
 
       {vista === 'comprobantes' ? (
         <Comprobantes rango={rango} texto={texto} />
+      ) : vista === 'pallets' ? (
+        <PalletsHistorial rango={rango} texto={texto} />
       ) : vista === 'tabla' ? (
         <div className="tabla-scroll">
           <table className="tabla tabla-densa">

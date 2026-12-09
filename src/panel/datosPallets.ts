@@ -19,3 +19,41 @@ export function pendientesPorOrden(pallets: Pallet[]): Map<string, number> {
   for (const p of pallets) if (!p.retirado_at) m.set(p.entidad_id, (m.get(p.entidad_id) ?? 0) + p.unidades)
   return m
 }
+
+/** Un pallet con los datos de su orden, para la pestaña Pallets del Historial. */
+export type PalletConOrden = Pallet & {
+  orden: {
+    entidad: 'envasado' | 'fraccionado'
+    id: string
+    producto: string | null
+    presentacion: string | null
+    descripcion: string | null
+    lote: string | null
+    lote_doc: string | null
+    color: string | null
+  } | null
+}
+
+/** Los pallets declarados entre dos días (de Montevideo, inclusive), los más nuevos primero. */
+export async function palletsDelRango(desde: string, hasta: string): Promise<PalletConOrden[]> {
+  const fin = new Date(`${hasta}T00:00:00-03:00`)
+  fin.setUTCDate(fin.getUTCDate() + 1)
+  const pallets = await fetchAll<Pallet>((from, to) =>
+    db
+      .from('pallets')
+      .select('*')
+      .gte('declarado_at', `${desde}T00:00:00-03:00`)
+      .lt('declarado_at', fin.toISOString())
+      .order('declarado_at', { ascending: false })
+      .range(from, to),
+  )
+  const ids = [...new Set(pallets.map((p) => p.entidad_id))]
+  if (ids.length === 0) return []
+  const { data, error } = await db
+    .from('v_historial')
+    .select('entidad, id, producto, presentacion, descripcion, lote, lote_doc, color')
+    .in('id', ids)
+  if (error) throw error
+  const ordenes = new Map((data ?? []).map((o) => [`${o.entidad}:${o.id}`, o as NonNullable<PalletConOrden['orden']>]))
+  return pallets.map((p) => ({ ...p, orden: ordenes.get(`${p.entidad}:${p.entidad_id}`) ?? null }))
+}
