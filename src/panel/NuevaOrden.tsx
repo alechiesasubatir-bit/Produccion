@@ -6,11 +6,14 @@ import {
   validarEnvasado,
   validarFabricacion,
   validarFraccionado,
+  validarMpManual,
   type NuevaFabricacion,
   type NuevoEnvasado,
   type NuevoFraccionado,
 } from '../domain/ordenes'
 import { proyeccionEnvasado, proyeccionFabricacion, textoProyeccion } from '../domain/proyecciones'
+import { parsearCantidad } from '../domain/tareas'
+import { agregarMp } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
 import { useEnLinea } from '../lib/useEnLinea'
 import { cargarDatosOrden, crearOrden, type DatosOrden } from './datosOrden'
@@ -103,6 +106,12 @@ export function NuevaOrden({
   const algunaCreada = useRef(false)
   // Fabricación recién creada a mano: la ventana ofrece cargarle el envasado antes de cerrar.
   const [creada, setCreada] = useState<{ id: string; titulo: string } | null>(null)
+  // Materias primas de la fabricación a mano (038): sin ellas no se puede finalizar.
+  const [mps, setMps] = useState<{ codigo: string; descripcion: string; cantidad: string }[]>([{ codigo: '', descripcion: '', cantidad: '' }])
+  const mpsNum = mps.map((f) => ({ codigo: f.codigo.trim(), descripcion: f.descripcion.trim(), cantidad: parsearCantidad(f.cantidad) ?? 0 }))
+  const errorMp = validarMpManual(mpsNum)
+  const cambiarMp = (i: number, k: 'codigo' | 'descripcion' | 'cantidad', v: string) =>
+    setMps((xs) => xs.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
   // Fabricación a la que va el envasado que se carga después de crearla (PDF o a mano).
   const [fabPreferida, setFabPreferida] = useState<string | undefined>(undefined)
   // un PDF de envasado cargado en Envasado y en Fraccionado es un solo documento (034)
@@ -165,7 +174,7 @@ export function NuevaOrden({
   })
   const erroresFrac = validarFraccionado(frac)
   const errores: Record<string, string | undefined> =
-    tipo === 'fabricacion' ? erroresFab : tipo === 'envasado' ? erroresEnv : erroresFrac
+    tipo === 'fabricacion' ? { ...erroresFab, mp: errorMp ?? undefined } : tipo === 'envasado' ? erroresEnv : erroresFrac
   const hayErrores = Object.values(errores).some(Boolean)
   const err = (c: string) => (tocados.has(c) ? errores[c] : undefined)
   const tocar = (c: string) => setTocados((t) => new Set(t).add(c))
@@ -185,16 +194,29 @@ export function NuevaOrden({
     const { etiquetar: _e, ...envIns } = env
     const { etiquetar: _f, ...fracIns } = frac
     const r = await crearOrden(tipo, tipo === 'fabricacion' ? fab : tipo === 'envasado' ? envIns : fracIns)
-    setEnviando(false)
     if (r.error) {
+      setEnviando(false)
       setError(mensajeError(r.error).texto)
       return
     }
     if (tipo === 'fabricacion' && r.id) {
+      // las MP se cargan una por una y en el orden de la lista (es el del comprobante); el botón sigue
+      // deshabilitado hasta terminar, así un segundo toque no duplica la orden. Si alguna falla, la orden
+      // queda y se completa desde el detalle.
+      let fallidas = 0
+      for (const m of mpsNum) if (!(await agregarMp({ fabricacionId: r.id, ...m })).ok) fallidas += 1
+      setEnviando(false)
+      if (fallidas)
+        setError(
+          fallidas === 1
+            ? '1 materia prima no se pudo guardar: cargala desde el detalle de la fabricación.'
+            : `${fallidas} materias primas no se pudieron guardar: cargalas desde el detalle de la fabricación.`,
+        )
       algunaCreada.current = true
       setCreada({ id: r.id, titulo: `${nombreProducto(fab.producto_id)} · ${fab.litros.toLocaleString('es-UY')} ${unidadDeProducto(productoFab?.tipo)}` })
       return
     }
+    setEnviando(false)
     onCreada()
   }
 
@@ -301,6 +323,11 @@ export function NuevaOrden({
             <p id="orden-creada-titulo" role="status">
               <span aria-hidden="true">✓</span> Fabricación creada · {creada.titulo}
             </p>
+            {error && (
+              <p className="aviso-panel" role="alert">
+                {error}
+              </p>
+            )}
             <footer className="modal-pie">
               <button type="button" className="boton boton-sec" onClick={cerrar}>
                 Listo
@@ -394,6 +421,36 @@ export function NuevaOrden({
                   </select>
                 </Campo>
                 <CasillaPrioridad marcada={!!fab.prioritaria} onCambio={(v) => setFab({ ...fab, prioritaria: v })} />
+                <fieldset className="mp-manual">
+                  <legend>Materias primas</legend>
+                  {mps.map((f, i) => (
+                    <div key={i} className="mp-manual-fila">
+                      <input aria-label={`Código de MP ${i + 1}`} placeholder="Código" value={f.codigo} onChange={(e) => cambiarMp(i, 'codigo', e.target.value)} />
+                      <input
+                        aria-label={`Descripción de MP ${i + 1}`}
+                        placeholder="Descripción"
+                        value={f.descripcion}
+                        onChange={(e) => cambiarMp(i, 'descripcion', e.target.value)}
+                      />
+                      <input
+                        aria-label={`Cantidad de MP ${i + 1}`}
+                        placeholder="Cantidad"
+                        inputMode="decimal"
+                        value={f.cantidad}
+                        onChange={(e) => cambiarMp(i, 'cantidad', e.target.value)}
+                      />
+                      {mps.length > 1 && (
+                        <button type="button" className="boton-mini" onClick={() => setMps((xs) => xs.filter((_, j) => j !== i))}>
+                          Quitar
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <button type="button" className="boton-mini" onClick={() => setMps((xs) => [...xs, { codigo: '', descripcion: '', cantidad: '' }])}>
+                    Agregar materia prima
+                  </button>
+                  {errorMp && <p className="ayuda-error">{errorMp}</p>}
+                </fieldset>
               </>
             )}
 

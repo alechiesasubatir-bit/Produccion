@@ -17,6 +17,10 @@ test('encargada: nueva orden → flujo → tanque con QR → configuración', as
   await dialogo.getByLabel('Producto').selectOption('p1')
   await dialogo.getByLabel('Litros').fill('1200')
   await dialogo.getByLabel('Lote').fill('L-77')
+  // sin materias primas no se crea (038)
+  await dialogo.getByLabel('Código de MP 1').fill('A1')
+  await dialogo.getByLabel('Descripción de MP 1').fill('Agua')
+  await dialogo.getByLabel('Cantidad de MP 1').fill('100')
   await dialogo.getByRole('button', { name: 'Crear orden' }).click()
 
   const cola = page.getByRole('region', { name: 'Cola' })

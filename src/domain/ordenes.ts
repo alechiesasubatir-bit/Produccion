@@ -157,3 +157,15 @@ export function validarFraccionado(d: NuevoFraccionado): Errores<NuevoFraccionad
   if (d.etiquetar && !d.etiqueta_id) e.etiqueta_id = ETIQUETA
   return e
 }
+
+// ---------- materias primas de una fabricación a mano (038) ----------
+
+export type MpManual = { codigo: string; descripcion: string; cantidad: number }
+
+/** null si sirve; si no, el mensaje. Sin MP no se puede finalizar, así que se cargan al crearla. */
+export function validarMpManual(filas: MpManual[]): string | null {
+  if (filas.length === 0) return 'Cargá al menos una materia prima.'
+  const incompleta = filas.some((f) => !f.codigo.trim() || !f.descripcion.trim() || !(f.cantidad > 0))
+  return incompleta ? 'Completá código, descripción y cantidad (mayor que 0) de cada materia prima.' : null
+}
+

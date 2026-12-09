@@ -29,7 +29,9 @@ async function llamar(
     | 'ordenar_cola'
     | 'verificar_tanque_limpio'
     | 'borrar_envasados_excedidos'
-    | 'enviar_parametros',
+    | 'enviar_parametros'
+    | 'agregar_mp'
+    | 'quitar_mp',
   args: Record<string, unknown>,
 ): Promise<Respuesta | Resultado> {
   try {
@@ -291,6 +293,17 @@ export async function enviarParametros(p: { fabricacionId: string; empleadoId: s
     p_con_parametros: p.conParametros,
     p_empleado: p.empleadoId,
   })
+  return r && 'codigo' in r ? r : { ok: true }
+}
+
+// Materias primas de una fabricación (038): el administrador las carga a mano o corrige la lista.
+export async function agregarMp(p: { fabricacionId: string; codigo: string; descripcion: string; cantidad: number }): Promise<Resultado> {
+  const r = await llamar('agregar_mp', { p_fab: p.fabricacionId, p_codigo: p.codigo, p_descripcion: p.descripcion, p_cantidad: p.cantidad })
+  return r && 'codigo' in r ? r : { ok: true }
+}
+
+export async function quitarMp(id: string): Promise<Resultado> {
+  const r = await llamar('quitar_mp', { p_id: id })
   return r && 'codigo' in r ? r : { ok: true }
 }
 

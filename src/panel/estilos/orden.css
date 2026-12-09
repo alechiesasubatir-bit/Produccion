@@ -157,3 +157,52 @@
 .esperando-nombre {
   font-weight: 600;
 }
+
+/* ---------- materias primas de una fabricación a mano (038) ---------- */
+
+.mp-manual {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-chico);
+}
+
+.mp-manual legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.mp-manual-fila {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) minmax(140px, 3fr) minmax(70px, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.mp-manual > .boton-mini {
+  align-self: flex-start;
+}
+
+.ayuda-error {
+  margin: 0;
+  color: var(--mal);
+  font-size: 13px;
+}
+
+.mp-alta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.mp-alta label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}

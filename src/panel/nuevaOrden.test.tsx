@@ -5,7 +5,8 @@ import bactipro from '../domain/__fixtures__/bactipro.json'
 import type { Fragmento } from '../domain/formulaPdf'
 import { NuevaOrden } from './NuevaOrden'
 
-const m = vi.hoisted(() => ({ crearOrden: vi.fn(), crearFormula: vi.fn(), extraer: vi.fn() }))
+const m = vi.hoisted(() => ({ crearOrden: vi.fn(), crearFormula: vi.fn(), extraer: vi.fn(), agregarMp: vi.fn((_p: unknown): Promise<{ ok: boolean; codigo?: string; texto?: string }> => Promise.resolve({ ok: true })) }))
+vi.mock('../lib/acciones', async (original) => ({ ...(await original<typeof import('../lib/acciones')>()), agregarMp: m.agregarMp }))
 
 const datos: DatosOrden = {
   tanques: [
@@ -51,6 +52,12 @@ async function abrir(props: Partial<Parameters<typeof NuevaOrden>[0]> = {}) {
 
 const campo = (etiqueta: string) => screen.getByLabelText(etiqueta)
 const cambiar = (etiqueta: string, valor: string) => fireEvent.change(campo(etiqueta), { target: { value: valor } })
+// Fabricación a mano: la primera materia prima (038)
+const cargarMp = (codigo = 'A1', descripcion = 'Agua', cantidad = '10', n = 1) => {
+  cambiar(`Código de MP ${n}`, codigo)
+  cambiar(`Descripción de MP ${n}`, descripcion)
+  cambiar(`Cantidad de MP ${n}`, cantidad)
+}
 
 describe('NuevaOrden · cola sin tanque (029)', () => {
   it('la fabricación puede quedar sin tanque: no pide capacidad y se crea con ese valor', async () => {
@@ -59,6 +66,7 @@ describe('NuevaOrden · cola sin tanque (029)', () => {
     cambiar('Tanque', 'sin-tanque')
     cambiar('Producto', 'p1')
     cambiar('Litros', '9000')
+    cargarMp()
     expect(screen.queryByText(/Máximo/)).toBeNull()
     expect(screen.getByText(/La tablet no la muestra hasta que le asignes un tanque/)).toBeInTheDocument()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
@@ -85,6 +93,7 @@ describe('NuevaOrden · fabricación', () => {
     cambiar('Tanque', 't1')
     cambiar('Producto', 'p1')
     cambiar('Litros', '2500')
+    cargarMp()
     expect(screen.getByText('Máximo 2000 L.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Crear orden' })).toBeDisabled()
   })
@@ -104,6 +113,7 @@ describe('NuevaOrden · fabricación', () => {
     cambiar('Tanque', 't1')
     cambiar('Producto', 'p1')
     cambiar('Litros', '1200')
+    cargarMp()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
     expect(screen.getByRole('alert')).toHaveTextContent('Ese tanque ya tiene una orden abierta.')
   })
@@ -114,6 +124,7 @@ describe('NuevaOrden · fabricación', () => {
     cambiar('Tanque', 't1')
     cambiar('Producto', 'p1')
     cambiar('Litros', '1200')
+    cargarMp()
     cambiar('Lote', 'L-1')
     cambiar('Vencimiento', '2028-01-31')
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
@@ -135,6 +146,7 @@ describe('NuevaOrden · fabricación', () => {
     cambiar('Tanque', 't1')
     cambiar('Producto', 'p1')
     cambiar('Litros', '500')
+    cargarMp()
     fireEvent.click(screen.getByRole('checkbox', { name: /Prioridad alta/ }))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
     expect(m.crearOrden).toHaveBeenCalledWith('fabricacion', expect.objectContaining({ prioritaria: true }))
@@ -150,6 +162,7 @@ describe('NuevaOrden · cargar envasado de la fabricación recién creada', () =
     cambiar('Tanque', 'sin-tanque')
     cambiar('Producto', 'p1')
     cambiar('Litros', '600')
+    cargarMp()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
     expect(onCreada).not.toHaveBeenCalled()
     expect(screen.getByRole('status')).toHaveTextContent('Fabricación creada · Lavandina · 600 L')
@@ -168,6 +181,7 @@ describe('NuevaOrden · cargar envasado de la fabricación recién creada', () =
     cambiar('Tanque', 't1')
     cambiar('Producto', 'p1')
     cambiar('Litros', '600')
+    cargarMp()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
     fireEvent.click(screen.getByRole('button', { name: 'Listo' }))
     expect(onCreada).toHaveBeenCalledTimes(1)
@@ -250,6 +264,7 @@ describe('NuevaOrden · proyección', () => {
     cambiar('Tanque', 't1')
     cambiar('Producto', 'p1')
     cambiar('Litros', '600')
+    cargarMp()
     expect(screen.getByText('~80 min (histórico 7,5 L/min)')).toBeInTheDocument()
   })
   it('un polvo se proyecta en kg/min', async () => {
@@ -257,6 +272,7 @@ describe('NuevaOrden · proyección', () => {
     cambiar('Tanque', 't1')
     cambiar('Producto', 'p2')
     cambiar('Litros', '600')
+    cargarMp()
     expect(screen.getByText('~80 min (histórico 7,5 kg/min)')).toBeInTheDocument()
   })
 })
@@ -333,3 +349,72 @@ describe('NuevaOrden · etiquetado Sí/No', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Esa etiqueta está desactivada.')
   })
 })
+
+describe('NuevaOrden · fabricación a mano con materias primas (038)', () => {
+  it('sin materias primas no deja crear y lo dice', async () => {
+    m.crearOrden.mockReset()
+    await abrir()
+    cambiar('Tanque', 't1')
+    cambiar('Producto', 'p1')
+    cambiar('Litros', '600')
+    expect(screen.getByText('Completá código, descripción y cantidad (mayor que 0) de cada materia prima.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Crear orden' })).toBeDisabled()
+  })
+
+  it('con dos filas crea la orden y carga cada materia prima', async () => {
+    m.crearOrden.mockReset().mockResolvedValue({ error: null, id: 'nueva' })
+    m.agregarMp.mockReset().mockResolvedValue({ ok: true })
+    await abrir()
+    cambiar('Tanque', 't1')
+    cambiar('Producto', 'p1')
+    cambiar('Litros', '600')
+    cargarMp('A1', 'Agua', '500')
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar materia prima' }))
+    cargarMp('B2', 'Esencia', '0,5', 2)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
+    expect(m.agregarMp.mock.calls.map((c) => c[0])).toEqual([
+      { fabricacionId: 'nueva', codigo: 'A1', descripcion: 'Agua', cantidad: 500 },
+      { fabricacionId: 'nueva', codigo: 'B2', descripcion: 'Esencia', cantidad: 0.5 },
+    ])
+    expect(screen.getByRole('status')).toHaveTextContent('Fabricación creada')
+  })
+
+  it('si una materia prima no se guarda, la orden queda creada y avisa', async () => {
+    m.crearOrden.mockReset().mockResolvedValue({ error: null, id: 'nueva' })
+    m.agregarMp.mockReset().mockResolvedValue({ ok: false, codigo: 'DATOS_INVALIDOS', texto: 'x' })
+    await abrir()
+    cambiar('Tanque', 't1')
+    cambiar('Producto', 'p1')
+    cambiar('Litros', '600')
+    cargarMp()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
+    expect(screen.getByRole('status')).toHaveTextContent('Fabricación creada')
+    expect(screen.getByRole('alert')).toHaveTextContent('1 materia prima no se pudo guardar: cargala desde el detalle de la fabricación.')
+  })
+})
+
+describe('NuevaOrden · guardado de las materias primas (revisión 038)', () => {
+  it('las guarda de a una, en el orden de la lista, con el botón deshabilitado hasta terminar', async () => {
+    m.crearOrden.mockReset().mockResolvedValue({ error: null, id: 'nueva' })
+    let soltarPrimera: (v: { ok: boolean }) => void = () => {}
+    m.agregarMp
+      .mockReset()
+      .mockImplementationOnce(() => new Promise((res) => (soltarPrimera = res)))
+      .mockResolvedValue({ ok: true })
+    await abrir()
+    cambiar('Tanque', 'sin-tanque')
+    cambiar('Producto', 'p1')
+    cambiar('Litros', '600')
+    cargarMp('A1', 'Agua', '500')
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar materia prima' }))
+    cargarMp('B2', 'Esencia', '1', 2)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
+    // la primera todavía no respondió: la segunda no salió y no se puede volver a crear
+    expect(m.agregarMp).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Crear orden' })).toBeDisabled()
+    await act(async () => soltarPrimera({ ok: true }))
+    expect(m.agregarMp.mock.calls.map((c) => (c[0] as { codigo: string }).codigo)).toEqual(['A1', 'B2'])
+    expect(m.crearOrden).toHaveBeenCalledTimes(1)
+  })
+})
+

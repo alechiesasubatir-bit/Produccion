@@ -232,6 +232,8 @@ export async function simularSupabase(
     }
     if (ruta === 'documentos') return r.fulfill({ json: documentos })
     if (ruta === 'rpc/verificar_tanque_limpio') return r.fulfill({ json: { ok: true } })
+    if (ruta === 'rpc/agregar_mp') return r.fulfill({ json: { ok: true, id: `mp-${Date.now()}` } })
+    if (ruta === 'rpc/quitar_mp') return r.fulfill({ json: { ok: true } })
     if (ruta === 'rpc/crear_fabricacion_formula') {
       const pedido = r.request().postDataJSON()
       formulasCreadas.push(pedido)

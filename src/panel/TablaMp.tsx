@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { mpCompleta } from '../domain/materiasPrimas'
-import { guardarMp } from '../lib/acciones'
+import { agregarMp, guardarMp, quitarMp } from '../lib/acciones'
+import { parsearCantidad } from '../domain/tareas'
 import { crearColaPorFila } from '../lib/colaPorFila'
 import { cargarMpDe, type FilaMp } from '../lib/datosMp'
 import { mensajeError } from '../lib/errores'
 import { db } from '../lib/supabase'
 import { useCambios } from '../lib/useRealtime'
+import { useModoPanel } from './modo'
 
 const hora = (at: string) =>
   new Date(at).toLocaleTimeString('es-UY', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Montevideo' })
@@ -17,6 +19,65 @@ type Fila = FilaMp & { borrador: string; error: string | null; ok: boolean }
 // Fabricación en curso: la encargada puede cargar lote y pesado desde el panel
 // (p. ej. una orden sin operaria asignada que ninguna tablet ve).
 const EDITABLE = new Set(['fabricando', 'pausada'])
+// La lista (agregar o quitar MP) la corrige el administrador mientras la orden no terminó (038).
+const LISTA_EDITABLE = new Set(['cola', 'fabricando', 'pausada'])
+
+// Alta de una materia prima (código, descripción, cantidad) en línea.
+function AgregarMp({ fabricacionId, onHecho }: { fabricacionId: string; onHecho: () => void }) {
+  const [abierto, setAbierto] = useState(false)
+  const [codigo, setCodigo] = useState('')
+  const [descripcion, setDescripcion] = useState('')
+  const [cantidad, setCantidad] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [guardando, setGuardando] = useState(false)
+  if (!abierto)
+    return (
+      <button type="button" className="boton-mini" onClick={() => setAbierto(true)}>
+        Agregar materia prima
+      </button>
+    )
+  const guardar = async () => {
+    const n = parsearCantidad(cantidad)
+    if (!codigo.trim() || !descripcion.trim() || n === null) return setError('Completá código, descripción y cantidad (mayor que 0).')
+    setGuardando(true)
+    const r = await agregarMp({ fabricacionId, codigo: codigo.trim(), descripcion: descripcion.trim(), cantidad: n })
+    setGuardando(false)
+    if (!r.ok) return setError(r.texto)
+    setCodigo('')
+    setDescripcion('')
+    setCantidad('')
+    setError(null)
+    setAbierto(false)
+    onHecho()
+  }
+  return (
+    <div className="mp-alta">
+      <label>
+        Código
+        <input value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+      </label>
+      <label>
+        Descripción
+        <input value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
+      </label>
+      <label>
+        Cantidad
+        <input inputMode="decimal" value={cantidad} onChange={(e) => setCantidad(e.target.value)} />
+      </label>
+      <button type="button" className="boton-mini principal" disabled={guardando} onClick={() => void guardar()}>
+        Guardar
+      </button>
+      <button type="button" className="boton-mini" onClick={() => setAbierto(false)}>
+        Cancelar
+      </button>
+      {error && (
+        <span className="mp-error-panel" role="alert">
+          {error}
+        </span>
+      )}
+    </div>
+  )
+}
 
 // Checklist de materias primas de una fabricación: código, cantidad, lote, pesado, quién y cuándo.
 const incompleta = (f: FilaMp) => !mpCompleta(f)
@@ -37,6 +98,8 @@ export function TablaMp({
   const [error, setError] = useState<string | null>(null)
   const [cargando, setCargando] = useState(true)
   const editable = !!estado && EDITABLE.has(estado)
+  const modo = useModoPanel()
+  const listaEditable = modo.modo === 'admin' && !!estado && LISTA_EDITABLE.has(estado)
   const [abierta, setAbierta] = useState(!plegable)
   // Para decidir al cargar si arranca desplegada (sin volver a cargar cuando cambia el estado).
   const editableRef = useRef(editable)
@@ -152,7 +215,13 @@ export function TablaMp({
       {error}
     </p>
   )
-  if (plegable && !aviso && filas.length === 0) return null
+  const alta = listaEditable && <AgregarMp fabricacionId={fabricacionId} onHecho={() => cargar(false)} />
+  const quitar = async (f: Fila) => {
+    const r = await quitarMp(f.id)
+    if (!r.ok) cambiar(f.id, { error: r.texto })
+    else cargar(false)
+  }
+  if (plegable && !aviso && filas.length === 0 && !alta) return null
   if (plegable && aviso)
     return (
       <section className="detalle-seccion detalle-mp" aria-label="Materias primas">
@@ -160,7 +229,21 @@ export function TablaMp({
       </section>
     )
   if (aviso) return aviso
-  if (filas.length === 0) return <p className="vacio">Sin materias primas (orden cargada a mano)</p>
+  if (filas.length === 0) {
+    const vacio = (
+      <>
+        <p className="vacio">Sin materias primas (orden cargada a mano)</p>
+        {alta}
+      </>
+    )
+    return plegable ? (
+      <section className="detalle-seccion detalle-mp" aria-label="Materias primas">
+        {vacio}
+      </section>
+    ) : (
+      vacio
+    )
+  }
 
   // En cola la base no deja cargar todavía: se avisa en vez de mostrar una tabla que parece rota.
   const pista = estado === 'cola' && (
@@ -178,6 +261,11 @@ export function TablaMp({
             <th scope="col">Pesado</th>
             <th scope="col">Cargó</th>
             <th scope="col">Hora</th>
+            {listaEditable && (
+              <th scope="col">
+                <span className="sr-only">Quitar</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -228,10 +316,20 @@ export function TablaMp({
               </td>
               <td>{(f.cargado_por && nombres.get(f.cargado_por)) || '—'}</td>
               <td>{f.cargado_at ? hora(f.cargado_at) : '—'}</td>
+              {listaEditable && (
+                <td>
+                  {!f.lote && !f.pesado && (
+                    <button type="button" className="boton-mini" onClick={() => void quitar(f)}>
+                      Quitar
+                    </button>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
       </table>
+      {alta}
     </div>
   )
   if (!plegable) return tabla

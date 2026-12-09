@@ -667,6 +667,14 @@ export type Database = {
         }
         Returns: Json
       }
+      agregar_mp: {
+        Args: { p_fab: Uuid; p_codigo: string; p_descripcion: string; p_cantidad: number }
+        Returns: Json
+      }
+      quitar_mp: {
+        Args: { p_id: Uuid }
+        Returns: Json
+      }
       guardar_firma: {
         Args: { p_perfil: Uuid | null; p_empleado: Uuid | null; p_nombre: string; p_archivo: string }
         Returns: Json

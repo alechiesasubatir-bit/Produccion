@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { accionPanel, borrarEnvasadosExcedidos, enviarParametros, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
+import { accionPanel, agregarMp, borrarEnvasadosExcedidos, enviarParametros, quitarMp, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
 
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ db: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -322,3 +322,15 @@ describe('liberación con firma (037)', () => {
     expect(rpc.mock.lastCall?.[1]).not.toHaveProperty('p_firmante')
   })
 })
+
+describe('materias primas a mano (038)', () => {
+  it('agregarMp y quitarMp llaman a sus RPC', async () => {
+    rpc.mockResolvedValue({ data: { ok: true, id: 'M1' }, error: null })
+    expect(await agregarMp({ fabricacionId: 'F1', codigo: 'A1', descripcion: 'Agua', cantidad: 10 })).toEqual({ ok: true })
+    expect(rpc).toHaveBeenLastCalledWith('agregar_mp', { p_fab: 'F1', p_codigo: 'A1', p_descripcion: 'Agua', p_cantidad: 10 })
+    rpc.mockResolvedValue({ data: { ok: true }, error: null })
+    await quitarMp('M1')
+    expect(rpc).toHaveBeenLastCalledWith('quitar_mp', { p_id: 'M1' })
+  })
+})
+

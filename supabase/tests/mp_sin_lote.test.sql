@@ -1,5 +1,7 @@
 -- MP sin lote (024): el agua desionizada (220215) cuenta como completa solo con «pesado».
 -- Ejecutar: begin; + _fixtures.sql + este archivo.
+-- (038) este test cuenta sus propias MP: sin la MP de prueba de _fixtures
+drop trigger _test_mp_de_prueba on produccion.fabricaciones;
 insert into _tap (l) select plan(6);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop

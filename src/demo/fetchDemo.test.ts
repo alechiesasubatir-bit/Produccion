@@ -181,6 +181,19 @@ describe('fetch de la demo (contrato PostgREST sobre el simulador)', () => {
     expect(usuarios.data).toEqual([expect.objectContaining({ id: dp.data?.[0].corregida_por, nombre: expect.any(String) })])
   })
 
+  it('materias primas a mano (038): agregar_mp y quitar_mp responden como la base', async () => {
+    const { db, sim } = cliente()
+    sim.insertar('fabricaciones', { tanque_id: 'dt1', producto_id: 'dp1', litros: 100, lote: 'L-MP' })
+    const fab = sim.consultar('v_flujo')[0].id as string
+    const r = await db.rpc('agregar_mp', { p_fab: fab, p_codigo: 'A1', p_descripcion: 'Agua', p_cantidad: 10 } as never)
+    expect(r.data).toMatchObject({ ok: true })
+    const mp = sim.consultar('fabricacion_mp').find((m) => m.fabricacion_id === fab && m.codigo === 'A1')!
+    expect(mp).toMatchObject({ descripcion: 'Agua', cantidad: 10, orden: 1 })
+    const q = await db.rpc('quitar_mp', { p_id: mp.id } as never)
+    expect(q.data).toEqual({ ok: true })
+    expect(sim.consultar('fabricacion_mp').some((m) => m.id === mp.id)).toBe(false)
+  })
+
   it('control para liberación: registrar_control (firma la operaria de la tablet) y la tabla controles', async () => {
     const { db, sim, onCambio } = cliente()
     sim.insertar('fabricaciones', { tanque_id: 'dt1', producto_id: 'dp1', litros: 100, lote: 'L-1' })

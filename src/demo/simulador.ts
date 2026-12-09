@@ -192,6 +192,9 @@ export type Simulador = {
   crearFormula(fab: Fila, mp: Fila[]): { ok: true; id: string } | Rechazo
   /** Como la RPC cargar_mp (en la demo no hay PIN real: cualquier operaria puede cargar). */
   cargarMp(mpId: string, lote: string | null, pesado: boolean, empleadoId?: string | null): { ok: true } | Rechazo
+  /** Como las RPC agregar_mp / quitar_mp (038): la lista de MP de una fabricación a mano. */
+  agregarMp(fabId: string, codigo: string, descripcion: string, cantidad: number): { ok: true; id: string } | Rechazo
+  quitarMp(mpId: string): { ok: true } | Rechazo
   /** Como la RPC corregir_cantidad (solo la encargada). */
   corregirCantidad(participacionId: string, cantidad: number, unidad?: string | null): { ok: true } | Rechazo
   /** Como la RPC set_vencimiento (`fecha` como YYYY-MM-DD). */
@@ -432,6 +435,26 @@ export function crearSimulador(opts: {
     const cod = String(d.codigo_producto ?? '').trim()
     if (cod && !codigos.has(productoId) && ![...codigos.values()].includes(cod)) codigos.set(productoId, cod)
     return { ok: true, id: f.id }
+  }
+
+  const LISTA_EDITABLE = ['cola', 'fabricando', 'pausada']
+  function agregarMp(fabId: string, codigo: string, descripcion: string, cantidad: number): { ok: true; id: string } | Rechazo {
+    const f = fabs.find((x) => x.id === fabId)
+    if (!f) return { ok: false, codigo: 'NO_ENCONTRADO', detalle: null }
+    if (!LISTA_EDITABLE.includes(f.estado)) return { ok: false, codigo: 'TRANSICION_INVALIDA', detalle: null }
+    if (!codigo.trim() || !descripcion.trim() || !(cantidad > 0)) return { ok: false, codigo: 'DATOS_INVALIDOS', detalle: null }
+    const orden = Math.max(0, ...mpDe(fabId).map((m) => m.orden)) + 1
+    const id = nuevoId('dm')
+    mps.push({ id, fabricacion_id: fabId, orden, codigo: codigo.trim(), descripcion: descripcion.trim(), cantidad, lote: null, pesado: false, cargado_por: null, cargado_at: null })
+    return { ok: true, id }
+  }
+  function quitarMp(mpId: string): { ok: true } | Rechazo {
+    const i = mps.findIndex((x) => x.id === mpId)
+    if (i < 0) return { ok: false, codigo: 'NO_ENCONTRADO', detalle: null }
+    if (!LISTA_EDITABLE.includes(fabDe(mps[i].fabricacion_id).estado)) return { ok: false, codigo: 'TRANSICION_INVALIDA', detalle: null }
+    if (mps[i].lote || mps[i].pesado) return { ok: false, codigo: 'NO_EDITABLE', detalle: null }
+    mps.splice(i, 1)
+    return { ok: true }
   }
 
   function cargarMp(mpId: string, lote: string | null, pesado: boolean, empleadoId: string | null = null): { ok: true } | Rechazo {
@@ -1578,7 +1601,7 @@ export function crearSimulador(opts: {
   }
 
   return {
-    ahora: () => t, avanzar, consultar, accion, insertar, crearFormula, cargarMp, corregirCantidad, setVencimiento, setVencimientoOrden,
+    ahora: () => t, avanzar, consultar, accion, insertar, crearFormula, cargarMp, agregarMp, quitarMp, corregirCantidad, setVencimiento, setVencimientoOrden,
     usuarios: () => [{ ...ENCARGADA }],
     registrarControl,
     liberadoras: () => [{ id: ENCARGADA.id, nombre: ENCARGADA.nombre }],

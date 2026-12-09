@@ -201,3 +201,12 @@ describe('liberación con firma (037)', () => {
     )
   })
 })
+
+describe('materias primas a mano (038)', () => {
+  it('SIN_MP', () => {
+    expect(mensajeError({ ok: false, codigo: 'SIN_MP', detalle: null }).texto).toBe(
+      'La fabricación no tiene materias primas cargadas: el administrador las carga desde el detalle de la fabricación.',
+    )
+  })
+})
+

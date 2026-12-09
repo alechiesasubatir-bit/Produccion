@@ -139,6 +139,10 @@ export function crearFetchDemo(sim: Simulador, onCambio: () => void): typeof fet
         r = sim.pausaGeneral((args.p_cantidades ?? null) as Fila[] | null)
       } else if (ruta === 'rpc/arranque_general') {
         r = sim.arranqueGeneral((args.p_ordenes ?? null) as Fila[] | null)
+      } else if (ruta === 'rpc/agregar_mp') {
+        r = sim.agregarMp(String(args.p_fab), String(args.p_codigo ?? ''), String(args.p_descripcion ?? ''), Number(args.p_cantidad))
+      } else if (ruta === 'rpc/quitar_mp') {
+        r = sim.quitarMp(String(args.p_id))
       } else if (ruta === 'rpc/cargar_mp') {
         r = sim.cargarMp(String(args.p_mp_id), texto('p_lote'), args.p_pesado === true, texto('p_empleado_id'))
       }

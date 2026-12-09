@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { validarEnvasado, validarEnvasadoDocumento, validarFabricacion, validarFabricacionFormula, validarFraccionado } from './ordenes'
-import { SIN_TANQUE, tanqueDe, tanqueParaGuardar } from './ordenes'
+import { SIN_TANQUE, tanqueDe, tanqueParaGuardar, validarMpManual } from './ordenes'
 
 const fab = { tanque_id: 't1', producto_id: 'p1', litros: 1000, lote: '', operaria_id: null }
 
@@ -129,3 +129,15 @@ describe('fabricación sin tanque (029)', () => {
     expect(tanqueDe({ tanques: [{ tanque_id: 't1', codigo: 'T-01' }] }, 't1')).toBe('T-01')
   })
 })
+
+describe('validarMpManual (038)', () => {
+  it('sin ninguna MP pide cargar una', () => {
+    expect(validarMpManual([])).toBe('Cargá al menos una materia prima.')
+  })
+  it('cada fila con código, descripción y cantidad mayor que 0', () => {
+    expect(validarMpManual([{ codigo: 'A1', descripcion: '', cantidad: 2 }])).toBe('Completá código, descripción y cantidad (mayor que 0) de cada materia prima.')
+    expect(validarMpManual([{ codigo: 'A1', descripcion: 'Agua', cantidad: 0 }])).toBe('Completá código, descripción y cantidad (mayor que 0) de cada materia prima.')
+    expect(validarMpManual([{ codigo: 'A1', descripcion: 'Agua', cantidad: 2.5 }])).toBeNull()
+  })
+})
+

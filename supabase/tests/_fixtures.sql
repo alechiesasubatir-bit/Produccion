@@ -55,3 +55,16 @@ begin
 end $$;
 create trigger _test_tanque_limpio before insert on produccion.fabricaciones
   for each row execute function pg_temp._tanque_limpio_por_defecto();
+
+-- Desde la 038 una fabricación no se finaliza sin materias primas. Los tests que no son de eso arrancan
+-- con una MP completa de prueba en cada fabricación (formula_mp, mp_sin_lote y mp_a_mano lo apagan).
+-- security definer: los tests insertan fabricaciones como authenticated, que no puede insertar MP
+create function pg_temp._mp_de_prueba() returns trigger language plpgsql security definer as $$
+begin
+  insert into produccion.fabricacion_mp (fabricacion_id, orden, codigo, descripcion, cantidad, lote, pesado)
+  values (new.id, 0, 'TEST-MP', 'MP de prueba', 1, 'L-TEST', true);
+  return null;
+end $$;
+create trigger _test_mp_de_prueba after insert on produccion.fabricaciones
+  for each row execute function pg_temp._mp_de_prueba();
+
