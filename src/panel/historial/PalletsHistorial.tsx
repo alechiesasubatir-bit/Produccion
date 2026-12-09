@@ -5,7 +5,7 @@ import { retirarPallet } from '../../lib/acciones'
 import { mensajeError } from '../../lib/errores'
 import { useModoPanel } from '../modo'
 import { palletsDelRango, type PalletConOrden } from '../datosPallets'
-import { abrirEtiquetaPallet } from '../etiquetaPallet'
+import { guardarEtiquetaPallet } from '../etiquetaPallet'
 
 const fechaHora = (iso: string) =>
   new Date(iso).toLocaleString('es-UY', { timeZone: 'America/Montevideo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
@@ -29,7 +29,7 @@ function porLote(pallets: PalletConOrden[]): LotePallets[] {
   return [...grupos.values()]
 }
 
-// Historial → «Pallets» (039): los pallets declarados en el rango, con su estado y la etiqueta para reimprimir.
+// Historial → «Pallets» (039): los pallets declarados en el rango, con su estado y la etiqueta para guardar.
 export function PalletsHistorial({ rango, texto }: { rango: { desde: string; hasta: string }; texto: string }) {
   const [filas, setFilas] = useState<PalletConOrden[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -84,7 +84,7 @@ export function PalletsHistorial({ rango, texto }: { rango: { desde: string; has
 
   const etiqueta = (p: PalletConOrden) => {
     if (!p.orden) return
-    void abrirEtiquetaPallet(datosEtiqueta(p.orden, p))
+    void guardarEtiquetaPallet(datosEtiqueta(p.orden, p)).catch((e: unknown) => setError(mensajeError(e).texto))
   }
 
   return (

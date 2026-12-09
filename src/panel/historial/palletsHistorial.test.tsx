@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ModoPanelProvider } from '../modo'
 import { PalletsHistorial } from './PalletsHistorial'
 
-const m = vi.hoisted(() => ({ listar: vi.fn(), abrir: vi.fn(), retirar: vi.fn() }))
+const m = vi.hoisted(() => ({ listar: vi.fn(), guardar: vi.fn().mockResolvedValue(undefined), retirar: vi.fn() }))
 vi.mock('../datosPallets', () => ({ palletsDelRango: m.listar }))
-vi.mock('../etiquetaPallet', () => ({ abrirEtiquetaPallet: m.abrir }))
+vi.mock('../etiquetaPallet', () => ({ guardarEtiquetaPallet: m.guardar }))
 vi.mock('../../lib/acciones', () => ({ retirarPallet: m.retirar }))
 
 const orden = { entidad: 'envasado', id: 'V1', producto: 'Lavandina', presentacion: '5 L', descripcion: null, lote: '18015', lote_doc: null, color: '#0284c7' }
@@ -63,7 +63,7 @@ describe('Historial → Pallets por lote', () => {
     expect(filas[2]).toHaveTextContent('1.200')
     expect(filas[2]).toHaveTextContent('Retirado')
     fireEvent.click(within(filas[2]).getByRole('button', { name: 'Etiqueta' }))
-    expect(m.abrir).toHaveBeenCalledWith(expect.objectContaining({ lote: '18015', unidades: 1200, numero: 1, titulo: 'Lavandina 5 L' }))
+    expect(m.guardar).toHaveBeenCalledWith(expect.objectContaining({ lote: '18015', unidades: 1200, numero: 1, titulo: 'Lavandina 5 L' }))
     abrirLote('18015')
     expect(screen.queryByRole('table', { name: /Pallets del lote/ })).toBeNull()
   })

@@ -4,10 +4,10 @@ import type { FilaFlujo } from '../domain/flujo'
 import { ModoPanelProvider } from './modo'
 import { PalletsOrden } from './PalletsOrden'
 
-const m = vi.hoisted(() => ({ pallets: vi.fn(), declarar: vi.fn(), retirar: vi.fn(), editar: vi.fn(), abrir: vi.fn(), ventana: vi.fn(), guardar: vi.fn() }))
+const m = vi.hoisted(() => ({ pallets: vi.fn(), declarar: vi.fn(), retirar: vi.fn(), editar: vi.fn(), guardar: vi.fn() }))
 vi.mock('./datosPallets', () => ({ palletsDe: m.pallets }))
 vi.mock('../lib/acciones', () => ({ declararPallet: m.declarar, retirarPallet: m.retirar, editarPallet: m.editar }))
-vi.mock('./etiquetaPallet', () => ({ abrirEtiquetaPallet: m.abrir, ventanaParaEtiqueta: m.ventana, guardarEtiquetaPallet: m.guardar }))
+vi.mock('./etiquetaPallet', () => ({ guardarEtiquetaPallet: m.guardar }))
 
 const fila = (over: Partial<FilaFlujo> = {}) =>
   ({ entidad: 'envasado', id: 'V1', estado: 'activo', cantidad: 200, producto: 'Lavandina', presentacion: '5 L', descripcion: null, lote: '18015', lote_doc: null, producto_tipo: 'liquido', ...over }) as FilaFlujo
@@ -30,8 +30,6 @@ describe('PalletsOrden (039)', () => {
     vi.clearAllMocks()
     m.pallets.mockResolvedValue([])
     m.declarar.mockResolvedValue({ ok: true, id: 'P9', numero: 1, suma: 120, cantidadOrden: 200, declaradoAt: '2026-12-09T13:05:00Z' })
-    m.ventana.mockReturnValue({ fake: 'ventana' })
-    m.abrir.mockResolvedValue(true)
     m.retirar.mockResolvedValue({ ok: true })
     m.editar.mockResolvedValue({ ok: true })
     m.guardar.mockResolvedValue(undefined)
@@ -44,8 +42,6 @@ describe('PalletsOrden (039)', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Declarar' })))
     expect(m.declarar).toHaveBeenCalledWith({ entidad: 'envasado', id: 'V1', unidades: 120 })
     expect(m.guardar).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'Lavandina 5 L', lote: '18015', unidades: 120, numero: 1, tipo: 'Envasado', fecha: '09/12/2026 10:05' }))
-    expect(m.abrir).not.toHaveBeenCalled()
-    expect(m.ventana).not.toHaveBeenCalled()
   })
 
   it('si se pasa de la orden avisa y deja declarar igual', async () => {
@@ -70,7 +66,7 @@ describe('PalletsOrden (039)', () => {
     expect(m.declarar).toHaveBeenCalledWith({ entidad: 'envasado', id: 'V1', unidades: 10, registra: 'E4' })
   })
 
-  it('lista los pallets: retirar, editar (admin) y reimprimir la etiqueta', async () => {
+  it('lista los pallets: retirar, editar (admin) y guardar de nuevo la etiqueta', async () => {
     m.pallets.mockResolvedValue([pallet(), pallet({ id: 'P2', numero: 2, unidades: 80, retirado_at: '2026-12-09T15:00:00Z' })])
     await montar()
     const filas = screen.getAllByRole('listitem')
@@ -84,7 +80,7 @@ describe('PalletsOrden (039)', () => {
     await act(async () => fireEvent.click(within(filas[1]).getByRole('button', { name: 'Guardar' })))
     expect(m.editar).toHaveBeenCalledWith({ id: 'P2', unidades: 90 })
     await act(async () => fireEvent.click(within(filas[0]).getByRole('button', { name: 'Etiqueta' })))
-    expect(m.abrir).toHaveBeenCalledWith(expect.objectContaining({ numero: 1, unidades: 120 }), expect.anything())
+    expect(m.guardar).toHaveBeenLastCalledWith(expect.objectContaining({ numero: 1, unidades: 120 }))
   })
 
   it('en cola no se puede declarar', async () => {
@@ -96,8 +92,7 @@ describe('PalletsOrden (039)', () => {
 describe('PalletsOrden · detalles (039)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    m.ventana.mockReturnValue(null)
-    m.abrir.mockResolvedValue(true)
+    m.guardar.mockResolvedValue(undefined)
   })
 
   it('«Retirado» no se manda dos veces con un doble toque', async () => {

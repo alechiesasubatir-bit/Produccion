@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { datosEtiqueta } from '../../domain/etiquetaPallet'
 import { palletsDe, type Pallet } from '../datosPallets'
-import { abrirEtiquetaPallet } from '../etiquetaPallet'
+import { mensajeError } from '../../lib/errores'
+import { guardarEtiquetaPallet } from '../etiquetaPallet'
 
 const fechaHora = (iso: string) =>
   new Date(iso).toLocaleString('es-UY', { timeZone: 'America/Montevideo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
 
-// Historial (039): los pallets de un envasado o fraccionado, con su etiqueta para reimprimir.
+// Historial (039): los pallets de un envasado o fraccionado, con su etiqueta para guardar de nuevo.
 export function PalletsFicha({
   orden,
 }: {
@@ -21,6 +22,7 @@ export function PalletsFicha({
   }
 }) {
   const [pallets, setPallets] = useState<Pallet[]>([])
+  const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     let vivo = true
     palletsDe(orden.entidad, orden.id).then(
@@ -35,6 +37,11 @@ export function PalletsFicha({
   return (
     <section className="ficha-seccion" aria-labelledby="ficha-pallets">
       <h3 id="ficha-pallets">Pallets</h3>
+      {error && (
+        <p className="aviso-panel" role="alert">
+          {error}
+        </p>
+      )}
       <table className="ficha-tabla">
         <thead>
           <tr>
@@ -55,7 +62,16 @@ export function PalletsFicha({
               <td>{fechaHora(p.declarado_at)}</td>
               <td>{p.retirado_at ? fechaHora(p.retirado_at) : 'Pendiente'}</td>
               <td>
-                <button type="button" className="boton-mini" onClick={() => void abrirEtiquetaPallet(datosEtiqueta(orden, p))}>
+                <button
+                  type="button"
+                  className="boton-mini"
+                  onClick={() =>
+                    void guardarEtiquetaPallet(datosEtiqueta(orden, p)).then(
+                      () => setError(null),
+                      (e: unknown) => setError(mensajeError(e).texto),
+                    )
+                  }
+                >
                   Etiqueta
                 </button>
               </td>

@@ -92,23 +92,3 @@ export async function guardarEtiquetaPallet(d: DatosEtiqueta): Promise<void> {
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
-
-/**
- * Pestaña para la etiqueta, abierta en el mismo toque: si se abre después de esperar a la base o de armar
- * el PDF, el navegador la bloquea (sobre todo en iPad/iPhone). null si igual la bloqueó.
- */
-export function ventanaParaEtiqueta(): Window | null {
-  return window.open('', '_blank')
-}
-
-/** Muestra la etiqueta en `ventana` (o en una pestaña nueva). false si el navegador no dejó abrirla. */
-export async function abrirEtiquetaPallet(d: DatosEtiqueta, ventana: Window | null = null): Promise<boolean> {
-  const bytes = await generarEtiquetaPallet(d)
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }))
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-  if (ventana && !ventana.closed) {
-    ventana.location.href = url
-    return true
-  }
-  return window.open(url, '_blank') !== null
-}

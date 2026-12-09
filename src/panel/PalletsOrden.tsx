@@ -5,7 +5,7 @@ import { declararPallet, editarPallet, retirarPallet } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
 import { BotonPallet } from '../ui/BotonPallet'
 import { palletsDe, type Pallet } from './datosPallets'
-import { abrirEtiquetaPallet, guardarEtiquetaPallet, ventanaParaEtiqueta } from './etiquetaPallet'
+import { guardarEtiquetaPallet } from './etiquetaPallet'
 import { useModoPanel } from './modo'
 
 const DECLARABLE = ['activo', 'pausado', 'finalizado']
@@ -30,19 +30,15 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
   const [nuevas, setNuevas] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [retirando, setRetirando] = useState<string | null>(null)
-  // la etiqueta que el navegador no dejó abrir sola: se ofrece «Abrir etiqueta»
-  const [pendiente, setPendiente] = useState<{ numero: number; unidades: number; declarado_at: string } | null>(null)
 
   const cargar = useCallback(() => {
     palletsDe(entidad, fila.id).then(setPallets, (e: unknown) => setError(mensajeError(e).texto))
   }, [entidad, fila.id])
   useEffect(cargar, [cargar])
 
-  // la pestaña se pide en el toque (antes de cualquier espera) para que el navegador no la bloquee
-  const etiqueta = async (p: { numero: number; unidades: number; declarado_at: string }, ventana = ventanaParaEtiqueta()) => {
-    const ok = await abrirEtiquetaPallet(datosEtiqueta(fila, p), ventana)
-    setPendiente(ok ? null : p)
-  }
+  // la etiqueta se guarda como archivo PDF (sin abrir la vista de impresión)
+  const etiqueta = (p: { numero: number; unidades: number; declarado_at: string }) =>
+    void guardarEtiquetaPallet(datosEtiqueta(fila, p)).catch((e: unknown) => setError(mensajeError(e).texto))
 
   const declarar = async (aunqueSePase: boolean) => {
     const n = entero(unidades)
@@ -62,10 +58,7 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
     setExceso(null)
     setDeclarando(false)
     setUnidades('')
-    // al declarar, la etiqueta se guarda como archivo (sin abrir la vista de impresión)
-    void guardarEtiquetaPallet(datosEtiqueta(fila, { numero: r.numero, unidades: n, declarado_at: r.declaradoAt })).catch(
-      (e: unknown) => setError(mensajeError(e).texto),
-    )
+    etiqueta({ numero: r.numero, unidades: n, declarado_at: r.declaradoAt })
     cargar()
   }
 
@@ -130,14 +123,6 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
           {error}
         </p>
       )}
-      {pendiente && (
-        <p className="aviso-panel" role="alert">
-          El navegador no dejó abrir la etiqueta sola.{' '}
-          <button type="button" className="boton-mini principal" onClick={() => void etiqueta(pendiente)}>
-            Abrir etiqueta
-          </button>
-        </p>
-      )}
       {pallets.length > 0 && (
         <ul className="pallets-lista">
           {pallets.map((p) => (
@@ -172,7 +157,7 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
                       Editar unidades
                     </button>
                   ))}
-                <button type="button" className="boton-mini" onClick={() => void etiqueta(p)}>
+                <button type="button" className="boton-mini" onClick={() => etiqueta(p)}>
                   Etiqueta
                 </button>
               </span>
