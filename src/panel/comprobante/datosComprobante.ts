@@ -1,5 +1,6 @@
 import type { ControlComprobante, DatosComprobante, OrdenComprobante } from '../../domain/comprobante'
 import type { FilaHistorial } from '../../domain/historial'
+import type { RenglonSM } from '../../domain/sobranteMerma'
 import { db, supabase } from '../../lib/supabase'
 
 export type RefComprobante = { documentoId: string } | { entidad: 'fabricacion' | 'envasado' | 'fraccionado'; id: string }
@@ -80,6 +81,11 @@ async function ordenesDe(filas: FilaHistorial[]): Promise<OrdenComprobante[]> {
       .filter((a) => a.firma_archivo)
       .map(async (a) => firmas.set(`${a.fabricacion_id}:${a.intento}`, await bajarFirma(a.firma_archivo!))),
   )
+  // Sobrante y merma de envasados y fraccionados (042); sin la tabla, el comprobante sale igual.
+  const smIds = [...envIds, ...fracIds]
+  const sm = smIds.length
+    ? await leer<RenglonSM>(db.from('sobrantes_mermas').select('*').in('entidad_id', smIds).order('cargado_at')).catch(() => [] as RenglonSM[])
+    : []
   const vencDeFab = (id: string | null | undefined) => (id ? (fabVenc.find((v) => v.id === id)?.vencimiento ?? null) : null)
   // vencimiento efectivo: el de la fabricación; el envasado, el de su tanque o el propio (granel sin fecha)
   const vencimientoDe = (f: FilaHistorial) => {
@@ -132,6 +138,7 @@ async function ordenesDe(filas: FilaHistorial[]): Promise<OrdenComprobante[]> {
         firma: firmas.get(`${f.id}:${aprobado.intento}`) ?? null,
       },
       rechazos: controles.filter((c) => c.resultado === 'rechazado').map((c) => ({ motivo: c.observaciones ?? 'sin motivo', fecha: c.created_at })),
+      ...(f.entidad !== 'fabricacion' && { sobranteMerma: sm.filter((r) => r.entidad_id === f.id) }),
     }
   })
 }

@@ -2,6 +2,7 @@
 // fragmentos de pdf.js del original y los datos de la orden, devuelve qué escribir y dónde. La
 // posición sale de los rótulos del propio PDF; un rótulo que no está manda su dato a Observaciones.
 import { bloquesDe } from './envasadoPdf'
+import { faltanConsumibles, totalesConsumibles, type RenglonSM } from './sobranteMerma'
 import { agruparPorFila, bloquesDePagina, leerBloque, leerCabecera, leerRenglones, RE_CODIGO, RE_GRANEL, type Fragmento } from './formulaPdf'
 
 export type Escritura = { pagina: number; x: number; y: number; texto: string; tamano: number }
@@ -44,6 +45,8 @@ export type OrdenComprobante = {
   participaciones: { nombre: string; cantidad: number | null; unidad: 'L' | 'kg' | 'u' | null }[]
   control: ControlComprobante | null
   rechazos: { motivo: string; fecha: string }[]
+  /** Sobrante y merma de envasados y fraccionados (042). */
+  sobranteMerma?: RenglonSM[]
 }
 export type DatosComprobante = {
   tipo: 'formula' | 'envasado' | 'sin_pdf'
@@ -64,7 +67,11 @@ export type PlanComprobante = {
   firmas?: LugarFirma[]
   pie: string
   estado: { terminadas: number; total: number }
+  /** Hoja «Sobrante / Merma» al final (042); null si ninguna orden tiene renglones. */
+  hojaSM?: LineaHoja[] | null
 }
+/** Una línea de la hoja Sobrante / Merma: texto o tres columnas (código / artículo / cantidad). */
+export type LineaHoja = { texto: string; negrita?: boolean; columnas?: [string, string, string] }
 
 const TAMANO = 9
 const INTERLINEA = 11
@@ -511,6 +518,7 @@ function planInterno(fr: Fragmento[] | null, d: DatosComprobante, segs: Segmento
       if (o.entidad === 'fabricacion') obs.push(...extrasDeFabricacion(o))
       else obs.push(lineaEnvasado(o))
     }
+    if (g.ordenes.some((o) => o.sobranteMerma?.length)) obs.push('Ver hoja Sobrante / Merma')
 
     // ubicación: desde «Observaciones» hacia abajo hasta el rótulo siguiente; lo que no entra, a la hoja anexa
     let lineas = obs.flatMap((t) => partirLineas(t, MAX_CARACTERES))
@@ -535,6 +543,38 @@ function planInterno(fr: Fragmento[] | null, d: DatosComprobante, segs: Segmento
   return { escrituras: tipoPdf ? escrituras : [], firmas: tipoPdf ? firmas : [], observaciones: todas, anexo }
 }
 
+const ETIQUETA_SM = { sobrante: 'Sobrante', merma: 'Merma' } as const
+
+/** La hoja «Sobrante / Merma» (042): por orden sus renglones, y al final los consumibles totales y lo que falta. */
+export function hojaSobranteMerma(d: DatosComprobante): LineaHoja[] | null {
+  const conSM = d.ordenes.filter((o) => o.sobranteMerma?.length)
+  if (conSM.length === 0) return null
+  const h: LineaHoja[] = []
+  for (const o of conSM) {
+    // `producto` ya trae la presentación cuando viene de la base («Pino 5 L»)
+    const nombre = o.presentacion && !o.producto.endsWith(o.presentacion) ? `${o.producto} ${o.presentacion}` : o.producto
+    h.push({ texto: `Lote ${o.lote ?? '—'} · ${nombre}`, negrita: true })
+    for (const tipo of ['sobrante', 'merma'] as const) {
+      const rs = o.sobranteMerma!.filter((r) => r.tipo === tipo)
+      if (rs.length === 0) continue
+      h.push({ texto: ETIQUETA_SM[tipo], negrita: true })
+      for (const r of rs) h.push({ texto: '', columnas: [r.articulo_codigo, r.descripcion, num(r.unidades)] })
+    }
+  }
+  const todos = conSM.flatMap((o) => o.sobranteMerma!)
+  const totales = totalesConsumibles(todos)
+  const faltan = faltanConsumibles(todos)
+  if (totales.length || faltan.length) h.push({ texto: 'Consumibles', negrita: true })
+  for (const tipo of ['sobrante', 'merma'] as const) {
+    const ts = totales.filter((t) => t.tipo === tipo)
+    if (ts.length === 0) continue
+    h.push({ texto: ETIQUETA_SM[tipo], negrita: true })
+    for (const t of ts) h.push({ texto: '', columnas: [t.codigo, t.descripcion, num(t.cantidad)] })
+  }
+  for (const r of faltan) h.push({ texto: `Falta consumible: ${r.articulo_codigo} ${r.descripcion}` })
+  return h
+}
+
 export function planComprobante(fr: Fragmento[] | null, d: DatosComprobante, generadoAt: Date, segmentos: Segmento[] = []): PlanComprobante {
   const { escrituras, firmas, observaciones, anexo } = planInterno(fr, d, segmentos)
   const carga = d.cargadoPor || d.cargadoAt
@@ -547,5 +587,6 @@ export function planComprobante(fr: Fragmento[] | null, d: DatosComprobante, gen
     anexo,
     pie: `${carga} · Comprobante generado el ${fechaHora(generadoAt.toISOString())}`,
     estado: { terminadas: d.ordenes.filter((o) => o.terminada).length, total: d.ordenes.length },
+    hojaSM: hojaSobranteMerma(d),
   }
 }

@@ -125,3 +125,28 @@ describe('generarPdfComprobante', () => {
     expect(fr.some((f) => f.str.startsWith('Ñandú'))).toBe(true)
   })
 })
+
+describe('generarPdfComprobante: hoja Sobrante / Merma (042)', () => {
+  const base: PlanComprobante = { escrituras: [], observaciones: [], anexo: [], pie: 'p', estado: { terminadas: 1, total: 1 } }
+  const paginas = async (bytes: Uint8Array) => (await getDocument({ data: bytes.slice() }).promise).numPages
+  const lineas = (n: number) => Array.from({ length: n }, (_, i) => ({ texto: '', columnas: [`C${i}`, `Artículo ${i}`, String(i)] as [string, string, string] }))
+
+  it('agrega la hoja al final, con original y sin él', async () => {
+    const original = new Uint8Array(readFileSync('e2e/fixtures/BACTIPRO.pdf'))
+    const sin = await paginas(await generarPdfComprobante(original, base, datos))
+    const pdf = await generarPdfComprobante(original, { ...base, hojaSM: [{ texto: 'Sobrante', negrita: true }, ...lineas(2)] }, datos)
+    expect(await paginas(pdf)).toBe(sin + 1)
+    const texto = (await textos(pdf)).map((f) => f.str)
+    expect(texto).toContain('Sobrante / Merma')
+    expect(texto).toContain('Artículo 1')
+    const sinPdf = await paginas(await generarPdfComprobante(null, base, datos))
+    expect(await paginas(await generarPdfComprobante(null, { ...base, hojaSM: lineas(2) }, datos))).toBe(sinPdf + 1)
+  })
+
+  it('80 líneas ocupan dos páginas', async () => {
+    const sinPdf = await paginas(await generarPdfComprobante(null, base, datos))
+    const pdf = await generarPdfComprobante(null, { ...base, hojaSM: lineas(80) }, datos)
+    expect(await paginas(pdf)).toBe(sinPdf + 2)
+    expect((await textos(pdf)).map((f) => f.str)).toContain('Artículo 79')
+  })
+})

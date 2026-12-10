@@ -420,3 +420,46 @@ describe('casillas y encaje', () => {
     expect(anchoTexto('Sí', 9)).toBeCloseTo(anchoTexto('Si', 9))
   })
 })
+
+describe('hoja Sobrante / Merma (042)', () => {
+  const r = (over: object) => ({
+    id: 'S', entidad: 'envasado' as const, entidad_id: 'v1', tipo: 'sobrante' as const, articulo_codigo: '212505',
+    descripcion: 'Limpiador Desodorante Pino Silvestre x 5 L', unidades: 12,
+    consumibles: [{ codigo: 'E-0050', descripcion: 'Bidón 5 L', por_unidad: 1, total: 12 }],
+    cargado_at: '2026-10-22T12:00:00Z', cargado_por: null, cargado_empleado: null, ...over,
+  })
+  const env = (sobranteMerma: ReturnType<typeof r>[]): DatosComprobante => ({
+    tipo: 'sin_pdf', lote: '18015', fecha: '2026-10-22', cargadoPor: null, cargadoAt: null,
+    ordenes: [orden({ entidad: 'envasado', id: 'v1', producto: 'Pino Silvestre', presentacion: '5 L', cantidad: 200, litros: null, lote: '18015', control: null, rechazos: [], sobranteMerma })],
+  })
+
+  it('arma los bloques, los totales y las faltas', () => {
+    const p = planComprobante(null, env([
+      r({ id: 'A' }),
+      r({ id: 'B', articulo_codigo: '212507', descripcion: 'Limpiador Desodorante Pino Silvestre x 1.5 L', unidades: 3, consumibles: null }),
+      r({ id: 'C', tipo: 'merma', unidades: 2, consumibles: [{ codigo: 'E-0050', descripcion: 'Bidón 5 L', por_unidad: 1, total: 2 }] }),
+    ]), GENERADO)
+    const textos = p.hojaSM!.map((l) => l.columnas ? l.columnas.join(' | ') : l.texto)
+    expect(textos).toEqual([
+      'Lote 18015 · Pino Silvestre 5 L',
+      'Sobrante',
+      '212505 | Limpiador Desodorante Pino Silvestre x 5 L | 12',
+      '212507 | Limpiador Desodorante Pino Silvestre x 1.5 L | 3',
+      'Merma',
+      '212505 | Limpiador Desodorante Pino Silvestre x 5 L | 2',
+      'Consumibles',
+      'Sobrante',
+      'E-0050 | Bidón 5 L | 12',
+      'Merma',
+      'E-0050 | Bidón 5 L | 2',
+      'Falta consumible: 212507 Limpiador Desodorante Pino Silvestre x 1.5 L',
+    ])
+    expect(p.observaciones).toContain('Ver hoja Sobrante / Merma')
+  })
+
+  it('sin renglones no hay hoja ni aviso', () => {
+    const p = planComprobante(null, env([]), GENERADO)
+    expect(p.hojaSM).toBeNull()
+    expect(p.observaciones).not.toContain('Ver hoja Sobrante / Merma')
+  })
+})

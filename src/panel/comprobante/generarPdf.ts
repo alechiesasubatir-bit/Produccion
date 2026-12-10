@@ -31,6 +31,29 @@ export async function generarPdfComprobante(original: Uint8Array | null, plan: P
     }
   }
 
+  // hoja «Sobrante / Merma» (042) al final: código, artículo y cantidad (a la derecha)
+  const hojaSM = () => {
+    if (!plan.hojaSM?.length) return
+    let hoja = doc.addPage([595.28, 841.89])
+    let y = 796
+    hoja.drawText('Sobrante / Merma', { x: 40, y, size: 11, font: negrita, color: tinta })
+    y -= 22
+    for (const l of plan.hojaSM) {
+      if (y < 60) {
+        hoja = doc.addPage([595.28, 841.89])
+        y = 796
+      }
+      const f = l.negrita ? negrita : fuente
+      if (l.columnas) {
+        const [codigo, articulo, cantidad] = l.columnas.map(seguro)
+        hoja.drawText(codigo, { x: 40, y, size: 9, font: f, color: tinta })
+        hoja.drawText(articulo.slice(0, 62), { x: 140, y, size: 9, font: f, color: tinta })
+        hoja.drawText(cantidad, { x: 555 - f.widthOfTextAtSize(cantidad, 9), y, size: 9, font: f, color: tinta })
+      } else hoja.drawText(seguro(l.texto), { x: 40, y, size: 9, font: f, color: tinta })
+      y -= l.negrita ? 14 : 12
+    }
+  }
+
   if (original) {
     const paginas = doc.getPages()
     for (const e of plan.escrituras) {
@@ -57,6 +80,7 @@ export async function generarPdfComprobante(original: Uint8Array | null, plan: P
         y -= 12
       }
     }
+    hojaSM()
     for (const pag of doc.getPages()) pag.drawText(seguro(plan.pie), { ...PIE, size: PIE.tamano, font: fuente, color: tinta })
     return doc.save()
   }
@@ -158,6 +182,7 @@ export async function generarPdfComprobante(original: Uint8Array | null, plan: P
     t('Fecha:', 261, y)
     if (c) t(new Intl.DateTimeFormat('es-UY', { timeZone: 'America/Montevideo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(c.fecha)).replace(',', ''), 291, y + 2)
   }
+  hojaSM()
   for (const p2 of doc.getPages()) p2.drawText(seguro(plan.pie), { ...PIE, size: PIE.tamano, font: fuente, color: tinta })
   return doc.save()
 }

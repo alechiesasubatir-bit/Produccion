@@ -53,6 +53,25 @@ describe('cargarComprobante', () => {
     expect(m.descarga).toHaveBeenCalledWith('originales/d1.pdf')
   })
 
+  it('suma el sobrante y la merma de cada envasado (042)', async () => {
+    m.respuestas['produccion.documentos'] = () => [{ id: 'd1', tipo: 'envasado', lote: '99001', fecha: '2026-11-09', ruta: 'originales/d1.pdf', subido_por: null, created_at: '2026-11-09T13:00:00Z' }]
+    m.respuestas['produccion.v_historial'] = (l) =>
+      filtro(l, 'eq', 'documento_id') === 'd1'
+        ? [
+            filaH({ entidad: 'envasado', id: 'e0', documento_id: 'd1', documento_bloque: 0, estado: 'finalizado', producto: 'Pino', presentacion: '5 L' }),
+            filaH({ entidad: 'envasado', id: 'e1', documento_id: 'd1', documento_bloque: 1, estado: 'finalizado', producto: 'Pino', presentacion: '1,5 L' }),
+          ]
+        : []
+    const pedidos: unknown[] = []
+    m.respuestas['produccion.sobrantes_mermas'] = (l) => {
+      pedidos.push(filtro(l, 'in', 'entidad_id'))
+      return [{ id: 'S1', entidad: 'envasado', entidad_id: 'e1', tipo: 'merma', articulo_codigo: 'A', descripcion: 'A', unidades: 4, consumibles: null, cargado_at: '', cargado_por: null, cargado_empleado: null }]
+    }
+    const { datos } = await cargarComprobante({ documentoId: 'd1' })
+    expect(pedidos).toEqual([['e0', 'e1']])
+    expect(datos.ordenes.map((o) => o.sobranteMerma?.map((r) => r.id))).toEqual([[], ['S1']])
+  })
+
   it('si el original no se puede bajar, sigue con original null', async () => {
     m.respuestas['produccion.documentos'] = () => [{ id: 'd1', tipo: 'formula', lote: '1', fecha: '2026-10-21', ruta: 'originales/d1.pdf', subido_por: null, created_at: '2026-10-21T13:00:00Z' }]
     m.respuestas['produccion.v_historial'] = () => [filaH({ id: 'f1', documento_id: 'd1', documento_bloque: 0 })]
