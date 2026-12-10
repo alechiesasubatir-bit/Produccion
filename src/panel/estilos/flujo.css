@@ -966,3 +966,89 @@
 .pallets-editar {
   width: 72px;
 }
+
+/* Sobrante y merma (042): al lado de Pallets. */
+.boton-sm {
+  padding: 8px 14px;
+  border: 2px solid var(--tinta);
+  border-radius: var(--radio);
+  background: var(--tarjeta);
+  color: var(--tinta);
+  font: inherit;
+  font-weight: 600;
+  box-shadow: 0 3px 0 var(--tinta);
+  cursor: pointer;
+}
+
+.boton-sm:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--tinta);
+}
+
+.boton-sm:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.sm-elegir {
+  display: flex;
+  gap: 8px;
+}
+
+.sm-orden .carga-sm,
+.sm-orden .form-consumibles {
+  margin-top: 10px;
+}
+
+.sm-tipo {
+  margin-right: 4px;
+}
+
+.sm-merma {
+  color: var(--mal);
+}
+
+.sm-falta {
+  color: var(--senal);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.form-consumibles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+}
+
+.fc-titulo {
+  margin: 0;
+}
+
+.fc-filas {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fc-fila {
+  display: grid;
+  grid-template-columns: 110px 1fr 80px auto;
+  gap: 6px;
+}
+
+.fc-fila input {
+  padding: 6px 8px;
+  font: inherit;
+}
+
+.fc-hecho {
+  margin: 0;
+  color: var(--tinta-2);
+  font-weight: 600;
+}
