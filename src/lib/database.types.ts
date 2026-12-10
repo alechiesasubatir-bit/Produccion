@@ -387,6 +387,48 @@ export type Database = {
         },
         'id' | 'declarado_at'
       >
+      // Artículos del sistema de stock (042): presentación, contenido y producto base deducidos de la descripción.
+      articulos: Tabla<
+        {
+          codigo: string
+          descripcion: string
+          producto_base: string | null
+          presentacion: string | null
+          contenido: number | null
+          activo: boolean
+          actualizado_at: Ts
+        },
+        'producto_base' | 'presentacion' | 'contenido' | 'activo' | 'actualizado_at'
+      >
+      // Consumibles por unidad de cada artículo (042).
+      articulo_consumibles: Tabla<
+        {
+          id: Uuid
+          articulo_codigo: string
+          codigo: string
+          descripcion: string
+          cantidad: number
+          orden: number
+        },
+        'id' | 'orden'
+      >
+      // Renglones de sobrante y merma de cada orden, con la copia de los consumibles (042).
+      sobrantes_mermas: Tabla<
+        {
+          id: Uuid
+          entidad: 'envasado' | 'fraccionado'
+          entidad_id: Uuid
+          tipo: 'sobrante' | 'merma'
+          articulo_codigo: string
+          descripcion: string
+          unidades: number
+          consumibles: Json | null
+          cargado_por: Uuid | null
+          cargado_empleado: Uuid | null
+          cargado_at: Ts
+        },
+        'id' | 'consumibles' | 'cargado_por' | 'cargado_empleado' | 'cargado_at'
+      >
       // Firmas de las personas habilitadas para liberar (037): usuario del panel o encargada.
       firmas: Tabla<
         {
@@ -694,6 +736,34 @@ export type Database = {
       }
       editar_pallet: {
         Args: { p_id: Uuid; p_unidades: number }
+        Returns: Json
+      }
+      registrar_sobrante_merma: {
+        Args: { p_entidad: string; p_id: Uuid; p_tipo: string; p_renglones: Json; p_registra?: Uuid }
+        Returns: Json
+      }
+      editar_sobrante_merma: {
+        Args: { p_id: Uuid; p_unidades: number }
+        Returns: Json
+      }
+      borrar_sobrante_merma: {
+        Args: { p_id: Uuid }
+        Returns: Json
+      }
+      guardar_articulo: {
+        Args: {
+          p_codigo: string
+          p_descripcion: string
+          p_presentacion: string | null
+          p_contenido: number | null
+          p_producto_base: string | null
+          p_activo: boolean
+          p_registra?: Uuid
+        }
+        Returns: Json
+      }
+      guardar_consumibles: {
+        Args: { p_articulo: string; p_consumibles: Json; p_registra?: Uuid }
         Returns: Json
       }
       agregar_mp: {

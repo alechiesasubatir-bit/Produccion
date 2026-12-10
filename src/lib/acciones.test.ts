@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { accionPanel, agregarMp, declararPallet, editarPallet, retirarPallet, borrarEnvasadosExcedidos, enviarParametros, quitarMp, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
+import { accionPanel, borrarSobranteMerma, editarSobranteMerma, guardarArticulo, guardarConsumibles, registrarSobranteMerma, agregarMp, declararPallet, editarPallet, retirarPallet, borrarEnvasadosExcedidos, enviarParametros, quitarMp, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
 
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ db: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -349,3 +349,37 @@ describe('pallets (039)', () => {
   })
 })
 
+
+describe('sobrante y merma (042)', () => {
+  it('registrar, editar y borrar con los p_* exactos', async () => {
+    rpc.mockResolvedValue({ data: { ok: true, ids: ['S1'] }, error: null })
+    const renglones = [{ articulo: '212505', unidades: 12 }]
+    expect(await registrarSobranteMerma({ entidad: 'envasado', id: 'V1', tipo: 'sobrante', renglones })).toEqual({ ok: true, ids: ['S1'] })
+    expect(rpc).toHaveBeenLastCalledWith('registrar_sobrante_merma', { p_entidad: 'envasado', p_id: 'V1', p_tipo: 'sobrante', p_renglones: renglones })
+    await registrarSobranteMerma({ entidad: 'fraccionado', id: 'F1', tipo: 'merma', renglones, registra: 'E4' })
+    expect(rpc).toHaveBeenLastCalledWith('registrar_sobrante_merma', {
+      p_entidad: 'fraccionado', p_id: 'F1', p_tipo: 'merma', p_renglones: renglones, p_registra: 'E4',
+    })
+    rpc.mockResolvedValue({ data: { ok: true }, error: null })
+    await editarSobranteMerma({ id: 'S1', unidades: 10 })
+    expect(rpc).toHaveBeenLastCalledWith('editar_sobrante_merma', { p_id: 'S1', p_unidades: 10 })
+    await borrarSobranteMerma('S1')
+    expect(rpc).toHaveBeenLastCalledWith('borrar_sobrante_merma', { p_id: 'S1' })
+  })
+
+  it('guardar artículo y consumibles', async () => {
+    rpc.mockResolvedValue({ data: { ok: true }, error: null })
+    await guardarArticulo({ codigo: 'X1', descripcion: 'Cera x 1 L', activo: true })
+    expect(rpc).toHaveBeenLastCalledWith('guardar_articulo', {
+      p_codigo: 'X1', p_descripcion: 'Cera x 1 L', p_presentacion: null, p_contenido: null, p_producto_base: null, p_activo: true,
+    })
+    await guardarArticulo({ codigo: 'X1', descripcion: 'Cera', presentacion: '1 L', contenido: 1, productoBase: 'cera', activo: false, registra: 'E4' })
+    expect(rpc).toHaveBeenLastCalledWith('guardar_articulo', {
+      p_codigo: 'X1', p_descripcion: 'Cera', p_presentacion: '1 L', p_contenido: 1, p_producto_base: 'cera', p_activo: false, p_registra: 'E4',
+    })
+    rpc.mockResolvedValue({ data: { ok: true, completados: 2 }, error: null })
+    const consumibles = [{ codigo: 'E-50', descripcion: 'Bidón', cantidad: 1 }]
+    expect(await guardarConsumibles({ articulo: 'X1', consumibles, registra: 'E4' })).toEqual({ ok: true, completados: 2 })
+    expect(rpc).toHaveBeenLastCalledWith('guardar_consumibles', { p_articulo: 'X1', p_consumibles: consumibles, p_registra: 'E4' })
+  })
+})

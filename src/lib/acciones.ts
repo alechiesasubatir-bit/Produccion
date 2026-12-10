@@ -1,6 +1,7 @@
 import type { Accion, Entidad } from '../domain/acciones'
 import type { CantidadOrden, OrdenArranque } from '../domain/pausaGeneral'
 import type { Cantidad, Unidad } from '../domain/participaciones'
+import type { Consumible, TipoSM } from '../domain/sobranteMerma'
 import { mensajeError, type CodigoError } from './errores'
 import { db } from './supabase'
 
@@ -34,7 +35,12 @@ async function llamar(
     | 'quitar_mp'
     | 'declarar_pallet'
     | 'retirar_pallet'
-    | 'editar_pallet',
+    | 'editar_pallet'
+    | 'registrar_sobrante_merma'
+    | 'editar_sobrante_merma'
+    | 'borrar_sobrante_merma'
+    | 'guardar_articulo'
+    | 'guardar_consumibles',
   args: Record<string, unknown>,
 ): Promise<Respuesta | Resultado> {
   try {
@@ -346,3 +352,68 @@ export async function editarPallet(p: { id: string; unidades: number }): Promise
   return r && 'codigo' in r ? r : { ok: true }
 }
 
+
+// Sobrante y merma (042): planta (operaria que participó), admin o encargada (con `registra`) cargan;
+// solo el admin edita o borra. Artículos y consumibles: admin o encargada.
+export async function registrarSobranteMerma(p: {
+  entidad: 'envasado' | 'fraccionado'
+  id: string
+  tipo: TipoSM
+  renglones: { articulo: string; unidades: number }[]
+  registra?: string
+}): Promise<Resultado<{ ids: string[] }>> {
+  const r = await llamar('registrar_sobrante_merma', {
+    p_entidad: p.entidad,
+    p_id: p.id,
+    p_tipo: p.tipo,
+    p_renglones: p.renglones,
+    ...(p.registra && { p_registra: p.registra }),
+  })
+  if (r && 'codigo' in r) return r
+  return { ok: true, ids: ((r as unknown as { ids?: string[] }).ids ?? []) }
+}
+
+export async function editarSobranteMerma(p: { id: string; unidades: number }): Promise<Resultado> {
+  const r = await llamar('editar_sobrante_merma', { p_id: p.id, p_unidades: p.unidades })
+  return r && 'codigo' in r ? r : { ok: true }
+}
+
+export async function borrarSobranteMerma(id: string): Promise<Resultado> {
+  const r = await llamar('borrar_sobrante_merma', { p_id: id })
+  return r && 'codigo' in r ? r : { ok: true }
+}
+
+export async function guardarArticulo(p: {
+  codigo: string
+  descripcion: string
+  presentacion?: string | null
+  contenido?: number | null
+  productoBase?: string | null
+  activo: boolean
+  registra?: string
+}): Promise<Resultado> {
+  const r = await llamar('guardar_articulo', {
+    p_codigo: p.codigo,
+    p_descripcion: p.descripcion,
+    p_presentacion: p.presentacion ?? null,
+    p_contenido: p.contenido ?? null,
+    p_producto_base: p.productoBase ?? null,
+    p_activo: p.activo,
+    ...(p.registra && { p_registra: p.registra }),
+  })
+  return r && 'codigo' in r ? r : { ok: true }
+}
+
+export async function guardarConsumibles(p: {
+  articulo: string
+  consumibles: Consumible[]
+  registra?: string
+}): Promise<Resultado<{ completados: number }>> {
+  const r = await llamar('guardar_consumibles', {
+    p_articulo: p.articulo,
+    p_consumibles: p.consumibles,
+    ...(p.registra && { p_registra: p.registra }),
+  })
+  if (r && 'codigo' in r) return r
+  return { ok: true, completados: Number((r as unknown as { completados?: number }).completados ?? 0) }
+}
