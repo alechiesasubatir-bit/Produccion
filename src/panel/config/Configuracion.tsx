@@ -1,18 +1,20 @@
 import { useState } from 'react'
 import { BotonAvisos } from '../../ui/BotonAvisos'
 import { Tanque } from '../../ui/Tanque'
+import { Articulos } from './Articulos'
 import { EditorCatalogo, type Campo } from './EditorCatalogo'
 import { Firmas } from './Firmas'
 import { Operarias } from './Operarias'
 import { Usuarios } from './Usuarios'
 import { VidaUtil } from './VidaUtil'
 
-type Seccion = 'productos' | 'vencimientos' | 'presentaciones' | 'etiquetas' | 'tanques' | 'operarias' | 'usuarios' | 'firmas' | 'avisos'
+type Seccion = 'productos' | 'vencimientos' | 'presentaciones' | 'articulos' | 'etiquetas' | 'tanques' | 'operarias' | 'usuarios' | 'firmas' | 'avisos'
 
 const SECCIONES: { id: Seccion; texto: string }[] = [
   { id: 'productos', texto: 'Productos' },
   { id: 'vencimientos', texto: 'Vencimientos' },
   { id: 'presentaciones', texto: 'Presentaciones' },
+  { id: 'articulos', texto: 'Artículos' },
   { id: 'etiquetas', texto: 'Etiquetas' },
   { id: 'tanques', texto: 'Tanques' },
   { id: 'operarias', texto: 'Operarias' },
@@ -99,6 +101,7 @@ export function Configuracion({ soloAvisos = false }: { soloAvisos?: boolean }) 
       {seccion === 'presentaciones' && (
         <EditorCatalogo tabla="presentaciones" campos={CAMPOS_PRESENTACION} orden="nombre" nuevo={{ nombre: '', litros_equiv: null }} />
       )}
+      {seccion === 'articulos' && <Articulos />}
       {seccion === 'etiquetas' && <EditorCatalogo tabla="etiquetas" campos={CAMPOS_ETIQUETA} orden="nombre" nuevo={{ nombre: '' }} />}
       {seccion === 'tanques' && (
         <EditorCatalogo tabla="tanques" campos={CAMPOS_TANQUE} orden="orden" nuevo={{ codigo: '', capacidad_l: null, orden: 0 }} />
