@@ -11,6 +11,7 @@ import { cargarCandidatas } from './datosFlujo'
 import { Modal } from './Modal'
 import { SobranteAlFinalizar } from './SobranteAlFinalizar'
 import { useModoPanel } from './modo'
+import { usePreguntarSobrante } from './preguntaSobranteContexto'
 import '../planta/planta.css'
 
 export type OrdenEnvasable = {
@@ -48,6 +49,7 @@ export function useGestionOperarias({
   sinOperarias?: () => void
 }): { ejecutar: (a: AccionOperarias) => Promise<void>; aviso: string | null; abierto: boolean; dialogos: ReactNode } {
   const modo = useModoPanel()
+  const preguntarSobrante = usePreguntarSobrante()
   const registra = modo.modo === 'encargada' ? modo.encargada.empleado_id : undefined
   const [paso, setPaso] = useState<Paso | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -120,7 +122,10 @@ export function useGestionOperarias({
     const r = await llamar(p.que === 'sacar' ? 'salir' : 'finalizar', p.personas[0].empleado_id, cantidades)
     terminar(r)
     // al finalizar, «¿Sobró o faltó producto?» (042)
-    if (r.ok && p.que === 'finalizar') setPaso({ tipo: 'sobrante' })
+    // (en el panel la pregunta va al proveedor: este detalle se desmonta al pasar la orden a Terminadas)
+    if (!r.ok || p.que !== 'finalizar') return
+    if (preguntarSobrante) preguntarSobrante({ entidad: orden.entidad, id: orden.id, titulo: orden.titulo ?? '' })
+    else setPaso({ tipo: 'sobrante' })
   }
 
   const dialogos = paso && (
