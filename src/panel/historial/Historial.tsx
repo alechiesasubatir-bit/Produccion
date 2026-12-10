@@ -30,6 +30,9 @@ import { Comprobantes } from './Comprobantes'
 import { PalletsHistorial } from './PalletsHistorial'
 import { FichaOrden } from './FichaOrden'
 import { cargarHistorial } from './datosHistorial'
+import { renglonesDeOrdenes } from '../datosArticulos'
+import { modoDemo } from '../../lib/modoDemo'
+import { resumenLote, type RenglonSM } from '../../domain/sobranteMerma'
 import { SelectorRango } from './SelectorRango'
 
 type Vista = 'tabla' | 'mes' | 'semana' | 'comprobantes' | 'pallets'
@@ -54,7 +57,7 @@ type FilaCSV = ReturnType<typeof filasPorParticipacion>[number]
 const fechaHoraP = (ts: string | null | undefined) => (ts ? fechaHora(ts) : null)
 
 // Una línea por lote (fabricación + envasados del mismo lote). Con una sola orden se muestra como antes.
-type Columna = { clave: ClaveLote | null; titulo: string; celda: (l: LoteHistorial) => React.ReactNode }
+type Columna = { clave: ClaveLote | null; titulo: string; celda: (l: LoteHistorial, sm: Map<string, RenglonSM[]>) => React.ReactNode }
 const sola = (l: LoteHistorial) => (l.miembros.length === 1 ? l.miembros[0] : null)
 
 const COLUMNAS: Columna[] = [
@@ -62,7 +65,19 @@ const COLUMNAS: Columna[] = [
   { clave: 'lote', titulo: 'Lote', celda: (l) => <strong>{l.lote ?? '—'}</strong> },
   { clave: 'producto', titulo: 'Producto', celda: (l) => l.producto ?? '—' },
   { clave: 'presentaciones', titulo: 'Presentación', celda: (l) => l.presentaciones.join(' · ') || '—' },
-  { clave: 'litros', titulo: 'Cant./Litros', celda: (l) => l.cantidadTexto || '—' },
+  {
+    clave: 'litros',
+    titulo: 'Cant./Litros',
+    celda: (l, sm) => {
+      const resumen = resumenLote(l.miembros.flatMap((m) => sm.get(m.id) ?? []))
+      return (
+        <>
+          {l.cantidadTexto || '—'}
+          {resumen && <div className="apagado">{resumen}</div>}
+        </>
+      )
+    },
+  },
   { clave: 'tanque', titulo: 'Tanque', celda: (l) => l.tanque ?? '—' },
   {
     clave: 'operarias',
@@ -121,6 +136,17 @@ const CSV: ColumnaCSV<FilaCSV>[] = [
   { titulo: 'Consumibles', valor: ({ fila, repetida }) => (repetida ? null : consumiblesTexto(fila)) },
 ]
 
+// Sobrante y merma por orden (042): unidades, sin repetir en las filas de cada operaria.
+const columnasSM = (sm: Map<string, RenglonSM[]>): ColumnaCSV<FilaCSV>[] =>
+  (['sobrante', 'merma'] as const).map((tipo) => ({
+    titulo: tipo === 'sobrante' ? 'Sobrante (u)' : 'Merma (u)',
+    valor: ({ fila, repetida }) => {
+      if (repetida) return null
+      const n = (sm.get(fila.id) ?? []).filter((r) => r.tipo === tipo).reduce((s, r) => s + r.unidades, 0)
+      return n > 0 ? n : null
+    },
+  }))
+
 const ABIERTA = ['cola', 'fabricando', 'pausada', 'en_control', 'para_envasar']
 
 export function Historial() {
@@ -160,6 +186,27 @@ export function Historial() {
     }
   }, [rango])
 
+  // Sobrante y merma de los envasados y fraccionados del rango (042), por id de orden.
+  const [sm, setSm] = useState<Map<string, RenglonSM[]>>(new Map())
+  const idsSM = useMemo(() => filas.filter((f) => f.entidad !== 'fabricacion').map((f) => f.id), [filas])
+  useEffect(() => {
+    let vigente = true
+    // sin órdenes no hay nada que leer (el mapa viejo no tiene ids de este rango)
+    if (modoDemo || idsSM.length === 0) return
+    renglonesDeOrdenes(idsSM).then(
+      (rs) => {
+        if (!vigente) return
+        const m = new Map<string, RenglonSM[]>()
+        for (const r of rs) m.set(r.entidad_id, [...(m.get(r.entidad_id) ?? []), r])
+        setSm(m)
+      },
+      () => vigente && setSm(new Map()),
+    )
+    return () => {
+      vigente = false
+    }
+  }, [idsSM])
+
   // Mes y Semana siguen por orden; la tabla, por lote.
   const visibles = useMemo(() => filtrarHistorial(filas, { entidad, estado, texto }), [filas, entidad, estado, texto])
   const lotes = useMemo(() => {
@@ -197,7 +244,7 @@ export function Historial() {
   const exportar = () =>
     void descargarExcel(
       `prodcontrol-historial-${rango.desde}_${rango.hasta}.xlsx`,
-      aHojaExcel(CSV, filasPorParticipacion(lotes.flatMap((l) => l.miembros))),
+      aHojaExcel([...CSV, ...columnasSM(sm)], filasPorParticipacion(lotes.flatMap((l) => l.miembros))),
     )
 
   return (
@@ -323,7 +370,7 @@ export function Historial() {
                     }}
                   >
                     {COLUMNAS.map((c) => (
-                      <td key={c.titulo}>{c.celda(l)}</td>
+                      <td key={c.titulo}>{c.celda(l, sm)}</td>
                     ))}
                   </tr>
                 )

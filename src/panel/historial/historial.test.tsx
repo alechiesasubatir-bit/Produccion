@@ -4,11 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { filaH } from '../../test/fabricas'
 import { Historial } from './Historial'
 
-const m = vi.hoisted(() => ({ cargar: vi.fn(), descargar: vi.fn(), recorrido: vi.fn(), navegar: vi.fn() }))
+const m = vi.hoisted(() => ({ cargar: vi.fn(), descargar: vi.fn(), recorrido: vi.fn(), navegar: vi.fn(), sm: vi.fn((_ids: string[]) => Promise.resolve([] as unknown[])) }))
 
 vi.mock('./datosHistorial', () => ({ cargarHistorial: m.cargar }))
 vi.mock('../../lib/excel', () => ({ descargarExcel: m.descargar }))
 vi.mock('../datosPallets', () => ({ palletsDe: () => Promise.resolve([]) }))
+vi.mock('../datosArticulos', () => ({ renglonesDeOrdenes: m.sm, renglonesDe: () => Promise.resolve([]) }))
 
 /** La hoja exportada como texto: encabezado y filas, celdas vacías como ''. */
 const hoja = (): string[][] =>
@@ -110,6 +111,23 @@ describe('Historial', () => {
     expect(screen.getAllByRole('row')[1]).toHaveTextContent('Cloro')
   })
 
+  it('sobrante y merma: en la línea del lote y en el Excel por orden (042)', async () => {
+    const v1 = filaH({ entidad: 'envasado', id: 'V1', producto: 'Pino', presentacion: '5 L', lote: '18015', dia: '2026-10-15' })
+    const v2 = filaH({ entidad: 'envasado', id: 'V2', producto: 'Pino', presentacion: '1,5 L', lote: '18015', dia: '2026-10-15' })
+    m.cargar.mockResolvedValue([v1, v2])
+    const r = (entidad_id: string, tipo: string, unidades: number) => ({ id: `${entidad_id}${tipo}${unidades}`, entidad: 'envasado', entidad_id, tipo, unidades,
+      articulo_codigo: 'A', descripcion: 'A', consumibles: [], cargado_at: '2026-10-15T12:00:00Z', cargado_por: null, cargado_empleado: null })
+    m.sm.mockResolvedValue([r('V1', 'sobrante', 12), r('V2', 'sobrante', 3), r('V2', 'merma', 4)])
+    await montar()
+    expect(m.sm).toHaveBeenCalledWith(['V1', 'V2'])
+    expect(screen.getByText('Sobrante 15 u · Merma 4 u')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+    const [cab, ...resto] = hoja()
+    const de = (presentacion: string) => resto.find((f) => f[cab.indexOf('Presentación')] === presentacion)!
+    expect([de('5 L')[cab.indexOf('Sobrante (u)')], de('5 L')[cab.indexOf('Merma (u)')]]).toEqual(['12', ''])
+    expect([de('1,5 L')[cab.indexOf('Sobrante (u)')], de('1,5 L')[cab.indexOf('Merma (u)')]]).toEqual(['3', '4'])
+  })
+
   it('la búsqueda filtra', async () => {
     await montar()
     fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'clor' } })
@@ -140,7 +158,7 @@ describe('Historial', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
     const lineas = hoja()
     expect(lineas).toHaveLength(3)
-    expect(lineas[0].join(';')).toMatch(/;Operaria;Desde;Hasta;Cantidad operaria;Unidad;Unidades \(estim\.\);Motivo cantidad 0;Minutos operaria;pH;Densidad;Viscosidad;Perfume;Visual;Liberó;Fecha liberación;Lote documento;Consumibles$/)
+    expect(lineas[0].join(';')).toMatch(/;Operaria;Desde;Hasta;Cantidad operaria;Unidad;Unidades \(estim\.\);Motivo cantidad 0;Minutos operaria;pH;Densidad;Viscosidad;Perfume;Visual;Liberó;Fecha liberación;Lote documento;Consumibles;Sobrante \(u\);Merma \(u\)$/)
     expect(lineas[2]).toContain('Ana')
     // Las columnas numéricas de la orden van vacías en la 2.ª fila: no se duplican al sumar.
     const [cab, f1, f2] = lineas
@@ -314,8 +332,8 @@ describe('Historial', () => {
     await montar()
     fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
     const [cab, f1] = hoja()
-    expect(cab.slice(-2)).toEqual(['Lote documento', 'Consumibles'])
-    expect(f1.slice(-2)).toEqual(['DOC-77', 'ENV-1 ×1; TAP-2 ×1'])
+    expect(cab.slice(-4, -2)).toEqual(['Lote documento', 'Consumibles'])
+    expect(f1.slice(-4, -2)).toEqual(['DOC-77', 'ENV-1 ×1; TAP-2 ×1'])
   })
 
   it('en la vista Mes, elegir un día muestra la tabla de ese día', async () => {

@@ -13,6 +13,7 @@ import { unidadDeProducto } from '../../domain/unidades'
 import { mensajeError } from '../../lib/errores'
 import { modoDemo } from '../../lib/modoDemo'
 import { PalletsFicha } from './PalletsFicha'
+import { SobranteMermaFicha } from './SobranteMermaFicha'
 import { Chip } from '../../ui/Chip'
 import { cargarRecorridoOrden } from '../datosTanque'
 import { TablaMp } from '../TablaMp'
@@ -265,6 +266,7 @@ function ContenidoLote({ l, onElegir }: { l: LoteHistorial; onElegir: (f: FilaHi
                       orden={{ entidad: m.entidad, id: m.id, producto: m.producto, presentacion: m.presentacion, descripcion: m.descripcion, lote: m.lote, lote_doc: m.lote_doc }}
                     />
                   )}
+                  {m.entidad !== 'fabricacion' && !modoDemo && <SobranteMermaFicha entidad={m.entidad} id={m.id} />}
                 </li>
               ))}
             </ul>
@@ -467,6 +469,7 @@ function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: bool
               orden={{ entidad: f.entidad, id: f.id, producto: f.producto, presentacion: f.presentacion, descripcion: f.descripcion, lote: f.lote, lote_doc: f.lote_doc }}
             />
           )}
+          {f.entidad !== 'fabricacion' && !modoDemo && <SobranteMermaFicha entidad={f.entidad} id={f.id} />}
 
           {f.entidad !== 'fabricacion' && consumibles.length === 0 && (
             <section className="ficha-seccion">
