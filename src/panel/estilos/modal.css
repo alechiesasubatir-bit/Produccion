@@ -272,6 +272,12 @@
   transition: border-color 0.15s var(--ease), background-color 0.15s var(--ease);
 }
 
+/* en Nueva orden va al lado de «Fabricante», que queda sola en su fila: así entra con las materias primas (038) */
+.formulario .campo:has(> #o-operaria) + .casilla-prioridad {
+  grid-column: auto;
+  align-self: end;
+}
+
 .casilla-prioridad:hover {
   border-color: var(--linea-2);
   background: var(--papel);

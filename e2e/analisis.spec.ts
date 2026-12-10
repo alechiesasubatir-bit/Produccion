@@ -7,11 +7,13 @@ test('historial, KPIs y alertas', async ({ page }) => {
   await simularSupabase(page, 'panel')
   await page.goto('panel/historial')
 
-  await expect(page.getByRole('row')).toHaveCount(3)
+  // el Historial agrupa por lote: la fabricación y el envasado de L-1 van en una fila (más la cabecera)
+  await expect(page.getByRole('row')).toHaveCount(2)
+  await expect(page.getByRole('row', { name: 'Abrir la ficha: lote L-1 de Lavandina' })).toContainText('Laura Paz, Rosa Díaz')
   await page.screenshot({ path: 'test-results/historial-1440.png', fullPage: true })
   const descarga = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Exportar CSV' }).click()
-  expect((await descarga).suggestedFilename()).toMatch(/^prodcontrol-historial-\d{4}-\d{2}-01_\d{4}-\d{2}-\d{2}\.csv$/)
+  await page.getByRole('button', { name: 'Exportar Excel' }).click()
+  expect((await descarga).suggestedFilename()).toMatch(/^prodcontrol-historial-\d{4}-\d{2}-01_\d{4}-\d{2}-\d{2}\.xlsx$/)
 
   await page.getByRole('link', { name: 'KPIs' }).click()
   await page.getByRole('button', { name: 'Ranking' }).click()

@@ -23,8 +23,12 @@ for (const [ancho, alto] of [[1229, 600], [1366, 768]]) {
   test(`el panel de un tanque envasando entra entero en ${ancho}×${alto}`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: alto })
     await page.goto('demo/tanques')
+    // la demo arranca con semilla al azar: a veces todavía no hay ningún tanque envasando; se espera
+    // a que la simulación (60×) llegue a uno y recién ahí se pausa
+    const envasando = page.locator('.col-tanque:has(.tanque[data-estado="envasando"]) .col-tanque-abrir')
+    await expect(envasando.first()).toBeVisible({ timeout: 20_000 })
     await page.getByRole('button', { name: 'Pausa', exact: true }).click()
-    await page.locator('.col-tanque:has(.tanque[data-estado="envasando"]) .col-tanque-abrir').first().click()
+    await envasando.first().click()
     const panel = page.locator('.detalle-tanque')
     await expect(panel.getByText('Recorrido')).toBeVisible()
     await page.waitForTimeout(600)
