@@ -1,3 +1,4 @@
+import { leerDiferencia, textoDiferencia } from '../domain/sobranteMerma'
 export type CodigoError =
   | 'NO_AUTORIZADO'
   | 'ROL_NO_PERMITIDO'
@@ -38,6 +39,7 @@ export type CodigoError =
   | 'GRANEL_DISTINTO'
   | 'NO_EDITABLE'
   | 'TANQUE_EN_USO'
+  | 'DIFERENCIA_SIN_DECLARAR'
   | 'PAUSA_GENERAL'
   | 'PAUSA_GENERAL_ACTIVA'
   | 'SIN_PAUSA_GENERAL'
@@ -89,6 +91,11 @@ const TEXTOS: Record<CodigoError, (detalle: string | null) => string> = {
   COLA_CAMBIO: () => 'La cola cambió mientras la ordenabas: ya está actualizada, probá de nuevo.',
   GRANEL_DISTINTO: () => 'Ese tanque tiene otro granel.',
   NO_EDITABLE: () => 'Este envasado ya terminó: no se puede modificar.',
+  // detalle de accion() (045): {"tipo": "sobrante", "litros": 330, "unidad": "L"}
+  DIFERENCIA_SIN_DECLARAR: (d) => {
+    const dif = leerDiferencia(d)
+    return dif ? textoDiferencia(dif) : 'Lo declarado no coincide con el PDF: falta declarar la diferencia como sobrante o merma.'
+  },
   TANQUE_EN_USO: () => 'El envasado ya empezó: para cambiar de tanque cancelalo y creá uno nuevo.',
   PAUSA_GENERAL: (d) =>
     `La planta está en pausa general${d ? ` desde las ${d}` : ''}. La encargada la levanta con Arranque.`,

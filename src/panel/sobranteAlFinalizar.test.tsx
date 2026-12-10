@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Diferencia } from '../domain/sobranteMerma'
 import { SobranteAlFinalizar } from './SobranteAlFinalizar'
 
 const m = vi.hoisted(() => ({ articulos: vi.fn(), con: vi.fn(), codigo: vi.fn(), registrar: vi.fn() }))
@@ -8,7 +9,7 @@ vi.mock('../lib/acciones', () => ({ registrarSobranteMerma: m.registrar }))
 
 const art = (codigo: string, descripcion: string, contenido: number) => ({ codigo, descripcion, producto_base: 'pino', presentacion: null, contenido, activo: true })
 
-async function montar(p: { registra?: string; onNoAutorizado?: () => void } = {}) {
+async function montar(p: { registra?: string; onNoAutorizado?: () => void; diferencia?: Diferencia } = {}) {
   const onFin = vi.fn()
   render(<SobranteAlFinalizar entidad="envasado" id="V1" titulo="Pino · lote 18015" onFin={onFin} {...p} />)
   await act(async () => {})
@@ -70,5 +71,38 @@ describe('SobranteAlFinalizar (042)', () => {
     m.registrar.mockResolvedValue({ ok: false, codigo: 'NO_AUTORIZADO', texto: 'No' })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Guardar' })))
     expect(onNoAutorizado).toHaveBeenCalled()
+  })
+})
+
+describe('SobranteAlFinalizar: diferencia sin declarar (045)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    m.articulos.mockResolvedValue([art('212505', 'Pino x 5 L', 5)])
+    m.con.mockResolvedValue(new Set(['212505']))
+    m.codigo.mockResolvedValue('212505')
+    m.registrar.mockResolvedValue({ ok: true, ids: ['S1'] })
+  })
+  const dif: Diferencia = { tipo: 'sobrante', litros: 330, unidad: 'L' }
+
+  it('dice cuánto falta, carga solo ese tipo y al guardar avisa que se guardó', async () => {
+    const onFin = await montar({ diferencia: dif })
+    expect(screen.getByText('Lo declarado no coincide con el PDF: faltan declarar 330 L como sobrante.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'No' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Faltó' })).toBeNull()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Cargar sobrante' })))
+    fireEvent.change(screen.getByLabelText('Unidades de Pino x 5 L'), { target: { value: '66' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Guardar' })))
+    expect(m.registrar).toHaveBeenCalledWith({ entidad: 'envasado', id: 'V1', tipo: 'sobrante', renglones: [{ articulo: '212505', unidades: 66 }] })
+    expect(onFin).toHaveBeenCalledWith(true)
+  })
+
+  it('Cancelar (antes o dentro de la carga) cierra sin guardar', async () => {
+    const onFin = await montar({ diferencia: dif })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(onFin).toHaveBeenLastCalledWith(false)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Cargar sobrante' })))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(onFin).toHaveBeenLastCalledWith(false)
+    expect(m.registrar).not.toHaveBeenCalled()
   })
 })

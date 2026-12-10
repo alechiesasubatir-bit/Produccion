@@ -179,6 +179,12 @@ describe('mensajeError: datos mal formados', () => {
 })
 
 describe('envasados que se pasan del granel (036)', () => {
+  it('DIFERENCIA_SIN_DECLARAR cuenta cuánto falta declarar (045)', () => {
+    expect(mensajeError({ ok: false, codigo: 'DIFERENCIA_SIN_DECLARAR', detalle: '{"tipo": "sobrante", "litros": 330, "unidad": "L"}' }).texto).toBe(
+      'Lo declarado no coincide con el PDF: faltan declarar 330 L como sobrante.',
+    )
+  })
+
   it('GRANEL_EXCEDIDO usa el detalle', () => {
     expect(mensajeError({ ok: false, codigo: 'GRANEL_EXCEDIDO', detalle: 'suman 105 L y el granel es 100 L' }).texto).toBe(
       'Los envasados de este lote suman 105 L y el granel es 100 L. Hay que borrarlos y cargar el envasado correcto.',

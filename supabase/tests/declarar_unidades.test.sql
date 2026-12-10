@@ -58,19 +58,19 @@ insert into _tap (l) select is(
   'CANTIDAD_REQUERIDA', 'un envasado ya no se declara en litros');
 insert into _tap (l) select is(
   (produccion.accion('envasado', '00000000-0000-0000-0000-0000000004e5', 'finalizar', null, null,
-    '[{"empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":98,"unidad":"u"}]')->>'ok')::boolean,
+    '[{"empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":100,"unidad":"u"}]')->>'ok')::boolean,
   true, 'se declara en unidades');
 insert into _tap (l) select is(
   (select cantidad || ' ' || unidad from produccion.participaciones where entidad_id = '00000000-0000-0000-0000-0000000004e5'),
-  '98 u', 'queda en u');
+  '100 u', 'queda en u');
 
 -- 3. corregir: sin unidad, un envasado se corrige en u; la unidad u es válida
 insert into _tap (l) select is(
-  (produccion.corregir_cantidad((select id from produccion.participaciones where entidad_id = '00000000-0000-0000-0000-0000000004e5'), 100)->>'ok')::boolean,
+  (produccion.corregir_cantidad((select id from produccion.participaciones where entidad_id = '00000000-0000-0000-0000-0000000004e5'), 96)->>'ok')::boolean,
   true, 'el panel corrige la cantidad');
 insert into _tap (l) select is(
   (select cantidad_corregida || ' ' || unidad from produccion.participaciones where entidad_id = '00000000-0000-0000-0000-0000000004e5'),
-  '100 u', 'la corrección queda en u');
+  '96 u', 'la corrección queda en u');
 reset role;
 
 insert into _tap (l) select * from finish();

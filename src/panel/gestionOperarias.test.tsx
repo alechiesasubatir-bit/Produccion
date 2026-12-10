@@ -11,8 +11,22 @@ vi.mock('../lib/supabase', () => ({ db: {}, supabase: {}, fetchAll: vi.fn() }))
 vi.mock('../lib/acciones', () => ({ accionPorOperaria: m.accionPorOperaria }))
 vi.mock('./datosFlujo', () => ({ cargarCandidatas: m.cargarCandidatas }))
 vi.mock('./SobranteAlFinalizar', () => ({
-  SobranteAlFinalizar: (p: { entidad: string; id: string; titulo: string; registra?: string; onFin: () => void }) => (
-    <button type="button" onClick={p.onFin}>{`Pregunta ${p.entidad} ${p.id} ${p.titulo} ${p.registra ?? '-'}`}</button>
+  SobranteAlFinalizar: (p: {
+    entidad: string
+    id: string
+    titulo: string
+    registra?: string
+    diferencia?: { tipo: string; litros: number }
+    onFin: (guardado: boolean) => void
+  }) => (
+    <>
+      <button type="button" onClick={() => p.onFin(true)}>
+        {`Pregunta ${p.entidad} ${p.id} ${p.titulo} ${p.registra ?? '-'}${p.diferencia ? ` falta ${p.diferencia.litros} ${p.diferencia.tipo}` : ''}`}
+      </button>
+      <button type="button" onClick={() => p.onFin(false)}>
+        Cerrar pregunta
+      </button>
+    </>
   ),
 }))
 
@@ -94,5 +108,62 @@ describe('useGestionOperarias: sobrante o merma al finalizar (042)', () => {
   it('finalizar rechazado no pregunta', async () => {
     await finalizar(false)
     expect(screen.queryByRole('button', { name: /^Pregunta/ })).toBeNull()
+  })
+})
+
+describe('useGestionOperarias: lo declarado no coincide con el PDF (045)', () => {
+  const diferencia = {
+    ok: false,
+    codigo: 'DIFERENCIA_SIN_DECLARAR',
+    texto: 'Lo declarado no coincide con el PDF: faltan declarar 330 L como sobrante.',
+    detalle: '{"tipo": "sobrante", "litros": 330, "unidad": "L"}',
+  }
+  beforeEach(() => {
+    m.accionPorOperaria.mockReset()
+  })
+
+  function Panel() {
+    const [visible, setVisible] = useState(true)
+    return (
+      <PreguntaSobranteProvider>
+        {visible && <Prueba activas={async () => [ana]} onCambio={() => setVisible(false)} />}
+      </PreguntaSobranteProvider>
+    )
+  }
+
+  async function finalizar() {
+    render(<Panel />)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalizar' })))
+    fireEvent.change(screen.getByLabelText('Ana Rey'), { target: { value: '6100' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar' })))
+  }
+
+  it('pide la diferencia; al guardarla vuelve a finalizar con las mismas cantidades, sin otra pregunta', async () => {
+    m.accionPorOperaria.mockResolvedValueOnce(diferencia).mockResolvedValueOnce({ ok: true })
+    await finalizar()
+    expect(screen.getByRole('button', { name: 'Finalizar' })).toBeInTheDocument()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Pregunta envasado v1 Pino · lote 18015 - falta 330 sobrante' })))
+    expect(m.accionPorOperaria).toHaveBeenCalledTimes(2)
+    expect(m.accionPorOperaria.mock.calls[1][0]).toEqual(m.accionPorOperaria.mock.calls[0][0])
+    expect(screen.queryByRole('button', { name: 'Finalizar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Pregunta/ })).toBeNull()
+  })
+
+  it('si todavía falta, la vuelve a pedir con lo nuevo', async () => {
+    m.accionPorOperaria
+      .mockResolvedValueOnce(diferencia)
+      .mockResolvedValueOnce({ ...diferencia, detalle: '{"tipo": "sobrante", "litros": 30, "unidad": "L"}' })
+    await finalizar()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /falta 330 sobrante$/ })))
+    expect(screen.getByRole('button', { name: /falta 30 sobrante$/ })).toBeInTheDocument()
+  })
+
+  it('cancelar deja la orden abierta con el aviso', async () => {
+    m.accionPorOperaria.mockResolvedValueOnce(diferencia)
+    await finalizar()
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar pregunta' }))
+    expect(m.accionPorOperaria).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('faltan declarar 330 L como sobrante')
+    expect(screen.getByRole('button', { name: 'Finalizar' })).toBeInTheDocument()
   })
 })

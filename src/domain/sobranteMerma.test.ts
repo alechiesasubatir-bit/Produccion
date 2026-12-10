@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   buscarArticulos,
+  leerDiferencia,
+  textoDiferencia,
   faltanConsumibles,
   resumenLote,
   sugerirArticulos,
@@ -109,5 +111,24 @@ describe('faltanConsumibles', () => {
     const a = renglon({ id: 'A' })
     const b = renglon({ id: 'B', consumibles: [] })
     expect(faltanConsumibles([a, b])).toEqual([a])
+  })
+})
+
+describe('diferencia sin declarar (045)', () => {
+  it('lee el detalle de la base', () => {
+    expect(leerDiferencia('{"tipo": "sobrante", "litros": 330, "unidad": "L"}')).toEqual({ tipo: 'sobrante', litros: 330, unidad: 'L' })
+    expect(leerDiferencia('{"tipo": "merma", "litros": 1.5, "unidad": "kg"}')).toEqual({ tipo: 'merma', litros: 1.5, unidad: 'kg' })
+  })
+  it('un detalle raro o ausente no es una diferencia', () => {
+    expect(leerDiferencia(undefined)).toBeNull()
+    expect(leerDiferencia('no es json')).toBeNull()
+    expect(leerDiferencia('{"tipo": "otra", "litros": 3, "unidad": "L"}')).toBeNull()
+    expect(leerDiferencia('{"tipo": "merma", "litros": 0, "unidad": "L"}')).toBeNull()
+  })
+  it('el aviso dice cuánto falta y como qué', () => {
+    expect(textoDiferencia({ tipo: 'sobrante', litros: 330, unidad: 'L' })).toBe(
+      'Lo declarado no coincide con el PDF: faltan declarar 330 L como sobrante.',
+    )
+    expect(textoDiferencia({ tipo: 'merma', litros: 1.5, unidad: 'kg' })).toBe('Lo declarado no coincide con el PDF: faltan declarar 1,5 kg como merma.')
   })
 })

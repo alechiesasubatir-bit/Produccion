@@ -100,3 +100,20 @@ export function totalesConsumibles(
 
 /** Renglones cargados cuando el artículo todavía no tenía consumibles. */
 export const faltanConsumibles = (renglones: RenglonSM[]): RenglonSM[] => renglones.filter((r) => r.consumibles === null)
+
+/** Lo que falta declarar al finalizar (045): accion() devuelve DIFERENCIA_SIN_DECLARAR con este detalle. */
+export type Diferencia = { tipo: TipoSM; litros: number; unidad: 'L' | 'kg' }
+
+export function leerDiferencia(detalle: string | null | undefined): Diferencia | null {
+  if (!detalle) return null
+  try {
+    const d = JSON.parse(detalle) as Partial<Diferencia>
+    if ((d.tipo !== 'sobrante' && d.tipo !== 'merma') || typeof d.litros !== 'number' || !(d.litros > 0)) return null
+    return { tipo: d.tipo, litros: d.litros, unidad: d.unidad === 'kg' ? 'kg' : 'L' }
+  } catch {
+    return null
+  }
+}
+
+export const textoDiferencia = (d: Diferencia): string =>
+  `Lo declarado no coincide con el PDF: faltan declarar ${d.litros.toLocaleString('es-UY', { maximumFractionDigits: 3 })} ${d.unidad} como ${d.tipo}.`

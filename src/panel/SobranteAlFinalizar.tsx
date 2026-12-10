@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Articulo, TipoSM } from '../domain/sobranteMerma'
+import { textoDiferencia, type Articulo, type Diferencia, type TipoSM } from '../domain/sobranteMerma'
 import { registrarSobranteMerma } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
 import { CargaSobranteMerma } from '../ui/CargaSobranteMerma'
@@ -9,12 +9,15 @@ type Catalogo = { articulos: Articulo[]; con: Set<string>; codigo: string | null
 
 // «¿Sobró o faltó producto?» después de finalizar un envasado o fraccionado (042): No, Sobró o Faltó.
 // Los artículos sin consumibles solo se avisan; se cargan desde el botón Sobrante/Merma del detalle.
+// Con `diferencia` (045) la orden todavía no se finalizó: lo declarado no coincide con el PDF y hay que
+// cargar esa diferencia; onFin(true) si se guardó, para volver a finalizar.
 export function SobranteAlFinalizar({
   entidad,
   id,
   titulo,
   registra,
   onNoAutorizado,
+  diferencia,
   onFin,
 }: {
   entidad: 'envasado' | 'fraccionado'
@@ -22,7 +25,8 @@ export function SobranteAlFinalizar({
   titulo: string
   registra?: string
   onNoAutorizado?: () => void
-  onFin: () => void
+  diferencia?: Diferencia
+  onFin: (guardado: boolean) => void
 }) {
   const [tipo, setTipo] = useState<TipoSM | null>(null)
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null)
@@ -50,18 +54,37 @@ export function SobranteAlFinalizar({
         articulos={catalogo.articulos}
         codigoOrden={catalogo.codigo}
         conConsumibles={catalogo.con}
-        textoCancelar="Ahora no"
-        onCancelar={onFin}
+        textoCancelar={diferencia ? 'Cancelar' : 'Ahora no'}
+        onCancelar={() => onFin(false)}
         onGuardar={async (renglones) => {
           const r = await registrarSobranteMerma({ entidad, id, tipo, renglones, ...(registra && { registra }) })
           if (!r.ok && r.codigo === 'NO_AUTORIZADO' && onNoAutorizado) {
             onNoAutorizado()
             return { ok: true }
           }
-          if (r.ok) onFin()
+          if (r.ok) onFin(true)
           return r
         }}
       />
+    )
+
+  if (diferencia)
+    return (
+      <div className="sobrante-pregunta" role="dialog" aria-label="Falta declarar la diferencia">
+        <h2 className="declarar-titulo">Falta declarar la diferencia</h2>
+        {titulo && <p className="apagado">{titulo}</p>}
+        <p className="aviso-panel" role="alert">
+          {error ?? textoDiferencia(diferencia)}
+        </p>
+        <div className="csm-acciones">
+          <button type="button" className="boton-mini" onClick={() => onFin(false)}>
+            Cancelar
+          </button>
+          <button type="button" className="boton-mini principal" disabled={cargando} onClick={() => void abrir(diferencia.tipo)}>
+            {diferencia.tipo === 'sobrante' ? 'Cargar sobrante' : 'Cargar merma'}
+          </button>
+        </div>
+      </div>
     )
 
   return (
@@ -74,7 +97,7 @@ export function SobranteAlFinalizar({
         </p>
       )}
       <div className="csm-acciones">
-        <button type="button" className="boton-mini" onClick={onFin}>
+        <button type="button" className="boton-mini" onClick={() => onFin(false)}>
           No
         </button>
         <button type="button" className="boton-mini principal" disabled={cargando} onClick={() => void abrir('sobrante')}>

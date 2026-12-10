@@ -4,6 +4,7 @@ import type { OperariaEnOrden, Cantidad } from '../domain/participaciones'
 import { preguntaCantidad } from '../domain/tareas'
 import { accionPorOperaria } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
+import { leerDiferencia, textoDiferencia, type Diferencia } from '../domain/sobranteMerma'
 import { DeclararCantidad } from '../planta/DeclararCantidad'
 import { AsignarOperarias } from './AsignarOperarias'
 import { asignar, type Candidata } from './asignar'
@@ -29,6 +30,8 @@ type Paso =
   | { tipo: 'elegir'; que: 'asignar' | 'sumar' | 'sacar' | 'reanudar'; candidatas: Candidata[] }
   | { tipo: 'cantidad'; que: 'sacar' | 'finalizar'; personas: OperariaEnOrden[] }
   | { tipo: 'sobrante' }
+  // (045) lo declarado no coincide con el PDF: falta cargar la diferencia antes de finalizar
+  | { tipo: 'diferencia'; dif: Diferencia; empleadoId: string; cantidades: Cantidad[] }
 
 const TITULO = { asignar: 'Asignar operarias', sumar: 'Sumar operaria', sacar: 'Sacar operaria', reanudar: '¿Quién reanuda?' }
 
@@ -117,15 +120,29 @@ export function useGestionOperarias({
     terminar(await asignar(orden, ids, nombres, registra))
   }
 
-  const confirmarCantidades = async (p: Extract<Paso, { tipo: 'cantidad' }>, cantidades: Cantidad[]) => {
-    setPaso(null)
-    const r = await llamar(p.que === 'sacar' ? 'salir' : 'finalizar', p.personas[0].empleado_id, cantidades)
+  // finalizar: si la base pide la diferencia (045), se carga y se vuelve a finalizar con las mismas cantidades
+  const finalizarCon = async (empleadoId: string, cantidades: Cantidad[], trasDiferencia: boolean) => {
+    const r = await llamar('finalizar', empleadoId, cantidades)
+    const dif = !r.ok && r.codigo === 'DIFERENCIA_SIN_DECLARAR' ? leerDiferencia(r.detalle) : null
+    if (dif) return setPaso({ tipo: 'diferencia', dif, empleadoId, cantidades })
     terminar(r)
-    // al finalizar, «¿Sobró o faltó producto?» (042)
+    // al finalizar, «¿Sobró o faltó producto?» (042); no si ya se cargó la diferencia
     // (en el panel la pregunta va al proveedor: este detalle se desmonta al pasar la orden a Terminadas)
-    if (!r.ok || p.que !== 'finalizar') return
+    if (!r.ok || trasDiferencia) return
     if (preguntarSobrante) preguntarSobrante({ entidad: orden.entidad, id: orden.id, titulo: orden.titulo ?? '' })
     else setPaso({ tipo: 'sobrante' })
+  }
+
+  const confirmarCantidades = async (p: Extract<Paso, { tipo: 'cantidad' }>, cantidades: Cantidad[]) => {
+    setPaso(null)
+    if (p.que === 'finalizar') return finalizarCon(p.personas[0].empleado_id, cantidades, false)
+    terminar(await llamar('salir', p.personas[0].empleado_id, cantidades))
+  }
+
+  const cerrarDiferencia = (p: Extract<Paso, { tipo: 'diferencia' }>, guardado: boolean) => {
+    setPaso(null)
+    if (guardado) return void finalizarCon(p.empleadoId, p.cantidades, true)
+    setAviso(textoDiferencia(p.dif))
   }
 
   const dialogos = paso && (
@@ -147,6 +164,20 @@ export function useGestionOperarias({
             titulo={preguntaCantidad(orden.entidad, 'u', paso.que === 'sacar' ? paso.personas[0].nombre : 'cada una')}
             onConfirmar={(c) => void confirmarCantidades(paso, c)}
             onCancelar={() => setPaso(null)}
+          />
+        </Modal>
+      )}
+      {paso.tipo === 'diferencia' && (
+        <Modal clase="modal-declarar" onCerrar={() => cerrarDiferencia(paso, false)}>
+          <SobranteAlFinalizar
+            key={`${paso.dif.tipo}-${paso.dif.litros}`}
+            entidad={orden.entidad}
+            id={orden.id}
+            titulo={orden.titulo ?? ''}
+            registra={registra}
+            diferencia={paso.dif}
+            onNoAutorizado={() => modo.modo === 'encargada' && modo.olvidar()}
+            onFin={(guardado) => cerrarDiferencia(paso, guardado)}
           />
         </Modal>
       )}
