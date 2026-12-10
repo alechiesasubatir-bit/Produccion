@@ -1,0 +1,107 @@
+/* Carga de sobrante y merma (042): una fila por presentación, con las unidades a la derecha. */
+.carga-sm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.csm-cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.csm-ayuda {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--tinta-2);
+  font-size: 13px;
+}
+
+.csm-lista,
+.csm-resultados {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.csm-fila {
+  display: grid;
+  grid-template-columns: auto 1fr 96px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--tarjeta);
+}
+
+.csm-codigo {
+  color: var(--tinta-2);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.csm-desc {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.csm-sin {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--senal);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+button.csm-sin {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.csm-unidades {
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+  font-size: 18px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.csm-buscar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.csm-buscar input {
+  padding: 8px;
+  font: inherit;
+}
+
+.csm-resultados button {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--tarjeta);
+  color: var(--tinta);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.csm-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
