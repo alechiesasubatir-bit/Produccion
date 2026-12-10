@@ -319,3 +319,25 @@ describe('fetch de la demo (contrato PostgREST sobre el simulador)', () => {
     expect((await db.from('v_historial').select('registro').eq('id', env)).data).toEqual([expect.objectContaining({ registro: 'Jimena Vega' })])
   })
 })
+
+describe('fetch de la demo: sobrante y merma (042)', () => {
+  it('las RPC nuevas responden ok y las tablas vacías', async () => {
+    const { db } = cliente()
+    for (const [rpc, extra] of [
+      ['registrar_sobrante_merma', { ids: [] }],
+      ['editar_sobrante_merma', {}],
+      ['borrar_sobrante_merma', {}],
+      ['guardar_articulo', {}],
+      ['guardar_consumibles', { completados: 0 }],
+    ] as const) {
+      const { data, error } = await db.rpc(rpc as never, {} as never)
+      expect(error).toBeNull()
+      expect(data).toEqual({ ok: true, ...extra })
+    }
+    for (const tabla of ['articulos', 'articulo_consumibles', 'sobrantes_mermas'] as const) {
+      const { data, error } = await db.from(tabla).select('*')
+      expect(error).toBeNull()
+      expect(data).toEqual([])
+    }
+  })
+})

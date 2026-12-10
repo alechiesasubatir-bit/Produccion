@@ -223,6 +223,11 @@ export async function simularSupabase(
       else Object.assign(tarea, { estado: 'fabricando', corriendo: true, control_intento: 2, control_rechazo: 'visual No OK' })
       return r.fulfill({ json: { ok: true, intento: 1 } })
     }
+    // Sobrante y merma (042)
+    if (ruta === 'articulos' || ruta === 'articulo_consumibles' || ruta === 'sobrantes_mermas') return r.fulfill({ json: [] })
+    if (ruta === 'rpc/registrar_sobrante_merma') return r.fulfill({ json: { ok: true, ids: [] } })
+    if (ruta === 'rpc/guardar_consumibles') return r.fulfill({ json: { ok: true, completados: 0 } })
+    if (ruta === 'rpc/editar_sobrante_merma' || ruta === 'rpc/borrar_sobrante_merma' || ruta === 'rpc/guardar_articulo') return r.fulfill({ json: { ok: true } })
     if (ruta === 'rpc/listar_usuarios') return r.fulfill({ json: [] })
     if (ruta === 'rpc/corregir_cantidad' || ruta === 'rpc/set_vencimiento') return r.fulfill({ json: { ok: true } })
     if (ruta === 'fabricaciones' && metodo === 'GET') return r.fulfill({ json: [] })

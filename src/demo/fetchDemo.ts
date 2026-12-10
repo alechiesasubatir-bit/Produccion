@@ -150,6 +150,15 @@ export function crearFetchDemo(sim: Simulador, onCambio: () => void): typeof fet
         if (r.ok) onCambio()
         return responder(r)
       }
+      // Sobrante y merma (042): en la demo no se guarda nada.
+      const SM: Record<string, object> = {
+        'rpc/registrar_sobrante_merma': { ok: true, ids: [] },
+        'rpc/editar_sobrante_merma': { ok: true },
+        'rpc/borrar_sobrante_merma': { ok: true },
+        'rpc/guardar_articulo': { ok: true },
+        'rpc/guardar_consumibles': { ok: true, completados: 0 },
+      }
+      if (SM[ruta]) return responder(SM[ruta])
       return responder(ruta === 'rpc/verificar_pin' ? { ok: true } : true)
     }
 
