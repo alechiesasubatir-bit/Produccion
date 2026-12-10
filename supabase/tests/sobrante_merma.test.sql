@@ -1,6 +1,6 @@
 -- Ejecutar: begin; + _fixtures.sql + este archivo (execute_sql no soporta \i).
 -- Sobrante y merma, artículos y consumibles (042).
-insert into _tap (l) select plan(43);
+insert into _tap (l) select plan(45);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop
     execute format('grant all on pg_temp.%I to public', r.relname);
@@ -23,6 +23,11 @@ insert into _tap (l) select is((select coalesce(presentacion, 'null') || '|' || 
   'null|null|aromatizador multiuso en bolsita limon', 'sin medida: sin presentación');
 insert into _tap (l) select is((select presentacion || '|' || contenido || '|' || producto_base from produccion._deducir_presentacion('Limpiador Desodorante Pino Silvestre x 1.5 L')),
   '1.5 L|1.5|limpiador desodorante pino silvestre', '« x 1.5 L» al final');
+
+insert into _tap (l) select is((select presentacion || '|' || contenido || '|' || producto_base from produccion._deducir_presentacion('Gel Desengrasante P/manos x 1/2 Kg')),
+  '1/2 Kg|0.5|gel desengrasante p/manos', 'fracción: 1/2 Kg (043)');
+insert into _tap (l) select is((select presentacion || '|' || contenido from produccion._deducir_presentacion('Limpia y Desodoriza Graseras x 1/4 Kg')),
+  '1/4 Kg|0.25', 'fracción: 1/4 Kg (043)');
 
 -- artículos de prueba (el trigger deduce)
 insert into produccion.articulos (codigo, descripcion) values
