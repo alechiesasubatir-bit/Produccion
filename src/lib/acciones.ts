@@ -281,8 +281,9 @@ export type DatosParametros = {
   observaciones: string
 }
 
-// La fabricante envía los parámetros a liberación desde la tablet (037): avisa a admin y encargadas.
-export async function enviarParametros(p: { fabricacionId: string; empleadoId: string } & DatosParametros): Promise<Resultado> {
+// Envía los parámetros a firma (037): la fabricante desde la tablet; desde el panel o la encargada, quien no
+// tiene firma (040, empleadoId opcional). Avisa «Falta firma de liberación» a quienes firman.
+export async function enviarParametros(p: { fabricacionId: string; empleadoId?: string } & DatosParametros): Promise<Resultado> {
   const r = await llamar('enviar_parametros', {
     p_fab_id: p.fabricacionId,
     p_ph: p.ph,
@@ -294,7 +295,7 @@ export async function enviarParametros(p: { fabricacionId: string; empleadoId: s
     p_observaciones: p.observaciones,
     p_viscosidad: p.viscosidad,
     p_con_parametros: p.conParametros,
-    p_empleado: p.empleadoId,
+    p_empleado: p.empleadoId ?? null,
   })
   return r && 'codigo' in r ? r : { ok: true }
 }

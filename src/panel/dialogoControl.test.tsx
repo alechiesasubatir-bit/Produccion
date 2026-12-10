@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DialogoControl } from './DialogoControl'
 import { ModoPanelProvider } from './modo'
 
-const m = vi.hoisted(() => ({ registrarControl: vi.fn(), miFirma: vi.fn(), enviados: vi.fn() }))
+const m = vi.hoisted(() => ({ registrarControl: vi.fn(), enviarParametros: vi.fn(), miFirma: vi.fn(), enviados: vi.fn() }))
 vi.mock('../lib/supabase', () => ({ db: {}, supabase: {} }))
-vi.mock('../lib/acciones', () => ({ registrarControl: m.registrarControl }))
+vi.mock('../lib/acciones', () => ({ registrarControl: m.registrarControl, enviarParametros: m.enviarParametros }))
 vi.mock('./datosFirmas', () => ({ miFirma: m.miFirma, parametrosEnviadosDe: m.enviados }))
 
 const enviado = {
@@ -24,6 +24,7 @@ describe('DialogoControl (liberación con firma, 037)', () => {
     vi.clearAllMocks()
     m.enviados.mockResolvedValue(enviado)
     m.registrarControl.mockResolvedValue({ ok: true, intento: 1 })
+    m.enviarParametros.mockResolvedValue({ ok: true })
   })
 
   it('precarga lo que envió la fabricante y, con firma, aprueba', async () => {
@@ -48,13 +49,28 @@ describe('DialogoControl (liberación con firma, 037)', () => {
     expect(m.registrarControl).toHaveBeenCalledWith(expect.objectContaining({ registra: 'E4' }))
   })
 
-  it('sin firma cargada: ve los parámetros, sin Aprobar ni Rechazar, con el aviso', async () => {
+  it('sin firma cargada: ve los parámetros, sin Aprobar ni Rechazar, y los envía a firma (040)', async () => {
     m.miFirma.mockResolvedValue(null)
     await act(async () => montar())
     const d = screen.getByRole('dialog', { name: 'Parámetros de liberación' })
     expect(within(d).getByLabelText('pH')).toHaveValue('7,5')
     expect(within(d).queryByRole('button', { name: 'Aprobar' })).toBeNull()
     expect(within(d).queryByRole('button', { name: 'Rechazar' })).toBeNull()
-    expect(within(d).getByText('Para liberar necesitás tu firma cargada en Configuración → Firmas.')).toBeInTheDocument()
+    expect(within(d).getByText('No tenés firma de liberación: enviá los parámetros y avisamos a quienes firman.')).toBeInTheDocument()
+    await act(async () => fireEvent.change(within(d).getByLabelText('pH'), { target: { value: '6,8' } }))
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Enviar a liberación' })))
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Sí, enviar' })))
+    expect(m.enviarParametros).toHaveBeenCalledWith(expect.objectContaining({ fabricacionId: 'F1', ph: 6.8, densidad: 1.02 }))
+    expect(m.enviarParametros.mock.calls[0][0]).not.toHaveProperty('empleadoId')
+    expect(m.registrarControl).not.toHaveBeenCalled()
+  })
+
+  it('la encargada sin firma envía a su nombre', async () => {
+    m.miFirma.mockResolvedValue(null)
+    await act(async () => montar(true))
+    const d = screen.getByRole('dialog', { name: 'Parámetros de liberación' })
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Enviar a liberación' })))
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Sí, enviar' })))
+    expect(m.enviarParametros).toHaveBeenCalledWith(expect.objectContaining({ empleadoId: 'E4' }))
   })
 })

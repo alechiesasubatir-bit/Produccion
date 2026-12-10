@@ -680,7 +680,7 @@ export type Database = {
           p_observaciones: string
           p_viscosidad: number | null
           p_con_parametros: boolean
-          p_empleado: Uuid
+          p_empleado: Uuid | null
         }
         Returns: Json
       }

@@ -48,7 +48,7 @@ export function Flujo() {
   // Un aviso manda acá con ?orden=<entidad>:<id>: se abre el detalle de esa tarjeta y se limpia la URL.
   const [params, setParams] = useSearchParams()
   const [abrirOrden, setAbrirOrden] = useState(() => params.get('orden'))
-  // …y con &liberar=1 (alerta «Lista para liberar») se abre directo la liberación.
+  // …y con &liberar=1 (alerta «Falta firma de liberación») se abre directo la liberación.
   const [abrirLiberar] = useState(() => params.get('liberar') === '1')
   useEffect(() => {
     // Tras la primera carga la tarjeta ya se montó (o no existe): el parámetro se descarta en los dos casos.

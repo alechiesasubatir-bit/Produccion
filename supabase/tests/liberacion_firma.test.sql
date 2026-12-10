@@ -1,6 +1,6 @@
 -- Ejecutar: begin; + _fixtures.sql + este archivo (execute_sql no soporta \i).
 -- Liberación por personas habilitadas con firma (037).
-insert into _tap (l) select plan(33);
+insert into _tap (l) select plan(40);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop
     execute format('grant all on pg_temp.%I to public', r.relname);
@@ -36,7 +36,7 @@ insert into _tap (l) select is((select ph from produccion.parametros_enviados wh
 insert into _tap (l) select is((select count(*)::int from produccion.alertas where tipo = 'liberar' and entidad_id = '00000000-0000-0000-0000-0000000037b1'),
   1, 'una sola alerta «liberar»');
 insert into _tap (l) select is((select texto from produccion.alertas where tipo = 'liberar' and entidad_id = '00000000-0000-0000-0000-0000000037b1'),
-  'Lavandina-test · lote L37-1 · tanque T-TEST: lista para liberar.', 'texto de la alerta');
+  'Lavandina-test · lote L37-1 · tanque T-TEST: parámetros cargados, falta la firma de liberación.', 'texto de la alerta');
 
 -- 2. el panel sin firma no aprueba; con firma, sí
 set local role authenticated;
@@ -91,7 +91,8 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 insert into _tap (l) select is((select count(*)::int from storage.objects where bucket_id = 'firmas'), 0, 'la planta no ve las imágenes de firma');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
-insert into _tap (l) select is((select count(*)::int from storage.objects where bucket_id = 'firmas'), 1, 'la encargada sí las ve');
+insert into _tap (l) select is((select count(*)::int from storage.objects where bucket_id = 'firmas'
+  and name = '00000000-0000-0000-0000-0000000000a1/1.png'), 1, 'la encargada sí las ve');
 insert into _tap (l) select throws_ok($$insert into storage.objects (bucket_id, name) values ('firmas', 'x/2.png')$$, '42501', null,
   'la encargada no sube firmas');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a3","role":"authenticated"}';
@@ -130,6 +131,31 @@ select produccion.enviar_parametros('00000000-0000-0000-0000-0000000037b2', 7.1,
 reset role;
 insert into _tap (l) select is((select leida from produccion.alertas where tipo = 'liberar' and entidad_id = '00000000-0000-0000-0000-0000000037b2'),
   false, 'el reenvío vuelve a avisar');
+
+-- 040: desde el panel o la encargada (sin firma) también se envían los parámetros a firma
+insert into produccion.tanques (id, codigo, capacidad_l, orden) values ('00000000-0000-0000-0000-0000000040c1', 'T-40A', 2000, 4);
+insert into produccion.fabricaciones (id, tanque_id, producto_id, litros, lote, estado, inicio, fin) values
+  ('00000000-0000-0000-0000-0000000040b1', '00000000-0000-0000-0000-0000000040c1', '00000000-0000-0000-0000-0000000000d1', 1000, 'L40-1', 'en_control', now() - interval '2 hours', now());
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+insert into _tap (l) select is((produccion.enviar_parametros('00000000-0000-0000-0000-0000000040b1', 6.5, 1.01, true, null, true, null, null, null, true,
+  null)->>'ok')::boolean, true, 'el panel envía los parámetros a firma');
+insert into _tap (l) select is(produccion.enviar_parametros('00000000-0000-0000-0000-0000000040b1', 6.5, 1, true, null, true, null, null, null, true,
+  '00000000-0000-0000-0000-0000000000e2')->>'codigo', 'ROL_NO_PERMITIDO', 'el panel no lo pone a nombre de una operaria');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
+insert into _tap (l) select is((produccion.enviar_parametros('00000000-0000-0000-0000-0000000040b1', 6.6, 1.01, true, null, true, null, null, null, true,
+  '00000000-0000-0000-0000-0000000000e4')->>'ok')::boolean, true, 'la encargada envía los parámetros a firma');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a3","role":"authenticated"}';
+insert into _tap (l) select is(produccion.enviar_parametros('00000000-0000-0000-0000-0000000040b1', 6.5, 1, true, null, true, null, null, null, true,
+  null)->>'codigo', 'ROL_NO_PERMITIDO', 'un usuario sin rol no envía');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+insert into _tap (l) select is(produccion.enviar_parametros('00000000-0000-0000-0000-0000000040b1', 6.5, 1, true, null, true, null, null, null, true,
+  null)->>'codigo', 'OPERARIA_INACTIVA', 'la tablet de planta sigue necesitando la fabricante');
+reset role;
+insert into _tap (l) select is((select ph from produccion.parametros_enviados where fabricacion_id = '00000000-0000-0000-0000-0000000040b1'),
+  6.6::numeric, 'quedan guardados los últimos parámetros');
+insert into _tap (l) select is((select count(*)::int from produccion.alertas where tipo = 'liberar' and entidad_id = '00000000-0000-0000-0000-0000000040b1'),
+  1, 'y avisa «Falta firma de liberación»');
 
 insert into _tap (l) select * from finish();
 select l from _tap order by n;

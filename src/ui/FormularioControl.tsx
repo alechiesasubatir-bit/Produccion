@@ -99,8 +99,8 @@ function Numero({
 
 // Parámetros de liberación: lo comparten la tablet y el panel. Los padres convierten con datosControl().
 // Tilde general «lleva parámetros»; con él, cada valor es opcional (para cualquier producto, 028).
-// La fabricante (tablet) solo envía (`onEnviar`); aprueban o rechazan las personas habilitadas (037).
-// Sin ninguna de las tres acciones se ve el formulario con `aviso` (p. ej. falta la firma).
+// Quien no firma (la fabricante en la tablet; en el panel, quien no tiene firma) solo envía (`onEnviar`);
+// aprueban o rechazan las personas habilitadas (037, 040).
 export function FormularioControl({
   intento,
   producto,
@@ -304,7 +304,7 @@ export function FormularioControl({
       ) : (
         <div ref={confirmacion} tabIndex={-1} className="fc-confirmacion">
           {confirmando === 'enviar' ? (
-            <p className="fc-confirmar">¿Enviar los parámetros a liberación? Avisamos a las encargadas para que los aprueben.</p>
+            <p className="fc-confirmar">¿Enviar los parámetros a liberación? Avisamos a quienes firman para que los aprueben.</p>
           ) : confirmando === 'aprobar' ? (
             <>
               <p className="fc-confirmar">¿Aprobar la liberación? El tanque queda listo para envasar.</p>

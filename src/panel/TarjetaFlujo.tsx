@@ -84,7 +84,7 @@ export function TarjetaFlujo({
   onEditar?: () => void
   /** Abre el detalle apenas se monta (viene de un aviso con ?orden=). */
   abrirAlMontar?: boolean
-  /** Abre directo la liberación (viene de la alerta «Lista para liberar», 037). */
+  /** Abre directo la liberación (viene de la alerta «Falta firma de liberación», 037). */
   abrirControlAlMontar?: boolean
   /** La fabricante ya envió los parámetros: falta que admin o encargada liberen. */
   esperandoLiberacion?: boolean
@@ -136,7 +136,7 @@ export function TarjetaFlujo({
             <ChipPrioridad fila={fila} />
             {fila.tanque_codigo && <span className="mono">{fila.tanque_codigo}</span>}
             {sinTanque && <span className="tf-sin-tanque">Sin tanque</span>}
-            {esperandoLiberacion && <span className="tf-esperando">Esperando liberación</span>}
+            {esperandoLiberacion && <span className="tf-esperando">Falta firma de liberación</span>}
             {exceso && <span className="tf-granel">No coincide con el granel</span>}
             {palletUnidades > 0 && <BotonPallet tipo={tipoPallet(fila.producto_tipo)} chico unidades={palletUnidades} />}
           </span>

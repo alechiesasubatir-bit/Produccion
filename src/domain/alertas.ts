@@ -23,7 +23,7 @@ const ETIQUETAS: Record<string, string> = {
   sin_operaria: 'Sin operaria',
   sin_control: 'Sin liberación',
   granel_excedido: 'No coincide con el granel',
-  liberar: 'Lista para liberar',
+  liberar: 'Falta firma de liberación',
   pallet: 'Pallet disponible',
 }
 

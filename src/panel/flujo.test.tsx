@@ -725,11 +725,11 @@ describe('Flujo: liberación (037)', () => {
   })
   const liberar = { id: 'al', tipo: 'liberar', entidad: 'fabricacion', entidad_id: 'FC', texto: 'lista', creada: '2026-12-08T10:00:00Z', leida: false, pospuesta_hasta: null }
 
-  it('con la alerta «liberar» la tarjeta muestra «Esperando liberación»', () => {
+  it('con la alerta «liberar» la tarjeta muestra «Falta firma de liberación»', () => {
     m.filas = [fila({ id: 'FC', estado: 'en_control', corriendo: false, control_intento: 1 })]
     m.alertas = [liberar]
     render(<MemoryRouter><Flujo /></MemoryRouter>)
-    expect(screen.getByText('Esperando liberación')).toBeInTheDocument()
+    expect(screen.getByText('Falta firma de liberación')).toBeInTheDocument()
   })
 
   it('?liberar=1 abre directo el diálogo de liberación', async () => {
