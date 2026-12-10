@@ -1,4 +1,5 @@
 import { useState, type RefObject } from 'react'
+import { tituloOrden } from '../domain/sobranteMerma'
 import { accionesPosibles, type Accion } from '../domain/acciones'
 import type { ExcesoGranel } from '../domain/alertas'
 import type { FilaFlujo } from '../domain/flujo'
@@ -91,7 +92,7 @@ export function DetalleFlujo({
   const esOperaria = fila.entidad !== 'fabricacion'
   const activas = fila.operarias ?? []
   const gestion = useGestionOperarias({
-    orden: { entidad: fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado', id: fila.id, estado: fila.estado, producto_tipo: fila.producto_tipo },
+    orden: { entidad: fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado', id: fila.id, estado: fila.estado, producto_tipo: fila.producto_tipo, titulo: tituloOrden(fila) },
     activas,
     onCambio,
   })

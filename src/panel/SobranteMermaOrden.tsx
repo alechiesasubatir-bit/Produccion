@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FilaFlujo } from '../domain/flujo'
-import type { Articulo, Consumible, RenglonSM, TipoSM } from '../domain/sobranteMerma'
+import { tituloOrden, type Articulo, type Consumible, type RenglonSM, type TipoSM } from '../domain/sobranteMerma'
 import { borrarSobranteMerma, editarSobranteMerma, registrarSobranteMerma } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
 import { CargaSobranteMerma } from '../ui/CargaSobranteMerma'
@@ -90,9 +90,7 @@ export function SobranteMermaOrden({ fila, habilitado }: { fila: FilaFlujo; habi
 
   const puedeCargar = CARGABLE.includes(fila.estado)
   if (!puedeCargar && renglones.length === 0) return null
-  const titulo = [fila.descripcion ?? [fila.producto, fila.presentacion].filter(Boolean).join(' '), fila.lote && `lote ${fila.lote}`]
-    .filter(Boolean)
-    .join(' · ')
+  const titulo = tituloOrden(fila)
 
   return (
     <section className="detalle-seccion sm-orden" aria-label="Sobrante y merma">

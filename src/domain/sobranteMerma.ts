@@ -32,6 +32,12 @@ export type RenglonSM = {
   cargado_empleado: string | null
 }
 
+/** «Pino Silvestre x 5 L · lote 18015»: lo que se muestra arriba de la carga. */
+export function tituloOrden(o: { descripcion?: string | null; producto?: string | null; presentacion?: string | null; lote?: string | null }): string {
+  const nombre = o.descripcion ?? [o.producto, o.presentacion].filter(Boolean).join(' ')
+  return [nombre, o.lote && `lote ${o.lote}`].filter(Boolean).join(' · ')
+}
+
 /** El artículo de la orden y, después, las presentaciones más chicas del mismo producto (de mayor a menor). */
 export function sugerirArticulos(articulos: Articulo[], codigoOrden: string | null): Articulo[] {
   const orden = codigoOrden ? articulos.find((a) => a.codigo === codigoOrden) : undefined

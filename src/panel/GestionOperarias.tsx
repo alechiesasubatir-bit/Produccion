@@ -9,6 +9,7 @@ import { AsignarOperarias } from './AsignarOperarias'
 import { asignar, type Candidata } from './asignar'
 import { cargarCandidatas } from './datosFlujo'
 import { Modal } from './Modal'
+import { SobranteAlFinalizar } from './SobranteAlFinalizar'
 import { useModoPanel } from './modo'
 import '../planta/planta.css'
 
@@ -17,6 +18,8 @@ export type OrdenEnvasable = {
   id: string
   estado: string
   producto_tipo: FilaFlujo['producto_tipo']
+  /** Producto y lote, para la pregunta de sobrante o merma al finalizar (042). */
+  titulo?: string
 }
 
 export type AccionOperarias = 'asignar' | 'sumar' | 'sacar' | 'pausar' | 'reanudar' | 'finalizar'
@@ -24,6 +27,7 @@ export type AccionOperarias = 'asignar' | 'sumar' | 'sacar' | 'pausar' | 'reanud
 type Paso =
   | { tipo: 'elegir'; que: 'asignar' | 'sumar' | 'sacar' | 'reanudar'; candidatas: Candidata[] }
   | { tipo: 'cantidad'; que: 'sacar' | 'finalizar'; personas: OperariaEnOrden[] }
+  | { tipo: 'sobrante' }
 
 const TITULO = { asignar: 'Asignar operarias', sumar: 'Sumar operaria', sacar: 'Sacar operaria', reanudar: '¿Quién reanuda?' }
 
@@ -113,7 +117,10 @@ export function useGestionOperarias({
 
   const confirmarCantidades = async (p: Extract<Paso, { tipo: 'cantidad' }>, cantidades: Cantidad[]) => {
     setPaso(null)
-    terminar(await llamar(p.que === 'sacar' ? 'salir' : 'finalizar', p.personas[0].empleado_id, cantidades))
+    const r = await llamar(p.que === 'sacar' ? 'salir' : 'finalizar', p.personas[0].empleado_id, cantidades)
+    terminar(r)
+    // al finalizar, «¿Sobró o faltó producto?» (042)
+    if (r.ok && p.que === 'finalizar') setPaso({ tipo: 'sobrante' })
   }
 
   const dialogos = paso && (
@@ -135,6 +142,18 @@ export function useGestionOperarias({
             titulo={preguntaCantidad(orden.entidad, 'u', paso.que === 'sacar' ? paso.personas[0].nombre : 'cada una')}
             onConfirmar={(c) => void confirmarCantidades(paso, c)}
             onCancelar={() => setPaso(null)}
+          />
+        </Modal>
+      )}
+      {paso.tipo === 'sobrante' && (
+        <Modal clase="modal-declarar" onCerrar={() => setPaso(null)}>
+          <SobranteAlFinalizar
+            entidad={orden.entidad}
+            id={orden.id}
+            titulo={orden.titulo ?? ''}
+            registra={registra}
+            onNoAutorizado={() => modo.modo === 'encargada' && modo.olvidar()}
+            onFin={() => setPaso(null)}
           />
         </Modal>
       )}

@@ -1,4 +1,5 @@
 import { motion } from 'motion/react'
+import { tituloOrden } from '../domain/sobranteMerma'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Accion } from '../domain/acciones'
 import type { ExcesoGranel } from '../domain/alertas'
@@ -40,7 +41,7 @@ function AccionPrincipal({
   const esEncargada = modo.modo === 'encargada'
   const activas = fila.operarias ?? []
   const gestion = useGestionOperarias({
-    orden: { entidad: fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado', id: fila.id, estado: fila.estado, producto_tipo: fila.producto_tipo },
+    orden: { entidad: fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado', id: fila.id, estado: fila.estado, producto_tipo: fila.producto_tipo, titulo: tituloOrden(fila) },
     activas,
     onCambio,
   })

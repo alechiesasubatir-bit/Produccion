@@ -78,7 +78,7 @@ function Acciones({
   const esOperaria = entidad !== 'fabricacion'
   const esEncargada = modo.modo === 'encargada'
   const gestion = useGestionOperarias({
-    orden: { entidad: entidad === 'fraccionado' ? 'fraccionado' : 'envasado', id, estado, producto_tipo: productoTipo },
+    orden: { entidad: entidad === 'fraccionado' ? 'fraccionado' : 'envasado', id, estado, producto_tipo: productoTipo, titulo },
     activas: async (): Promise<OperariaEnOrden[]> =>
       (await cargarParticipaciones(entidad, id))
         .filter((p) => p.hasta === null)

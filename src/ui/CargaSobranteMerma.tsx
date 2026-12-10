@@ -14,6 +14,7 @@ export function CargaSobranteMerma({
   onCargarConsumibles,
   onGuardar,
   onCancelar,
+  textoCancelar = 'Cancelar',
 }: {
   tipo: TipoSM
   /** P. ej. «Pino Silvestre · lote 18015». */
@@ -26,6 +27,8 @@ export function CargaSobranteMerma({
   onCargarConsumibles?: (a: Articulo) => void
   onGuardar: (renglones: { articulo: string; unidades: number }[]) => Promise<Resultado>
   onCancelar: () => void
+  /** «Ahora no» al finalizar. */
+  textoCancelar?: string
 }) {
   const sugeridos = useMemo(() => sugerirArticulos(articulos, codigoOrden), [articulos, codigoOrden])
   const [lista, setLista] = useState<Articulo[]>(sugeridos)
@@ -140,7 +143,7 @@ export function CargaSobranteMerma({
       )}
       <div className="csm-acciones">
         <button type="button" className="boton-mini" onClick={onCancelar} disabled={enviando}>
-          Cancelar
+          {textoCancelar}
         </button>
         <button type="button" className="boton-mini principal" onClick={() => void guardar()} disabled={enviando}>
           Guardar
