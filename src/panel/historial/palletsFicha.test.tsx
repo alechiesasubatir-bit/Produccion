@@ -22,7 +22,7 @@ describe('PalletsFicha (Historial, 039)', () => {
     const filas = within(seccion).getAllByRole('row').slice(1)
     expect(filas).toHaveLength(2)
     expect(within(filas[0]).getByText('1.200')).toBeInTheDocument()
-    expect(within(filas[1]).getByText('Pendiente')).toBeInTheDocument()
+    expect(screen.queryByText(/Pendiente|Retirado/)).toBeNull()
     fireEvent.click(within(filas[0]).getByRole('button', { name: 'Etiqueta' }))
     expect(m.guardar).toHaveBeenCalledWith(expect.objectContaining({ numero: 1, unidades: 1200, lote: '18015', titulo: 'Lavandina 5 L' }))
   })

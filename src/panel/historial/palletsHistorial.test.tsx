@@ -3,10 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ModoPanelProvider } from '../modo'
 import { PalletsHistorial } from './PalletsHistorial'
 
-const m = vi.hoisted(() => ({ listar: vi.fn(), guardar: vi.fn().mockResolvedValue(undefined), retirar: vi.fn() }))
+const m = vi.hoisted(() => ({ listar: vi.fn(), guardar: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('../datosPallets', () => ({ palletsDelRango: m.listar }))
 vi.mock('../etiquetaPallet', () => ({ guardarEtiquetaPallet: m.guardar }))
-vi.mock('../../lib/acciones', () => ({ retirarPallet: m.retirar }))
 
 const orden = { entidad: 'envasado', id: 'V1', producto: 'Lavandina', presentacion: '5 L', descripcion: null, lote: '18015', lote_doc: null, color: '#0284c7' }
 const fila = (over: object = {}) => ({
@@ -34,10 +33,9 @@ describe('Historial → Pallets por lote', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     m.listar.mockResolvedValue(datos())
-    m.retirar.mockResolvedValue({ ok: true })
   })
 
-  it('una línea por lote con cantidad de pallets, unidades y pendientes; el detalle cerrado', async () => {
+  it('una línea por lote con cantidad de pallets y unidades, sin pendientes (041); el detalle cerrado', async () => {
     await montar()
     expect(m.listar).toHaveBeenCalledWith('2026-12-01', '2026-12-31')
     expect(lineas().map((b) => b.textContent)).toEqual(['Lote 18015', 'Lote LF1'])
@@ -45,7 +43,7 @@ describe('Historial → Pallets por lote', () => {
     expect(fila18015).toHaveTextContent('Lavandina')
     expect(fila18015).toHaveTextContent('3 pallets')
     expect(fila18015).toHaveTextContent('1.580 u')
-    expect(fila18015).toHaveTextContent('2 pendientes (380 u)')
+    expect(fila18015).not.toHaveTextContent(/pendiente|retirado/i)
     expect(lineas()[1].closest('tr')).toHaveTextContent('1 pallet')
     expect(lineas()[0]).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('table', { name: /Pallets del lote/ })).toBeNull()
@@ -59,9 +57,9 @@ describe('Historial → Pallets por lote', () => {
     const filas = within(detalle).getAllByRole('row').slice(1)
     expect(filas).toHaveLength(3)
     expect(filas[0]).toHaveTextContent('Lavandina 1 L')
-    expect(filas[0]).toHaveTextContent('Pendiente')
+    expect(within(detalle).queryByText(/Pendiente|Retirado/)).toBeNull()
     expect(filas[2]).toHaveTextContent('1.200')
-    expect(filas[2]).toHaveTextContent('Retirado')
+    expect(within(filas[1]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Etiqueta'])
     fireEvent.click(within(filas[2]).getByRole('button', { name: 'Etiqueta' }))
     expect(m.guardar).toHaveBeenCalledWith(expect.objectContaining({ lote: '18015', unidades: 1200, numero: 1, titulo: 'Lavandina 5 L' }))
     abrirLote('18015')
@@ -77,43 +75,5 @@ describe('Historial → Pallets por lote', () => {
     m.listar.mockResolvedValue([])
     await montar()
     expect(screen.getByText('No hay pallets en este rango.')).toBeInTheDocument()
-  })
-})
-
-describe('Historial → Pallets: Retirado', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    m.listar.mockResolvedValue(datos())
-    m.retirar.mockResolvedValue({ ok: true })
-  })
-
-  it('solo los pendientes tienen «Retirado», al lado de Etiqueta; al marcarlo recarga y el lote sigue abierto', async () => {
-    await montar()
-    abrirLote('18015')
-    const filas = within(screen.getByRole('table', { name: 'Pallets del lote 18015' })).getAllByRole('row').slice(1)
-    expect(within(filas[2]).queryByRole('button', { name: 'Retirado' })).toBeNull()
-    expect(within(filas[1]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Etiqueta', 'Retirado'])
-    await act(async () => fireEvent.click(within(filas[1]).getByRole('button', { name: 'Retirado' })))
-    expect(m.retirar).toHaveBeenCalledWith({ id: 'P2' })
-    expect(m.listar).toHaveBeenCalledTimes(2)
-    expect(screen.getByRole('table', { name: 'Pallets del lote 18015' })).toBeInTheDocument()
-  })
-
-  it('la encargada lo marca firmando ella; si ya no está habilitada, vuelve a pedir quién es', async () => {
-    m.retirar.mockResolvedValue({ ok: false, codigo: 'NO_AUTORIZADO', texto: 'x' })
-    const olvidar = vi.fn()
-    await montar('', { modo: 'encargada', encargada: { empleado_id: 'E4', nombre: 'Marta' }, olvidar })
-    abrirLote('LF1')
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Retirado' })))
-    expect(m.retirar).toHaveBeenCalledWith({ id: 'P9', registra: 'E4' })
-    expect(olvidar).toHaveBeenCalled()
-  })
-
-  it('si falla, muestra el error', async () => {
-    m.retirar.mockResolvedValue({ ok: false, codigo: 'SIN_CAMBIOS', texto: 'Ese pallet ya estaba retirado.' })
-    await montar()
-    abrirLote('LF1')
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Retirado' })))
-    expect(screen.getByRole('alert')).toHaveTextContent('Ese pallet ya estaba retirado.')
   })
 })

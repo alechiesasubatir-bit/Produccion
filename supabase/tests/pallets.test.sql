@@ -1,6 +1,6 @@
 -- Ejecutar: begin; + _fixtures.sql + este archivo (execute_sql no soporta \i).
--- Pallets disponibles (039).
-insert into _tap (l) select plan(25);
+-- Pallets disponibles (039); sin seguimiento del retiro (041).
+insert into _tap (l) select plan(23);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop
     execute format('grant all on pg_temp.%I to public', r.relname);
@@ -16,14 +16,16 @@ insert into produccion.envasados (id, fabricacion_id, presentacion_id, cantidad,
 insert into produccion.fraccionados (id, tipo, descripcion, producto_id, presentacion_id, cantidad, lote, estado, inicio) values
   ('00000000-0000-0000-0000-0000000039f1', 'fraccionado', 'Soda 900 g', '00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000f1', 50, 'LF39', 'activo', now());
 
--- 1. declarar
+-- 1. declarar: queda retirado en el momento, sale el push y no queda alerta (041)
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 insert into _tap (l) select is((produccion.declarar_pallet('envasado', '00000000-0000-0000-0000-0000000039e1', 120)->>'numero')::int, 1, 'el panel declara el pallet 1');
 reset role;
-insert into _tap (l) select is((select texto from produccion.alertas where tipo = 'pallet' and entidad_id = '00000000-0000-0000-0000-0000000039e1'),
-  'Pallet disponible: Lavandina-test 5L-test · lote L39 · 1 pallet (120 u).', 'alerta con el pallet pendiente');
-update produccion.alertas set leida = true where tipo = 'pallet';
+insert into _tap (l) select is((select (retirado_at is not null and retirado_por = declarado_por)::text from produccion.pallets
+  where entidad_id = '00000000-0000-0000-0000-0000000039e1' and numero = 1), 'true', 'queda retirado al declararlo');
+insert into _tap (l) select is((select convert_from(body, 'utf8')::jsonb->>'cuerpo' from net.http_request_queue where convert_from(body, 'utf8')::jsonb->>'titulo' = 'Pallet disponible' order by id desc limit 1),
+  'Lavandina-test 5L-test · lote L39 · pallet Nº 1 (120 u).', 'sale el push «Pallet disponible»');
+insert into _tap (l) select is((select count(*)::int from produccion.alertas where tipo = 'pallet'), 0, 'no queda alerta pendiente');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 insert into _tap (l) select is(produccion.declarar_pallet('envasado', '00000000-0000-0000-0000-0000000039e1', 120)->>'codigo', 'NO_AUTORIZADO', 'la encargada sin p_registra no declara');
@@ -37,59 +39,37 @@ insert into _tap (l) select is(produccion.declarar_pallet('envasado', '00000000-
 insert into _tap (l) select is((select (r->>'suma')::int || '/' || (r->>'cantidad_orden') from (select produccion.declarar_pallet('envasado', '00000000-0000-0000-0000-0000000039e1', 50) r) x),
   '290/200', 'pasarse de la orden se declara igual y devuelve suma y cantidad');
 reset role;
-insert into _tap (l) select is((select texto from produccion.alertas where tipo = 'pallet' and entidad_id = '00000000-0000-0000-0000-0000000039e1'),
-  'Pallet disponible: Lavandina-test 5L-test · lote L39 · 3 pallets (290 u).', 'una sola alerta con los 3 pendientes');
-insert into _tap (l) select is((select leida from produccion.alertas where tipo = 'pallet' and entidad_id = '00000000-0000-0000-0000-0000000039e1'),
-  false, 'un pallet nuevo vuelve a avisar');
-insert into _tap (l) select is((select array_agg(coalesce(declarado_empleado::text, 'panel') order by numero) from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1'),
-  array['panel', '00000000-0000-0000-0000-0000000000e4', 'panel'], 'queda quién declaró');
+insert into _tap (l) select is((select count(*)::int from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and retirado_at is null),
+  0, 'ninguno queda pendiente');
+insert into _tap (l) select is((select count(*)::int from produccion.alertas where tipo = 'pallet'), 0, 'tampoco con varios pallets hay alerta');
+insert into _tap (l) select is((select array_agg(coalesce(declarado_empleado::text, 'panel') || '/' || coalesce(retirado_empleado::text, 'panel') order by numero)
+  from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1'),
+  array['panel/panel', '00000000-0000-0000-0000-0000000000e4/00000000-0000-0000-0000-0000000000e4', 'panel/panel'], 'queda quién declaró (y retiró)');
 
--- 2. retirar
+-- 2. retirar uno ya retirado: SIN_CAMBIOS
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
-insert into _tap (l) select is((produccion.retirar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and numero = 1),
-  '00000000-0000-0000-0000-0000000000e4')->>'ok')::boolean, true, 'la encargada retira el 1');
 insert into _tap (l) select is(produccion.retirar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and numero = 1),
-  '00000000-0000-0000-0000-0000000000e4')->>'codigo', 'SIN_CAMBIOS', 'retirarlo otra vez: SIN_CAMBIOS');
-reset role;
-insert into _tap (l) select is((select texto from produccion.alertas where tipo = 'pallet' and entidad_id = '00000000-0000-0000-0000-0000000039e1'),
-  'Pallet disponible: Lavandina-test 5L-test · lote L39 · 2 pallets (170 u).', 'la alerta baja a 2 pendientes');
+  '00000000-0000-0000-0000-0000000000e4')->>'codigo', 'SIN_CAMBIOS', 'retirar uno ya retirado: SIN_CAMBIOS');
 
 -- 3. editar
-set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 insert into _tap (l) select is(produccion.editar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and numero = 2), 100)->>'codigo',
   'NO_AUTORIZADO', 'la encargada no edita unidades');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 insert into _tap (l) select is((produccion.editar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and numero = 2), 100)->>'ok')::boolean,
   true, 'el panel edita las unidades');
 reset role;
-insert into _tap (l) select is((select texto from produccion.alertas where tipo = 'pallet' and entidad_id = '00000000-0000-0000-0000-0000000039e1'),
-  'Pallet disponible: Lavandina-test 5L-test · lote L39 · 2 pallets (150 u).', 'la alerta toma las unidades nuevas');
+insert into _tap (l) select is((select count(*)::int from produccion.alertas where tipo = 'pallet'), 0, 'editar no crea alerta');
 insert into _tap (l) select is((select datos->'pallet'->>'antes' || '>' || (datos->'pallet'->>'despues') from produccion.eventos
   where entidad_id = '00000000-0000-0000-0000-0000000039e1' and datos ? 'pallet'), '120>100', 'queda en el historial');
-
--- 4. retirar los pendientes: sin alerta; editar un retirado no la recrea
-set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-select produccion.retirar_pallet(id) from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and retirado_at is null;
-reset role;
-insert into _tap (l) select is((select count(*)::int from produccion.alertas where tipo = 'pallet' and entidad_id = '00000000-0000-0000-0000-0000000039e1'),
-  0, 'sin pendientes, sin alerta');
-set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-select produccion.editar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and numero = 3), 40);
-reset role;
-insert into _tap (l) select is((select count(*)::int from produccion.alertas where tipo = 'pallet' and entidad_id = '00000000-0000-0000-0000-0000000039e1'),
-  0, 'editar un retirado no recrea la alerta');
 
 -- 5. fraccionado
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 insert into _tap (l) select is((produccion.declarar_pallet('fraccionado', '00000000-0000-0000-0000-0000000039f1', 30)->>'ok')::boolean, true, 'también en fraccionado');
 reset role;
-insert into _tap (l) select is((select texto from produccion.alertas where tipo = 'pallet' and entidad_id = '00000000-0000-0000-0000-0000000039f1'),
-  'Pallet disponible: Soda 900 g · lote LF39 · 1 pallet (30 u).', 'con la descripción del fraccionado');
+insert into _tap (l) select is((select convert_from(body, 'utf8')::jsonb->>'cuerpo' from net.http_request_queue where convert_from(body, 'utf8')::jsonb->>'titulo' = 'Pallet disponible' order by id desc limit 1),
+  'Soda 900 g · lote LF39 · pallet Nº 1 (30 u).', 'push con la descripción del fraccionado');
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 insert into _tap (l) select is((select count(*)::int from produccion.pallets), 0, 'la tablet de planta no lee los pallets');

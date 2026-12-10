@@ -48,7 +48,6 @@ export function PalletsFicha({
             <th scope="col">Nº</th>
             <th scope="col">Unidades</th>
             <th scope="col">Declarado</th>
-            <th scope="col">Retirado</th>
             <th scope="col">
               <span className="sr-only">Etiqueta</span>
             </th>
@@ -60,7 +59,6 @@ export function PalletsFicha({
               <td className="ficha-num">{p.numero}</td>
               <td className="ficha-num">{p.unidades.toLocaleString('es-UY')}</td>
               <td>{fechaHora(p.declarado_at)}</td>
-              <td>{p.retirado_at ? fechaHora(p.retirado_at) : 'Pendiente'}</td>
               <td>
                 <button
                   type="button"

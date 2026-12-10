@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { datosEtiqueta, tipoPallet } from '../domain/etiquetaPallet'
 import type { FilaFlujo } from '../domain/flujo'
-import { declararPallet, editarPallet, retirarPallet } from '../lib/acciones'
+import { declararPallet, editarPallet } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
 import { BotonPallet } from '../ui/BotonPallet'
 import { palletsDe, type Pallet } from './datosPallets'
@@ -14,8 +14,8 @@ const hora = (iso: string) =>
 // entero positivo que entra en la base (int de Postgres)
 const entero = (t: string): number | null => (/^\d+$/.test(t.trim()) && Number(t) > 0 && Number(t) <= 2_147_483_647 ? Number(t) : null)
 
-// Pallets disponibles de un envasado o fraccionado (039): declarar (admin y encargada), retirar, editar
-// unidades (solo admin) y la etiqueta de 10 × 10 cm.
+// Pallets disponibles de un envasado o fraccionado (039): declarar (admin y encargada), editar unidades
+// (solo admin) y la etiqueta de 10 × 10 cm. Sin seguimiento del retiro: al declararlo queda retirado (041).
 export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado: boolean }) {
   const modo = useModoPanel()
   const registra = modo.modo === 'encargada' ? modo.encargada.empleado_id : undefined
@@ -29,7 +29,6 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
   const [editando, setEditando] = useState<string | null>(null)
   const [nuevas, setNuevas] = useState('')
   const [enviando, setEnviando] = useState(false)
-  const [retirando, setRetirando] = useState<string | null>(null)
 
   const cargar = useCallback(() => {
     palletsDe(entidad, fila.id).then(setPallets, (e: unknown) => setError(mensajeError(e).texto))
@@ -59,16 +58,6 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
     setDeclarando(false)
     setUnidades('')
     etiqueta({ numero: r.numero, unidades: n, declarado_at: r.declaradoAt })
-    cargar()
-  }
-
-  const retirar = async (p: Pallet) => {
-    if (retirando) return
-    setRetirando(p.id)
-    const r = await retirarPallet({ id: p.id, ...(registra && { registra }) })
-    setRetirando(null)
-    if (!r.ok && r.codigo === 'NO_AUTORIZADO' && modo.modo === 'encargada') return modo.olvidar()
-    setError(r.ok ? null : r.texto)
     cargar()
   }
 
@@ -129,15 +118,7 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
             <li key={p.id}>
               <span className="pallets-dato">{`Nº ${p.numero} · ${p.unidades.toLocaleString('es-UY')} u`}</span>
               <span className="apagado">{`Declarado ${hora(p.declarado_at)}`}</span>
-              <span className={p.retirado_at ? 'apagado' : 'pallets-pendiente'}>
-                {p.retirado_at ? `Retirado ${hora(p.retirado_at)}` : 'Pendiente'}
-              </span>
               <span className="pallets-acciones">
-                {!p.retirado_at && (
-                  <button type="button" className="boton-mini" disabled={!habilitado || retirando === p.id} onClick={() => void retirar(p)}>
-                    Retirado
-                  </button>
-                )}
                 {esAdmin &&
                   (editando === p.id ? (
                     <>

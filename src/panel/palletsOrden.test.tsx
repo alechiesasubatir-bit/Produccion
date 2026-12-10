@@ -4,9 +4,9 @@ import type { FilaFlujo } from '../domain/flujo'
 import { ModoPanelProvider } from './modo'
 import { PalletsOrden } from './PalletsOrden'
 
-const m = vi.hoisted(() => ({ pallets: vi.fn(), declarar: vi.fn(), retirar: vi.fn(), editar: vi.fn(), guardar: vi.fn() }))
+const m = vi.hoisted(() => ({ pallets: vi.fn(), declarar: vi.fn(), editar: vi.fn(), guardar: vi.fn() }))
 vi.mock('./datosPallets', () => ({ palletsDe: m.pallets }))
-vi.mock('../lib/acciones', () => ({ declararPallet: m.declarar, retirarPallet: m.retirar, editarPallet: m.editar }))
+vi.mock('../lib/acciones', () => ({ declararPallet: m.declarar, editarPallet: m.editar }))
 vi.mock('./etiquetaPallet', () => ({ guardarEtiquetaPallet: m.guardar }))
 
 const fila = (over: Partial<FilaFlujo> = {}) =>
@@ -30,7 +30,6 @@ describe('PalletsOrden (039)', () => {
     vi.clearAllMocks()
     m.pallets.mockResolvedValue([])
     m.declarar.mockResolvedValue({ ok: true, id: 'P9', numero: 1, suma: 120, cantidadOrden: 200, declaradoAt: '2026-12-09T13:05:00Z' })
-    m.retirar.mockResolvedValue({ ok: true })
     m.editar.mockResolvedValue({ ok: true })
     m.guardar.mockResolvedValue(undefined)
   })
@@ -66,15 +65,13 @@ describe('PalletsOrden (039)', () => {
     expect(m.declarar).toHaveBeenCalledWith({ entidad: 'envasado', id: 'V1', unidades: 10, registra: 'E4' })
   })
 
-  it('lista los pallets: retirar, editar (admin) y guardar de nuevo la etiqueta', async () => {
+  it('lista los pallets sin Retirado ni Pendiente (041): editar (admin) y guardar de nuevo la etiqueta', async () => {
     m.pallets.mockResolvedValue([pallet(), pallet({ id: 'P2', numero: 2, unidades: 80, retirado_at: '2026-12-09T15:00:00Z' })])
     await montar()
     const filas = screen.getAllByRole('listitem')
     expect(within(filas[0]).getByText(/Nº 1 · 120 u/)).toBeInTheDocument()
-    expect(within(filas[1]).getByText(/Retirado/)).toBeInTheDocument()
-    expect(within(filas[1]).queryByRole('button', { name: 'Retirado' })).toBeNull()
-    await act(async () => fireEvent.click(within(filas[0]).getByRole('button', { name: 'Retirado' })))
-    expect(m.retirar).toHaveBeenCalledWith({ id: 'P1' })
+    expect(screen.queryByText(/Retirado|Pendiente/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Retirado' })).toBeNull()
     fireEvent.click(within(filas[1]).getByRole('button', { name: 'Editar unidades' }))
     fireEvent.change(within(filas[1]).getByLabelText('Unidades del pallet 2'), { target: { value: '90' } })
     await act(async () => fireEvent.click(within(filas[1]).getByRole('button', { name: 'Guardar' })))
@@ -93,32 +90,6 @@ describe('PalletsOrden · detalles (039)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     m.guardar.mockResolvedValue(undefined)
-  })
-
-  it('«Retirado» no se manda dos veces con un doble toque', async () => {
-    m.pallets.mockResolvedValue([pallet()])
-    let soltar: (v: unknown) => void = () => {}
-    m.retirar.mockImplementation(() => new Promise((res) => (soltar = res)))
-    await montar()
-    const boton = screen.getByRole('button', { name: 'Retirado' })
-    fireEvent.click(boton)
-    fireEvent.click(boton)
-    expect(m.retirar).toHaveBeenCalledTimes(1)
-    await act(async () => soltar({ ok: true }))
-  })
-
-  it('si la encargada ya no está habilitada al retirar, vuelve a pedir quién es', async () => {
-    m.pallets.mockResolvedValue([pallet()])
-    m.retirar.mockResolvedValue({ ok: false, codigo: 'NO_AUTORIZADO', texto: 'x' })
-    const olvidar = vi.fn()
-    render(
-      <ModoPanelProvider valor={{ modo: 'encargada', encargada: { empleado_id: 'E4', nombre: 'Marta' }, olvidar }}>
-        <PalletsOrden fila={fila()} habilitado />
-      </ModoPanelProvider>,
-    )
-    await act(async () => {})
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Retirado' })))
-    expect(olvidar).toHaveBeenCalled()
   })
 
   it('unidades fuera de rango: avisa sin llamar a la base', async () => {
