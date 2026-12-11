@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { accionPanel, borrarSobranteMerma, editarSobranteMerma, guardarArticulo, guardarConsumibles, registrarSobranteMerma, agregarMp, declararPallet, editarPallet, retirarPallet, borrarEnvasadosExcedidos, enviarParametros, quitarMp, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden, asignarEnEspera, quitarAsignacion } from './acciones'
+import { accionPanel, borrarSobranteMerma, declararMacrosoft, editarSobranteMerma, guardarArticulo, guardarConsumibles, registrarSobranteMerma, agregarMp, declararPallet, editarPallet, retirarPallet, borrarEnvasadosExcedidos, enviarParametros, quitarMp, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden, asignarEnEspera, quitarAsignacion } from './acciones'
 
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ db: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -365,6 +365,16 @@ describe('sobrante y merma (042)', () => {
     expect(rpc).toHaveBeenLastCalledWith('editar_sobrante_merma', { p_id: 'S1', p_unidades: 10 })
     await borrarSobranteMerma('S1')
     expect(rpc).toHaveBeenLastCalledWith('borrar_sobrante_merma', { p_id: 'S1' })
+  })
+
+  it('declarar a Macrosoft', async () => {
+    rpc.mockResolvedValue({ data: { ok: true, id: 'D1', archivo: 'STOCK_11-12-2026_EGRESO.txt', contenido: '212205,-3' }, error: null })
+    expect(await declararMacrosoft({ tipo: 'merma', ids: ['S1', 'S2'] })).toEqual({
+      ok: true, id: 'D1', archivo: 'STOCK_11-12-2026_EGRESO.txt', contenido: '212205,-3',
+    })
+    expect(rpc).toHaveBeenLastCalledWith('declarar_macrosoft', { p_tipo: 'merma', p_ids: ['S1', 'S2'] })
+    rpc.mockResolvedValue({ data: { ok: false, codigo: 'NO_DISPONIBLE', detalle: null }, error: null })
+    expect(await declararMacrosoft({ tipo: 'sobrante', ids: ['S3'] })).toMatchObject({ ok: false, codigo: 'NO_DISPONIBLE' })
   })
 
   it('guardar artículo y consumibles', async () => {

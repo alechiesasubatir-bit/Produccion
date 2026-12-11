@@ -1,3 +1,4 @@
+import { ModoPanelProvider } from '../modo'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -57,10 +58,39 @@ describe('Historial · Pallets', () => {
     await montar()
     const grupos = screen.getAllByRole('group')
     expect(within(grupos[0]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Tabla', 'Mes', 'Semana'])
-    expect(within(grupos[1]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Comprobante de Producción', 'Pallets'])
+    expect(within(grupos[1]).getAllByRole('button').map((b) => b.textContent).slice(0, 2)).toEqual(['Comprobante de Producción', 'Pallets'])
     fireEvent.click(screen.getByRole('button', { name: 'Pallets' }))
     fireEvent.change(screen.getByLabelText(/Buscar/), { target: { value: '18015' } })
     expect(screen.getByText(/^pallets \d{4}-\d{2}-\d{2} \d{4}-\d{2}-\d{2} «18015»$/)).toBeInTheDocument()
+  })
+})
+
+vi.mock('./MermaSobrante', () => ({
+  MermaSobrante: (p: { rango: { desde: string; hasta: string } }) => <p>{`macrosoft ${p.rango.desde} ${p.rango.hasta}`}</p>,
+}))
+
+describe('Historial · Merma / Sobrante (050)', () => {
+  it('el admin lo ve a la derecha de Pallets y lo abre con el rango', async () => {
+    m.cargar.mockResolvedValue([])
+    await montar()
+    const grupos = screen.getAllByRole('group')
+    expect(within(grupos[1]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Comprobante de Producción', 'Pallets', 'Merma / Sobrante'])
+    fireEvent.click(screen.getByRole('button', { name: 'Merma / Sobrante' }))
+    expect(screen.getByText(/^macrosoft \d{4}-\d{2}-\d{2} \d{4}-\d{2}-\d{2}$/)).toBeInTheDocument()
+  })
+
+  it('la encargada no lo ve', async () => {
+    m.cargar.mockResolvedValue([])
+    render(
+      <ModoPanelProvider valor={{ modo: 'encargada', encargada: { empleado_id: 'E4', nombre: 'Marta' }, olvidar: () => {} }}>
+        <MemoryRouter>
+          <Historial />
+        </MemoryRouter>
+      </ModoPanelProvider>,
+    )
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'Merma / Sobrante' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pallets' })).toBeInTheDocument()
   })
 })
 

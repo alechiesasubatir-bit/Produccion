@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { buscarArticulos, sugerirArticulos, type Articulo, type TipoSM } from '../domain/sobranteMerma'
+import { buscarArticulos, sugerirArticulos, type Articulo, type Diferencia, type TipoSM } from '../domain/sobranteMerma'
 import type { Resultado } from '../lib/acciones'
 import './CargaSobranteMerma.css'
 
@@ -15,6 +15,7 @@ export function CargaSobranteMerma({
   onGuardar,
   onCancelar,
   textoCancelar = 'Cancelar',
+  diferencia,
 }: {
   tipo: TipoSM
   /** P. ej. «Pino Silvestre · lote 18015». */
@@ -29,6 +30,8 @@ export function CargaSobranteMerma({
   onCancelar: () => void
   /** «Ahora no» al finalizar. */
   textoCancelar?: string
+  /** (045) Lo que falta cubrir: se muestra arriba y se va descontando con lo que se escribe. */
+  diferencia?: Diferencia
 }) {
   const sugeridos = useMemo(() => sugerirArticulos(articulos, codigoOrden), [articulos, codigoOrden])
   const [lista, setLista] = useState<Articulo[]>(sugeridos)
@@ -49,6 +52,13 @@ export function CargaSobranteMerma({
     setBuscando(false)
     setTexto('')
   }
+
+  // lo escrito, en litros/kg con el contenido de cada artículo (sin contenido no se puede medir: no cuenta)
+  const cubierto = lista.reduce((s, a) => {
+    const v = (valores[a.codigo] ?? '').trim()
+    return /^\d+$/.test(v) && a.contenido ? s + Number(v) * a.contenido : s
+  }, 0)
+  const ordenArt = codigoOrden ? articulos.find((a) => a.codigo === codigoOrden) : undefined
 
   async function guardar() {
     if (enCurso.current) return
@@ -80,6 +90,7 @@ export function CargaSobranteMerma({
             ? 'Unidades de más que se envasaron, por presentación.'
             : 'Unidades que faltaron, por presentación.'}
         </p>
+        {diferencia && <CuantoFalta diferencia={diferencia} orden={ordenArt} cubierto={cubierto} />}
       </header>
       {lista.length > 0 && (
         <ul className="csm-lista">
@@ -150,5 +161,21 @@ export function CargaSobranteMerma({
         </button>
       </div>
     </div>
+  )
+}
+
+const cantidad = (n: number) => n.toLocaleString('es-UY', { maximumFractionDigits: 3 })
+
+/** «Faltan 15 L (3 u de 5 L)» y, a medida que se escribe, «Quedan 5 L» o «Cubierto». */
+function CuantoFalta({ diferencia, orden, cubierto }: { diferencia: Diferencia; orden?: Articulo; cubierto: number }) {
+  const { litros, unidad } = diferencia
+  const u = orden?.contenido ? Math.round((litros / orden.contenido) * 1000) / 1000 : null
+  const enUnidades = u !== null && Number.isInteger(u) && orden?.contenido ? ` (${u} u de ${cantidad(orden.contenido)} ${unidad})` : ''
+  const quedan = Math.round((litros - cubierto) * 1000) / 1000
+  return (
+    <p className="csm-cuanto">
+      <strong>{`${diferencia.tipo === 'sobrante' ? 'Sobran' : 'Faltan'} ${cantidad(litros)} ${unidad}${enUnidades}`}</strong>
+      <span className={quedan > 0 ? 'csm-quedan' : 'csm-cubierto'}>{quedan > 0 ? `Quedan ${cantidad(quedan)} ${unidad}` : 'Cubierto'}</span>
+    </p>
   )
 }

@@ -365,3 +365,91 @@ th[aria-sort='descending'] .th-orden::after {
 .pallets-detalle {
   width: 100%;
 }
+
+/* Historial › Merma / Sobrante (050): dos columnas de pendientes y, abajo, lo declarado a Macrosoft */
+.macrosoft {
+  display: grid;
+  gap: 20px;
+}
+
+.macrosoft-columnas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.macrosoft-columna {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--linea-2);
+  border-radius: 10px;
+}
+
+.macrosoft-columna h2,
+.macrosoft-declarados h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+/* .sm-merma pinta el texto de rojo: en la columna, solo el título */
+.macrosoft-columna.sm-merma {
+  color: inherit;
+}
+
+.macrosoft-columna.sm-merma h2 {
+  color: var(--mal);
+}
+
+.macrosoft-todo {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+}
+
+.macrosoft-lista {
+  display: grid;
+  max-height: 55vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.macrosoft-lista li {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  gap: 2px 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-top: 1px solid var(--linea-2);
+}
+
+.macrosoft-orden {
+  grid-column: 3 / 5;
+  color: var(--tinta-2);
+  font-size: 13px;
+}
+
+.macrosoft-codigo {
+  grid-column: 2;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.macrosoft-u {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.macrosoft-columna > .boton {
+  justify-self: start;
+}
+
+.macrosoft-declarados {
+  display: grid;
+  gap: 10px;
+}

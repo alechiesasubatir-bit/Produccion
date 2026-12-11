@@ -46,6 +46,8 @@ export type CodigoError =
   | 'SIN_ORDENES'
   | 'SIN_OPERARIAS'
   | 'NO_ASIGNADA'
+  | 'YA_DECLARADO'
+  | 'NO_DISPONIBLE'
   | 'RED'
   | 'DESCONOCIDO'
 
@@ -104,6 +106,8 @@ const TEXTOS: Record<CodigoError, (detalle: string | null) => string> = {
   SIN_PAUSA_GENERAL: () => 'No hay ninguna pausa general en curso.',
   SIN_ORDENES: () => 'No hay órdenes en marcha para pausar.',
   SIN_OPERARIAS: (d) => `Cada orden que se reanuda necesita al menos una operaria${d ? ` (${d})` : ''}.`,
+  YA_DECLARADO: () => 'Ya está declarado a Macrosoft.',
+  NO_DISPONIBLE: () => 'Algún renglón ya no está pendiente; se actualizó la lista.',
   NO_ASIGNADA: (d) => `Esta orden espera a ${d ?? 'otras operarias'}: iniciala con ellas o cambiá la asignación.`,
   RED: () => 'Sin conexión. Revisá el WiFi.',
   DESCONOCIDO: () => 'Algo salió mal. Avisá a la encargada.',

@@ -28,6 +28,8 @@ import { Chip } from '../../ui/Chip'
 import { Calendario, tituloRango } from './Calendario'
 import { Comprobantes } from './Comprobantes'
 import { PalletsHistorial } from './PalletsHistorial'
+import { MermaSobrante } from './MermaSobrante'
+import { useModoPanel } from '../modo'
 import { FichaOrden } from './FichaOrden'
 import { cargarHistorial } from './datosHistorial'
 import { renglonesDeOrdenes } from '../datosArticulos'
@@ -35,7 +37,7 @@ import { modoDemo } from '../../lib/modoDemo'
 import { resumenLote, type RenglonSM } from '../../domain/sobranteMerma'
 import { SelectorRango } from './SelectorRango'
 
-type Vista = 'tabla' | 'mes' | 'semana' | 'comprobantes' | 'pallets'
+type Vista = 'tabla' | 'mes' | 'semana' | 'comprobantes' | 'pallets' | 'macrosoft'
 
 const TIPOS: Record<Entidad, string> = { fabricacion: 'Fabricación', envasado: 'Envasado', fraccionado: 'Fraccionado' }
 const ESTADOS = ['cola', 'fabricando', 'pausada', 'en_control', 'para_envasar', 'finalizada', 'activo', 'pausado', 'finalizado', 'cancelada', 'cancelado']
@@ -153,6 +155,7 @@ export function Historial() {
   const navegar = useNavigate()
   const [rango, setRango] = useState<Rango>(() => rangoDe('mes', hoyMontevideo()))
   const [vista, setVista] = useState<Vista>('tabla')
+  const esAdmin = useModoPanel().modo === 'admin'
   const [filas, setFilas] = useState<FilaHistorial[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -260,9 +263,9 @@ export function Historial() {
         </div>
         {/* aparte, a la derecha: los documentos del período */}
         <div className="segmentos segmentos-aparte" role="group" aria-label="Documentos">
-          {(['comprobantes', 'pallets'] as const).map((v) => (
+          {(esAdmin ? (['comprobantes', 'pallets', 'macrosoft'] as const) : (['comprobantes', 'pallets'] as const)).map((v) => (
             <button key={v} type="button" className="segmento" aria-pressed={vista === v} onClick={() => cambiarVista(v)}>
-              {v === 'comprobantes' ? 'Comprobante de Producción' : 'Pallets'}
+              {v === 'comprobantes' ? 'Comprobante de Producción' : v === 'pallets' ? 'Pallets' : 'Merma / Sobrante'}
             </button>
           ))}
         </div>
@@ -272,7 +275,7 @@ export function Historial() {
       </div>
 
       <div className="filtros">
-        {vista === 'tabla' || vista === 'comprobantes' || vista === 'pallets' ? (
+        {vista === 'tabla' || vista === 'comprobantes' || vista === 'pallets' || vista === 'macrosoft' ? (
           <SelectorRango rango={rango} onCambiar={setRango} />
         ) : (
           <div className="navegador-periodo">
@@ -323,6 +326,8 @@ export function Historial() {
         <Comprobantes rango={rango} texto={texto} />
       ) : vista === 'pallets' ? (
         <PalletsHistorial rango={rango} texto={texto} />
+      ) : vista === 'macrosoft' ? (
+        esAdmin && <MermaSobrante rango={rango} />
       ) : vista === 'tabla' ? (
         <div className="tabla-scroll">
           <table className="tabla tabla-densa">

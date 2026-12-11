@@ -16,7 +16,6 @@ import { Flujo } from './Flujo'
 import { Historial } from './historial/Historial'
 import { Kpis } from './kpis/Kpis'
 import { Monitor } from './monitor/Monitor'
-import { PreguntaSobranteProvider } from './PreguntaSobrante'
 import { ModoPanelProvider, type ModoPanel } from './modo'
 import { BotonPausaGeneral, FranjaPausa } from './PausaGeneral'
 import { QuienSoy } from './QuienSoy'
@@ -94,7 +93,6 @@ export function PanelApp({
 
   return (
     <ModoPanelProvider valor={modo}>
-      <PreguntaSobranteProvider>
       <div className={`app panel${demo ? ' es-demo' : ''}`}>
         <header className="encabezado" ref={encabezado}>
           <div className="marca">
@@ -174,7 +172,6 @@ export function PanelApp({
           </Routes>
         </main>
       </div>
-      </PreguntaSobranteProvider>
     </ModoPanelProvider>
   )
 }

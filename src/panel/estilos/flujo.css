@@ -1080,3 +1080,10 @@
   color: var(--tinta-2);
   font-weight: 600;
 }
+
+/* renglón ya declarado a Macrosoft (050): no se corrige ni se borra */
+.sm-declarado {
+  color: var(--tinta-2);
+  font-size: 12px;
+  font-weight: 600;
+}

@@ -426,8 +426,23 @@ export type Database = {
           cargado_por: Uuid | null
           cargado_empleado: Uuid | null
           cargado_at: Ts
+          declaracion_id: Uuid | null
         },
-        'id' | 'consumibles' | 'cargado_por' | 'cargado_empleado' | 'cargado_at'
+        'id' | 'consumibles' | 'cargado_por' | 'cargado_empleado' | 'cargado_at' | 'declaracion_id'
+      >
+      // TXT de merma (egreso) o sobrante (ingreso) declarado a Macrosoft (050).
+      declaraciones_macrosoft: Tabla<
+        {
+          id: Uuid
+          tipo: 'merma' | 'sobrante'
+          declarado_at: Ts
+          declarado_por: Uuid | null
+          declarado_email: string | null
+          archivo: string
+          contenido: string
+          renglones: number
+        },
+        'id' | 'declarado_at' | 'declarado_por' | 'declarado_email'
       >
       // Firmas de las personas habilitadas para liberar (037): usuario del panel o encargada.
       firmas: Tabla<
@@ -700,6 +715,7 @@ export type Database = {
       drive_listo: { Args: { p_id: Uuid; p_version: number; p_drive_id: string; p_url: string }; Returns: Json }
       drive_fallo: { Args: { p_id: Uuid; p_error: string }; Returns: Json }
       drive_reintentar: { Args: { p_id: Uuid }; Returns: Json }
+      declarar_macrosoft: { Args: { p_tipo: string; p_ids: Uuid[] }; Returns: Json }
       asignar_en_espera: {
         Args: { p_entidad: string; p_id: Uuid; p_empleados: Uuid[]; p_registra?: Uuid }
         Returns: Json

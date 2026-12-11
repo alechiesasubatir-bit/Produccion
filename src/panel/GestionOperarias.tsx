@@ -13,7 +13,6 @@ import { cargarCandidatas } from './datosFlujo'
 import { Modal } from './Modal'
 import { SobranteAlFinalizar } from './SobranteAlFinalizar'
 import { useModoPanel } from './modo'
-import { usePreguntarSobrante } from './preguntaSobranteContexto'
 import '../planta/planta.css'
 
 export type OrdenEnvasable = {
@@ -38,7 +37,6 @@ type Paso =
       ocupadas?: boolean
     }
   | { tipo: 'cantidad'; que: 'sacar' | 'finalizar'; personas: OperariaEnOrden[] }
-  | { tipo: 'sobrante' }
   // (045) lo declarado no coincide con el PDF: falta cargar la diferencia antes de finalizar
   | { tipo: 'diferencia'; dif: Diferencia; empleadoId: string; cantidades: Cantidad[] }
 
@@ -67,7 +65,6 @@ export function useGestionOperarias({
   permitirEspera?: boolean
 }): { ejecutar: (a: AccionOperarias) => Promise<void>; sumarA: (empleadoId: string) => Promise<void>; aviso: string | null; abierto: boolean; dialogos: ReactNode } {
   const modo = useModoPanel()
-  const preguntarSobrante = usePreguntarSobrante()
   const registra = modo.modo === 'encargada' ? modo.encargada.empleado_id : undefined
   const [paso, setPaso] = useState<Paso | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -165,27 +162,23 @@ export function useGestionOperarias({
   }
 
   // finalizar: si la base pide la diferencia (045), se carga y se vuelve a finalizar con las mismas cantidades
-  const finalizarCon = async (empleadoId: string, cantidades: Cantidad[], trasDiferencia: boolean) => {
+  const finalizarCon = async (empleadoId: string, cantidades: Cantidad[]) => {
     const r = await llamar('finalizar', empleadoId, cantidades)
     const dif = !r.ok && r.codigo === 'DIFERENCIA_SIN_DECLARAR' ? leerDiferencia(r.detalle) : null
     if (dif) return setPaso({ tipo: 'diferencia', dif, empleadoId, cantidades })
     terminar(r)
-    // al finalizar, «¿Sobró o faltó producto?» (042); no si ya se cargó la diferencia
-    // (en el panel la pregunta va al proveedor: este detalle se desmonta al pasar la orden a Terminadas)
-    if (!r.ok || trasDiferencia) return
-    if (preguntarSobrante) preguntarSobrante({ entidad: orden.entidad, id: orden.id, titulo: orden.titulo ?? '' })
-    else setPaso({ tipo: 'sobrante' })
+    // ya no se pregunta «¿Sobró o faltó?»: si lo declarado no coincide con el PDF, la base pide la diferencia
   }
 
   const confirmarCantidades = async (p: Extract<Paso, { tipo: 'cantidad' }>, cantidades: Cantidad[]) => {
     setPaso(null)
-    if (p.que === 'finalizar') return finalizarCon(p.personas[0].empleado_id, cantidades, false)
+    if (p.que === 'finalizar') return finalizarCon(p.personas[0].empleado_id, cantidades)
     terminar(await llamar('salir', p.personas[0].empleado_id, cantidades))
   }
 
   const cerrarDiferencia = (p: Extract<Paso, { tipo: 'diferencia' }>, guardado: boolean) => {
     setPaso(null)
-    if (guardado) return void finalizarCon(p.empleadoId, p.cantidades, true)
+    if (guardado) return void finalizarCon(p.empleadoId, p.cantidades)
     setAviso(textoDiferencia(p.dif))
   }
 
@@ -225,18 +218,6 @@ export function useGestionOperarias({
             diferencia={paso.dif}
             onNoAutorizado={() => modo.modo === 'encargada' && modo.olvidar()}
             onFin={(guardado) => cerrarDiferencia(paso, guardado)}
-          />
-        </Modal>
-      )}
-      {paso.tipo === 'sobrante' && (
-        <Modal clase="modal-declarar" onCerrar={() => setPaso(null)}>
-          <SobranteAlFinalizar
-            entidad={orden.entidad}
-            id={orden.id}
-            titulo={orden.titulo ?? ''}
-            registra={registra}
-            onNoAutorizado={() => modo.modo === 'encargada' && modo.olvidar()}
-            onFin={() => setPaso(null)}
           />
         </Modal>
       )}

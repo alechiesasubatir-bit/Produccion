@@ -11,6 +11,7 @@ import { useModoPanel } from './modo'
 const CARGABLE = ['activo', 'pausado', 'finalizado']
 const hora = (iso: string) =>
   new Date(iso).toLocaleString('es-UY', { timeZone: 'America/Montevideo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+const dia = (iso: string) => new Date(iso).toLocaleDateString('es-UY', { timeZone: 'America/Montevideo', day: '2-digit', month: '2-digit' })
 const entero = (t: string): number | null => (/^\d+$/.test(t.trim()) && Number(t) > 0 && Number(t) <= 2_147_483_647 ? Number(t) : null)
 
 type Catalogo = { articulos: Articulo[]; con: Set<string>; codigo: string | null }
@@ -164,7 +165,11 @@ export function SobranteMermaOrden({ fila, habilitado }: { fila: FilaFlujo; habi
               </span>
               <span className="apagado">{hora(s.cargado_at)}</span>
               {s.consumibles === null && <span className="sm-falta">Falta consumible</span>}
-              {esAdmin && (
+              {s.declaracion_id ? (
+                <span className="sm-declarado">
+                  {s.declarado_at ? `Declarado a Macrosoft el ${dia(s.declarado_at)}` : 'Declarado a Macrosoft'}
+                </span>
+              ) : esAdmin && (
                 <span className="pallets-acciones">
                   {editando === s.id ? (
                     <>

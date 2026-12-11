@@ -105,3 +105,22 @@ button.csm-sin {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* (045) cuánto hay que cubrir y cuánto queda */
+.csm-cuanto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin: 6px 0 0;
+}
+
+.csm-quedan {
+  color: var(--senal);
+  font-weight: 600;
+}
+
+.csm-cubierto {
+  color: var(--verde-arranque-700);
+  font-weight: 600;
+}

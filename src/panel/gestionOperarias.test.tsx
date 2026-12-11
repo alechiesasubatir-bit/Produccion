@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OperariaEnOrden } from '../domain/participaciones'
 import { useState } from 'react'
 import { useGestionOperarias } from './GestionOperarias'
-import { PreguntaSobranteProvider } from './PreguntaSobrante'
 
 const m = vi.hoisted(() => ({ accionPorOperaria: vi.fn(), cargarCandidatas: vi.fn() }))
 
@@ -73,7 +72,7 @@ describe('useGestionOperarias: sacar con la lectura de las activas caída', () =
   })
 })
 
-describe('useGestionOperarias: sobrante o merma al finalizar (042)', () => {
+describe('useGestionOperarias: al finalizar ya no pregunta «¿Sobró o faltó?»', () => {
   beforeEach(() => {
     m.accionPorOperaria.mockReset()
   })
@@ -83,9 +82,7 @@ describe('useGestionOperarias: sobrante o merma al finalizar (042)', () => {
   function Panel() {
     const [visible, setVisible] = useState(true)
     return (
-      <PreguntaSobranteProvider>
-        {visible && <Prueba activas={async () => [ana]} onCambio={() => setVisible(false)} />}
-      </PreguntaSobranteProvider>
+      <>{visible && <Prueba activas={async () => [ana]} onCambio={() => setVisible(false)} />}</>
     )
   }
 
@@ -97,11 +94,10 @@ describe('useGestionOperarias: sobrante o merma al finalizar (042)', () => {
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar' })))
   }
 
-  it('finalizar ok abre la pregunta aunque el detalle se desmonte, y se cierra al terminar', async () => {
+  it('finalizar ok cierra sin preguntar: la diferencia ya la pide la base (045)', async () => {
     await finalizar(true)
     expect(m.accionPorOperaria).toHaveBeenCalledWith(expect.objectContaining({ accion: 'finalizar' }))
     expect(screen.queryByRole('button', { name: 'Finalizar' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Pregunta envasado v1 Pino · lote 18015 -' }))
     expect(screen.queryByRole('button', { name: /^Pregunta/ })).toBeNull()
   })
 
@@ -125,9 +121,7 @@ describe('useGestionOperarias: lo declarado no coincide con el PDF (045)', () =>
   function Panel() {
     const [visible, setVisible] = useState(true)
     return (
-      <PreguntaSobranteProvider>
-        {visible && <Prueba activas={async () => [ana]} onCambio={() => setVisible(false)} />}
-      </PreguntaSobranteProvider>
+      <>{visible && <Prueba activas={async () => [ana]} onCambio={() => setVisible(false)} />}</>
     )
   }
 

@@ -52,6 +52,24 @@ describe('SobranteMermaOrden (042)', () => {
     m.guardarConsumibles.mockResolvedValue({ ok: true, completados: 1 })
   })
 
+  it('un renglón declarado a Macrosoft (050) dice cuándo y no se corrige ni se borra', async () => {
+    m.renglones.mockResolvedValue([
+      renglon({ declaracion_id: 'D1', declarado_at: '2026-12-11T13:00:00Z' }),
+      renglon({ id: 'S2', declaracion_id: null, declarado_at: null }),
+      renglon({ id: 'S3', declaracion_id: 'D2', declarado_at: null }),
+    ])
+    await montar()
+    const filas = screen.getAllByRole('listitem')
+    expect(within(filas[0]).getByText('Declarado a Macrosoft el 11/12')).toBeInTheDocument()
+    expect(within(filas[0]).queryByRole('button', { name: 'Corregir' })).not.toBeInTheDocument()
+    expect(within(filas[0]).queryByRole('button', { name: 'Borrar' })).not.toBeInTheDocument()
+    expect(within(filas[1]).getByRole('button', { name: 'Corregir' })).toBeInTheDocument()
+    expect(within(filas[1]).getByRole('button', { name: 'Borrar' })).toBeInTheDocument()
+    expect(within(filas[1]).queryByText(/Declarado a Macrosoft/)).not.toBeInTheDocument()
+    expect(within(filas[2]).getByText('Declarado a Macrosoft')).toBeInTheDocument()
+    expect(within(filas[2]).queryByRole('button', { name: 'Corregir' })).not.toBeInTheDocument()
+  })
+
   it('lista los renglones y marca los que no tienen consumibles', async () => {
     m.renglones.mockResolvedValue([renglon(), renglon({ id: 'S2', tipo: 'merma', articulo_codigo: '212507', descripcion: 'Pino x 1.5 L', unidades: 3, consumibles: null })])
     await montar()

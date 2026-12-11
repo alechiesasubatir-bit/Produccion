@@ -30,6 +30,9 @@ export type RenglonSM = {
   cargado_at: string
   cargado_por: string | null
   cargado_empleado: string | null
+  /** Declarado a Macrosoft (050); la fecha solo la ve el panel. */
+  declaracion_id?: string | null
+  declarado_at?: string | null
 }
 
 /** «Pino Silvestre x 5 L · lote 18015»: lo que se muestra arriba de la carga. */

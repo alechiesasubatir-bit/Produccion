@@ -121,3 +121,26 @@ describe('CargaSobranteMerma', () => {
     expect(screen.getByRole('alert').textContent).toBe('No tenés permiso.')
   })
 })
+
+describe('CargaSobranteMerma: cuánto hay que cubrir (045)', () => {
+  it('merma: dice cuánto falta en litros y unidades de la orden, y va descontando lo cargado', () => {
+    montar({ tipo: 'merma', diferencia: { tipo: 'merma', litros: 15, unidad: 'L' } })
+    expect(screen.getByText('Faltan 15 L (3 u de 5 L)')).toBeInTheDocument()
+    expect(screen.getByText('Quedan 15 L')).toBeInTheDocument()
+    fireEvent.change(unidades('Pino Silvestre x 5 L'), { target: { value: '2' } })
+    expect(screen.getByText('Quedan 5 L')).toBeInTheDocument()
+    fireEvent.change(unidades('Pino Silvestre x 1.5 L'), { target: { value: '4' } })
+    expect(screen.getByText('Cubierto')).toBeInTheDocument()
+  })
+
+  it('sobrante en kilos con decimales; sin unidades exactas de la orden no las muestra', () => {
+    montar({ diferencia: { tipo: 'sobrante', litros: 7.5, unidad: 'kg' }, codigoOrden: '212510' })
+    expect(screen.getByText('Sobran 7,5 kg')).toBeInTheDocument()
+  })
+
+  it('sin diferencia no muestra cantidades', () => {
+    montar()
+    expect(screen.queryByText(/^(Quedan|Cubierto|Sobran \d|Faltan \d)/)).toBeNull()
+  })
+})
+

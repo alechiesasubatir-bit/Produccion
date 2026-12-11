@@ -6,6 +6,10 @@ describe('mensajeError', () => {
   it('ROL_NO_PERMITIDO', () => {
     expect(mensajeError({ codigo: 'ROL_NO_PERMITIDO' }).texto).toBe('Eso no se puede hacer desde acá.')
   })
+  it('declarar a Macrosoft (050)', () => {
+    expect(mensajeError({ codigo: 'YA_DECLARADO' }).texto).toBe('Ya está declarado a Macrosoft.')
+    expect(mensajeError({ codigo: 'NO_DISPONIBLE' }).texto).toBe('Algún renglón ya no está pendiente; se actualizó la lista.')
+  })
   it('PIN incorrecto', () => {
     expect(mensajeError({ message: 'PIN_INCORRECTO' })).toEqual({
       codigo: 'PIN_INCORRECTO',

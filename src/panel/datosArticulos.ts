@@ -42,12 +42,14 @@ export async function codigoDeOrden(entidad: 'envasado' | 'fraccionado', id: str
 export async function renglonesDe(entidad: 'envasado' | 'fraccionado', id: string): Promise<RenglonSM[]> {
   const { data, error } = await db
     .from('sobrantes_mermas')
-    .select('*')
+    .select('*, declaraciones_macrosoft(declarado_at)')
     .eq('entidad', entidad)
     .eq('entidad_id', id)
     .order('cargado_at')
   if (error) throw error
-  return (data ?? []) as unknown as RenglonSM[]
+  // la fecha de la declaración (050) viene anidada; la encargada no la lee (RLS) y queda null
+  type Fila = RenglonSM & { declaraciones_macrosoft?: { declarado_at: string } | null }
+  return ((data ?? []) as unknown as Fila[]).map(({ declaraciones_macrosoft: d, ...r }) => ({ ...r, declarado_at: d?.declarado_at ?? null }))
 }
 
 /** Renglones de varias órdenes (Historial y comprobante), en tandas de 100 ids. */

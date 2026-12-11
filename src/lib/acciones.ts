@@ -39,6 +39,7 @@ async function llamar(
     | 'registrar_sobrante_merma'
     | 'editar_sobrante_merma'
     | 'borrar_sobrante_merma'
+    | 'declarar_macrosoft'
     | 'guardar_articulo'
     | 'guardar_consumibles'
     | 'asignar_en_espera'
@@ -373,6 +374,14 @@ export async function registrarSobranteMerma(p: {
   })
   if (r && 'codigo' in r) return r
   return { ok: true, ids: ((r as unknown as { ids?: string[] }).ids ?? []) }
+}
+
+/** Declara renglones a Macrosoft (050): la base arma el TXT y los marca en la misma transacción. */
+export async function declararMacrosoft(p: { tipo: TipoSM; ids: string[] }): Promise<Resultado<{ id: string; archivo: string; contenido: string }>> {
+  const r = await llamar('declarar_macrosoft', { p_tipo: p.tipo, p_ids: p.ids })
+  if (r && 'codigo' in r) return r
+  const d = r as unknown as { id: string; archivo: string; contenido: string }
+  return { ok: true, id: d.id, archivo: d.archivo, contenido: d.contenido }
 }
 
 export async function editarSobranteMerma(p: { id: string; unidades: number }): Promise<Resultado> {

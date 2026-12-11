@@ -169,8 +169,8 @@ test('demo: envasado desde el PDF → tanque sugerido → crear → panel: asign
   const cuanto = page.getByRole('dialog').filter({ has: page.locator('.declarar-input') })
   await cuanto.locator('.declarar-input').fill('900')
   await cuanto.getByRole('button', { name: 'Confirmar' }).click()
-  // al finalizar el envasado pregunta si sobró o faltó producto (042), aunque el detalle ya se cerró
-  await page.getByRole('dialog', { name: '¿Sobró o faltó producto?' }).getByRole('button', { name: 'No', exact: true }).click()
+  // al finalizar ya no pregunta si sobró o faltó: la diferencia la pide la base (045)
+  await expect(page.getByRole('dialog', { name: '¿Sobró o faltó producto?' })).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('article', { name: /Limpiador Prueba x 1\.5 L/ })).toHaveCount(0)
 
