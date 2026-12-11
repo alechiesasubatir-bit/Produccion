@@ -31,7 +31,8 @@ export function ColumnaTanque({
   ancho: number
   cargadoEn: number
   elegido: boolean
-  onElegir: () => void
+  /** Sin esto el tanque es solo para mirar (tablet de fabricantes): no se puede tocar. */
+  onElegir?: () => void
   /** Sin esto no hay «Usar T-xx» (la encargada no crea órdenes). */
   onUsar?: () => void
 }) {
@@ -45,50 +46,56 @@ export function ColumnaTanque({
   const quedan =
     t.litros !== null && t.litros_restantes !== null && t.litros_restantes < t.litros ? `quedan ${litrosTexto(t.litros_restantes, unidadDeProducto(t.producto_tipo))}` : null
   const quienes = operarias.join(' · ')
+  const nombre = `Tanque ${t.codigo}: ${libre ? 'libre' : `${t.producto ?? 'sin producto'}, ${varianteEstado(t.estado).texto.toLowerCase()}`}`
+  const contenido = (
+    <>
+      <span className="col-tanque-dibujo">
+        <Tanque
+          estado={t.estado}
+          color={t.color ?? undefined}
+          tipo={t.producto_tipo}
+          ancho={ancho}
+          nivel={nivelTanque({ estado: t.estado, capacidad: t.capacidad_l, litros: t.litros, litrosRestantes: t.litros_restantes })}
+        />
+      </span>
+      <span className="col-tanque-caneria" aria-hidden="true" />
+      <span ref={datos} className="col-tanque-datos">
+        <span className="col-tanque-codigo">
+          <span className="mono">{t.codigo}</span> · {litrosTexto(Number(t.capacidad_l))}
+        </span>
+        <Chip estado={t.estado} clave={clave} />
+        {t.producto && (
+          <span className="col-tanque-producto" title={t.producto}>
+            {t.producto}
+          </span>
+        )}
+        {litros && <span className="col-tanque-litros mono">{litros}</span>}
+        {quedan && <span className="col-tanque-quedan mono">{quedan}</span>}
+        {quienes && (
+          <span className="col-tanque-operarias" title={quienes}>
+            {quienes}
+          </span>
+        )}
+        {orden && <Cronometro tarea={orden} cargadoEn={cargadoEn} />}
+        {etapas && <Etapas etapas={etapas} />}
+      </span>
+    </>
+  )
 
   return (
     <div
       className={`col-tanque${elegido ? ' elegido' : ''}`}
       style={{ '--producto': t.color ?? undefined } as CSSProperties}
     >
-      <button
-        type="button"
-        className="col-tanque-abrir"
-        aria-label={`Tanque ${t.codigo}: ${libre ? 'libre' : `${t.producto ?? 'sin producto'}, ${varianteEstado(t.estado).texto.toLowerCase()}`}`}
-        aria-pressed={elegido}
-        onClick={onElegir}
-      >
-        <span className="col-tanque-dibujo">
-          <Tanque
-            estado={t.estado}
-            color={t.color ?? undefined}
-            tipo={t.producto_tipo}
-            ancho={ancho}
-            nivel={nivelTanque({ estado: t.estado, capacidad: t.capacidad_l, litros: t.litros, litrosRestantes: t.litros_restantes })}
-          />
-        </span>
-        <span className="col-tanque-caneria" aria-hidden="true" />
-        <span ref={datos} className="col-tanque-datos">
-          <span className="col-tanque-codigo">
-            <span className="mono">{t.codigo}</span> · {litrosTexto(Number(t.capacidad_l))}
-          </span>
-          <Chip estado={t.estado} clave={clave} />
-          {t.producto && (
-            <span className="col-tanque-producto" title={t.producto}>
-              {t.producto}
-            </span>
-          )}
-          {litros && <span className="col-tanque-litros mono">{litros}</span>}
-          {quedan && <span className="col-tanque-quedan mono">{quedan}</span>}
-          {quienes && (
-            <span className="col-tanque-operarias" title={quienes}>
-              {quienes}
-            </span>
-          )}
-          {orden && <Cronometro tarea={orden} cargadoEn={cargadoEn} />}
-          {etapas && <Etapas etapas={etapas} />}
-        </span>
-      </button>
+      {onElegir ? (
+        <button type="button" className="col-tanque-abrir" aria-label={nombre} aria-pressed={elegido} onClick={onElegir}>
+          {contenido}
+        </button>
+      ) : (
+        <div role="group" className="col-tanque-abrir solo-mirar" aria-label={nombre}>
+          {contenido}
+        </div>
+      )}
       {libre && onUsar && (
         <button type="button" className="boton boton-sec col-tanque-usar" onClick={onUsar}>
           Usar {t.codigo}

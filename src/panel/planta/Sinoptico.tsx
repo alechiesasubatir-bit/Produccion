@@ -21,7 +21,8 @@ export function Sinoptico({
   nombres: Map<string, string>
   cargadoEn: number
   elegido: string | null
-  onElegir: (id: string) => void
+  /** Sin esto los tanques son solo para mirar (tablet de fabricantes). */
+  onElegir?: (id: string) => void
   onUsar?: (id: string) => void
 }) {
   const capacidades = tanques.map((t) => Number(t.capacidad_l))
@@ -52,7 +53,7 @@ export function Sinoptico({
                 ancho={escala * anchoTanque(Number(t.capacidad_l), min, max)}
                 cargadoEn={cargadoEn}
                 elegido={elegido === t.tanque_id}
-                onElegir={() => onElegir(t.tanque_id)}
+                onElegir={onElegir && (() => onElegir(t.tanque_id))}
                 onUsar={onUsar && (() => onUsar(t.tanque_id))}
               />
             )

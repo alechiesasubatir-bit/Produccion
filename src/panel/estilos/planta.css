@@ -59,6 +59,11 @@ body:has(.franja-pausa) .tanques > .detalle-tanque {
   cursor: pointer;
 }
 
+/* tablet de fabricantes: solo para mirar, sin mano ni levantarse al pasar */
+.col-tanque-abrir.solo-mirar {
+  cursor: default;
+}
+
 .col-tanque-abrir:focus-visible {
   outline: 2px solid var(--foco);
   outline-offset: 2px;
@@ -120,7 +125,7 @@ body:has(.franja-pausa) .tanques > .detalle-tanque {
   transition: translate 0.25s var(--ease), box-shadow 0.25s var(--ease), border-color 0.2s var(--ease);
 }
 
-.col-tanque-abrir:hover .col-tanque-datos {
+.col-tanque-abrir:not(.solo-mirar):hover .col-tanque-datos {
   translate: 0 -3px;
   box-shadow: var(--sombra-levantada);
 }

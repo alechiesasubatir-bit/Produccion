@@ -128,3 +128,20 @@ test('un polvo muestra kg, no L, en lo fabricado y lo que queda', () => {
   expect(screen.getByText('300 kg')).toBeInTheDocument()
   expect(screen.getByText('quedan 120 kg')).toBeInTheDocument()
 })
+
+test('solo para mirar (tablet): sin onElegir ni onUsar no hay nada para tocar, pero se ven los datos', () => {
+  render(
+    <ColumnaTanque
+      tanque={tanque({ estado: 'envasando', producto: 'Detergente Clásico', fabricacion_id: 'f1', envasado_id: 'e1', litros: 1400, litros_restantes: 600 })}
+      orden={orden}
+      operarias={['Ana']}
+      ancho={60}
+      cargadoEn={Date.now()}
+      elegido={false}
+    />,
+  )
+  expect(screen.queryByRole('button')).toBeNull()
+  expect(screen.getByRole('group', { name: /Tanque T-03: Detergente Clásico/ })).toBeInTheDocument()
+  expect(screen.getByText('quedan 600 L')).toBeInTheDocument()
+  expect(screen.getByText('Ana')).toBeInTheDocument()
+})

@@ -12,6 +12,7 @@ import { useRealtime } from '../lib/useRealtime'
 import { Confirmacion } from './Confirmacion'
 import { MisTareas, type ParametrosEnviados } from './MisTareas'
 import { QuienTrabaja, type OperariaFila } from './QuienTrabaja'
+import { TanquesSoloMirar } from './TanquesSoloMirar'
 import { PulsoVivo } from '../ui/PulsoVivo'
 import './planta.css'
 
@@ -25,7 +26,7 @@ const cargarTareas = () =>
 const cargarEnviados = () =>
   fetchAll<ParametrosEnviados>((from, to) => db.from('parametros_enviados').select('*').order('fabricacion_id').range(from, to))
 
-type Pantalla = 'quien' | 'tareas' | 'confirmacion'
+type Pantalla = 'quien' | 'tareas' | 'confirmacion' | 'tanques'
 
 function Reloj() {
   const [ahora, setAhora] = useState(() => new Date())
@@ -166,7 +167,15 @@ export function PlantaApp({ embebida = false }: { embebida?: boolean } = {}) {
             {errorCarga}
           </p>
         )}
-        {pantalla === 'quien' && <QuienTrabaja operarias={operarias.datos} tareas={tareas.datos} onElegir={elegir} />}
+        {pantalla === 'quien' && (
+          <>
+            <button type="button" className="boton boton-sec planta-ver-tanques" onClick={() => setPantalla('tanques')}>
+              Tanques
+            </button>
+            <QuienTrabaja operarias={operarias.datos} tareas={tareas.datos} onElegir={elegir} />
+          </>
+        )}
+        {pantalla === 'tanques' && <TanquesSoloMirar onVolver={() => setPantalla('quien')} />}
         {pantalla === 'tareas' && operaria && (
           <MisTareas
             enviados={enviadosPorFab}

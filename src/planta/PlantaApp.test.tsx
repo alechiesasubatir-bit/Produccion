@@ -63,10 +63,22 @@ const suya: Tarea = {
   vida_util_meses: null, orden_cola: null, prioritaria: false,
 }
 
+const tanqueT01 = {
+  tanque_id: 't1', codigo: 'T-01', capacidad_l: 2000, orden: 1, estado: 'fabricando', fabricacion_id: 'F1', producto_id: 'p1',
+  producto: 'Lavandina', color: '#0284c7', litros: 1200, litros_restantes: 1200, envasado_id: null, operaria_id: null, inicio: null, producto_tipo: null,
+}
+
 vi.mock('../lib/useRealtime', () => ({
   useRealtime: (tabla: string, _cargar: unknown, canales: string[]) => ({
     ...(m.canales[tabla] = canales, {}),
-    datos: tabla === 'v_operarias' ? operarias : [{ ...suya, mp_total: m.mpTotal, ...m.override }],
+    datos:
+      tabla === 'v_operarias'
+        ? operarias
+        : tabla === 'v_tanque_estado'
+          ? [tanqueT01]
+          : tabla === 'v_flujo'
+            ? []
+            : [{ ...suya, mp_total: m.mpTotal, ...m.override }],
     conectado: !m.sinRed,
     enVivo: true,
     error: tabla === 'v_tareas' ? m.error : null,
@@ -120,6 +132,18 @@ describe('PlantaApp', () => {
       empleadoId: 'E1',
     })
     expect(screen.getByText('Listo: finalizaste Lavandina · 1200 L')).toBeInTheDocument()
+  })
+
+  it('«Tanques» muestra la planta solo para mirar y «Volver» regresa a ¿Quién trabaja?', async () => {
+    HTMLElement.prototype.animate = vi.fn() as unknown as HTMLElement['animate']
+    montar()
+    fireEvent.click(screen.getByRole('button', { name: 'Tanques' }))
+    const planta = screen.getByRole('region', { name: 'Planta' })
+    expect(within(planta).getByRole('group', { name: /Tanque T-01: Lavandina/ })).toBeInTheDocument()
+    expect(within(planta).queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Laura Paz/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Volver' }))
+    expect(screen.getByRole('button', { name: /Laura Paz/ })).toBeInTheDocument()
   })
 
   it('tocar el nombre entra directo a sus tareas', async () => {

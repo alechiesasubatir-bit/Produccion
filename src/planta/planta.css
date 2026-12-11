@@ -779,3 +779,9 @@
   color: var(--etapa-control-tinta);
   font-weight: 600;
 }
+
+/* «Tanques» / «Volver»: la planta para mirar desde la tablet de fabricantes */
+.planta-ver-tanques {
+  display: block;
+  margin: 0 0 20px auto;
+}
