@@ -883,6 +883,12 @@
   cursor: pointer;
 }
 
+.tl-vence {
+  color: var(--tinta-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 .tl-accion {
   display: flex;
   flex-direction: column;

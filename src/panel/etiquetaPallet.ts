@@ -1,6 +1,6 @@
 import type { DatosEtiqueta } from '../domain/etiquetaPallet'
 
-// Etiqueta de 10 × 10 cm para la etiquetadora (039). Lo importante en grande: lote y unidades.
+// Etiqueta de 10 × 10 cm para la etiquetadora (039). Lo importante en grande: lote, unidades y fecha.
 const LADO = (10 / 2.54) * 72
 const MARGEN = 14
 // Helvetica estándar solo tiene WinAnsi (Latin-1 más comillas tipográficas, rayas, «…», «€», etc.):
@@ -72,7 +72,14 @@ export async function generarEtiquetaPallet(d: DatosEtiqueta): Promise<Uint8Arra
   y -= 36
   pag.drawText(unidades, { x: MARGEN, y, size: 36, font: negrita, color: tinta })
 
-  pag.drawText(seguro(d.fecha), { x: MARGEN, y: MARGEN, size: 9, font: normal, color: tinta })
+  // Fecha un poco más grande que las unidades (pedido del usuario); la hora, chica al lado.
+  const [dia = '', ...resto] = seguro(d.fecha).split(' ')
+  const hora = resto.join(' ')
+  const anchoHora = hora ? normal.widthOfTextAtSize(hora, 9) + 6 : 0
+  let tamFecha = 40
+  while (negrita.widthOfTextAtSize(dia, tamFecha) > ancho - anchoHora && tamFecha > 9) tamFecha -= 1
+  pag.drawText(dia, { x: MARGEN, y: MARGEN, size: tamFecha, font: negrita, color: tinta })
+  if (hora) pag.drawText(hora, { x: MARGEN + negrita.widthOfTextAtSize(dia, tamFecha) + 6, y: MARGEN, size: 9, font: normal, color: tinta })
   return doc.save()
 }
 

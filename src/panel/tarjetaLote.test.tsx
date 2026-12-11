@@ -83,6 +83,13 @@ describe('TarjetaLote', () => {
     expect(within(tarjeta).getByText('Rosa')).toHaveClass('tf-operarias')
   })
 
+  it('el detalle del lote muestra el vencimiento de cada envasado', async () => {
+    armar([env({ vencimiento: '2028-12-11' }), env({ vencimiento: null })])
+    const d = await abrir()
+    expect(within(d).getByText('Vence 11/12/2028')).toBeInTheDocument()
+    expect(within(d).getByText('Sin vencimiento')).toBeInTheDocument()
+  })
+
   it('con exceso de granel lleva el chip y el detalle ofrece borrar', async () => {
     armar([env({}), env({})], {
       exceso: { entidad: 'fabricacion', id: 'F1', texto: 'Los envasados del lote 135 suman 1700 L y el granel es 1000 L.' },

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Accion } from '../domain/acciones'
 import { excedidos, excesoDeFila, type ExcesoGranel } from '../domain/alertas'
-import { agruparFlujo, agruparFlujoPorLote, kpisFlujo, type FilaFlujo, type Lote } from '../domain/flujo'
+import { agruparFlujo, agruparFlujoPorLote, kpisFlujo, sinFabricacionesCubiertas, type FilaFlujo, type Lote } from '../domain/flujo'
 import { resumenDia } from '../domain/flujoDia'
 import { estacionesDe } from '../domain/linea'
 import type { Estandar } from '../domain/kpis'
@@ -40,8 +40,10 @@ export function Flujo() {
   const palletsPorOrden = useMemo(() => pendientesPorOrden(pallets.datos), [pallets.datos])
   const porLiberar = useMemo(() => new Set(alertas.datos.filter((a) => a.tipo === 'liberar').map((a) => a.entidad_id)), [alertas.datos])
   // Una tarjeta por lote (envasados y fraccionados del mismo lote); las estaciones siguen contando órdenes.
-  const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(flujo.datos), [flujo.datos])
-  const sueltas = useMemo(() => agruparFlujo(flujo.datos), [flujo.datos])
+  // La fabricación ya repartida en envasados no se queda en «Para envasar»: la siguen sus envasados.
+  const enLinea = useMemo(() => sinFabricacionesCubiertas(flujo.datos), [flujo.datos])
+  const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(enLinea), [enLinea])
+  const sueltas = useMemo(() => agruparFlujo(enLinea), [enLinea])
   const kpis = useMemo(() => kpisFlujo(flujo.datos), [flujo.datos])
   const dia = useMemo(() => resumenDia(flujo.datos), [flujo.datos])
   const estaciones = useMemo(() => estacionesDe(grupos, dia, sueltas), [grupos, dia, sueltas])

@@ -11,3 +11,6 @@ export function parsearMeses(texto: string): MesesParseados {
   const n = Number(t)
   return n >= 1 && n <= 120 ? { ok: true, meses: n } : { ok: false, error: ERROR }
 }
+
+/** YYYY-MM-DD → dd/mm/aaaa (la fecha tal cual, sin pasar por zona horaria). */
+export const fechaVence = (ymd: string): string => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}`

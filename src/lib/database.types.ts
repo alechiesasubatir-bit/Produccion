@@ -532,6 +532,8 @@ export type Database = {
         orden_cola: number | null
         /** Fabricación marcada «Prioridad alta» al crearla. */
         prioritaria: boolean
+        /** Vencimiento efectivo (046): envasado = el del granel o, sin él, el propio. */
+        vencimiento: string | null
       }>
       v_tareas: Vista<{
         entidad: EntidadEvento

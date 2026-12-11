@@ -1297,7 +1297,7 @@ export function crearSimulador(opts: {
         min_efectivos: f.inicio === null ? null : f.efectivos, corriendo: f.estado === 'fabricando',
         created_at: iso(f.creado), fin: iso(f.fin), fabricacion_id: null, litros_restantes: restante(f),
         operarias: operariasDe('fabricacion', f.id), etiqueta: null, ...estadoControl(f), lote_doc: null, granel_id: null, origen: f.origen,
-        orden_cola: f.ordenCola, prioritaria: f.prioritaria,
+        orden_cola: f.ordenCola, prioritaria: f.prioritaria, vencimiento: f.vencimiento,
       })
     }
     for (const e of envs) {
@@ -1315,7 +1315,7 @@ export function crearSimulador(opts: {
         created_at: iso(e.creado), fin: iso(e.fin), fabricacion_id: f?.id ?? null, litros_restantes: f ? restante(f) : null,
         operarias: operariasDe('envasado', e.id), etiqueta: nombreEtiqueta(e.etiqueta_id),
         control_intento: null, control_rechazo: null, lote_doc: e.lote, granel_id: granelDe(e), origen: null,
-        orden_cola: null, prioritaria: false,
+        orden_cola: null, prioritaria: false, vencimiento: f?.vencimiento ?? e.vencimiento,
       })
     }
     for (const x of fracs) {
@@ -1330,7 +1330,7 @@ export function crearSimulador(opts: {
         fin: iso(x.fin), fabricacion_id: null, litros_restantes: null,
         operarias: operariasDe('fraccionado', x.id), etiqueta: nombreEtiqueta(x.etiqueta_id),
         control_intento: null, control_rechazo: null, lote_doc: x.lote, granel_id: null, origen: null,
-        orden_cola: null, prioritaria: false,
+        orden_cola: null, prioritaria: false, vencimiento: x.vencimiento,
       })
     }
     return filas.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))

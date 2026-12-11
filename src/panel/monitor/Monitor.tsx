@@ -1,7 +1,7 @@
 import { LayoutGroup, MotionConfig } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { agruparFlujo, agruparFlujoPorLote, kpisFlujo } from '../../domain/flujo'
+import { agruparFlujo, agruparFlujoPorLote, kpisFlujo, sinFabricacionesCubiertas } from '../../domain/flujo'
 import { resumenDia } from '../../domain/flujoDia'
 import { estacionesDe } from '../../domain/linea'
 import { ahoraPlanta, horaMontevideo } from '../../lib/hora'
@@ -33,8 +33,10 @@ export function Monitor({ salir }: { salir: string }) {
   const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles'])
   const operarias = useRealtime('v_operarias', cargarOperarias, ['operarias'])
   const nombres = useMemo(() => new Map(operarias.datos.map((o) => [o.empleado_id, o.nombre])), [operarias.datos])
-  const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(flujo.datos), [flujo.datos])
-  const sueltas = useMemo(() => agruparFlujo(flujo.datos), [flujo.datos])
+  // La fabricación ya repartida en envasados no se queda en «Para envasar»: la siguen sus envasados.
+  const enLinea = useMemo(() => sinFabricacionesCubiertas(flujo.datos), [flujo.datos])
+  const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(enLinea), [enLinea])
+  const sueltas = useMemo(() => agruparFlujo(enLinea), [enLinea])
   // pallets sin retirar (039): unidades pendientes por orden
   const pallets = useRealtime<Pallet>('pallets', palletsPendientes, ['pallets'])
   const palletsPorOrden = useMemo(() => pendientesPorOrden(pallets.datos), [pallets.datos])

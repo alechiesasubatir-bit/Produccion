@@ -29,6 +29,28 @@ export function columnaFlujo(f: FilaFlujo): Columna {
   return 'fabricando'
 }
 
+const PENDIENTES = ['cola', 'activo', 'pausado']
+
+/**
+ * Fabricación «Para envasar» cuyo granel ya está repartido en envasados sin terminar: lo que queda
+ * (litros_restantes descuenta los envasados terminados) lo cubren los envasados en cola o en marcha.
+ * Ya no hay nada para cargar: la siguen sus envasados. Si se pasan del granel no está cubierta: queda
+ * visible con su aviso y «Borrar envasados sin iniciar» (036).
+ */
+export function granelCubierto(fab: FilaFlujo, filas: FilaFlujo[]): boolean {
+  if (fab.entidad !== 'fabricacion' || fab.estado !== 'para_envasar') return false
+  const pendientes = filas.filter((f) => f.entidad === 'envasado' && f.fabricacion_id === fab.id && PENDIENTES.includes(f.estado))
+  if (pendientes.length === 0) return false
+  const resta = fab.litros_restantes ?? fab.litros ?? 0
+  const cargado = pendientes.reduce((a, f) => a + (f.cantidad ?? 0) * (f.peso_presentacion ?? 0), 0)
+  return Math.abs(cargado - resta) <= 1e-6
+}
+
+/** El flujo sin las fabricaciones ya cubiertas por sus envasados: no aparecen como «Para envasar». */
+export function sinFabricacionesCubiertas(filas: FilaFlujo[]): FilaFlujo[] {
+  return filas.filter((f) => !granelCubierto(f, filas))
+}
+
 // Posición en la cola (030): menor primero; sin posición al final; empate por antigüedad.
 export function compararCola(
   a: { orden_cola: number | null; created_at: string },

@@ -6,6 +6,7 @@ import type { ExcesoGranel } from '../domain/alertas'
 import type { FilaFlujo, Lote } from '../domain/flujo'
 import { tituloTarea } from '../domain/tareas'
 import { unidadDeProducto } from '../domain/unidades'
+import { fechaVence } from '../domain/vidaUtil'
 import { tipoPallet } from '../domain/etiquetaPallet'
 import { modoDemo } from '../lib/modoDemo'
 import { BotonPallet } from '../ui/BotonPallet'
@@ -213,6 +214,7 @@ export function TarjetaLote({
                       {tituloTarea(m)}
                     </button>
                     <Chip estado={chipDe(m)} />
+                    <span className="tl-vence">{m.vencimiento ? `Vence ${fechaVence(m.vencimiento)}` : 'Sin vencimiento'}</span>
                     {quienes.length > 0 && <span className="df-env-quien">{quienes.join(' · ')}</span>}
                     {!modoDemo && ['activo', 'pausado', 'finalizado'].includes(m.estado) && (
                       // pallet de esta presentación: abre su detalle, donde se declara (039)

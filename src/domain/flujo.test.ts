@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agruparFlujo, agruparFlujoPorLote, COLUMNAS, columnaFlujo, esperandoFabricacion, kpisFlujo, lotesFlujo, type FilaFlujo } from './flujo'
+import { agruparFlujo, agruparFlujoPorLote, COLUMNAS, columnaFlujo, esperandoFabricacion, granelCubierto, kpisFlujo, lotesFlujo, sinFabricacionesCubiertas, type FilaFlujo } from './flujo'
 
 let n = 0
 export function fila(over: Partial<FilaFlujo> = {}): FilaFlujo {
@@ -17,7 +17,7 @@ export function fila(over: Partial<FilaFlujo> = {}): FilaFlujo {
     control_rechazo: null,
     lote_doc: null,
     granel_id: null,
-    origen: null, peso_presentacion: null, orden_cola: null, prioritaria: false,
+    origen: null, peso_presentacion: null, orden_cola: null, prioritaria: false, vencimiento: null,
     tanque_codigo: 'T-01',
     presentacion: null,
     cantidad: null,
@@ -174,5 +174,42 @@ describe('lotes (envasados y fraccionados del mismo lote en una tarjeta)', () =>
     const r2 = agruparFlujoPorLote([fab, a, { ...b, estado: 'activo' }])
     expect(r2.grupos.para_envasar.map((f) => f.id)).toEqual([fab.id])
     expect(r2.grupos.envasando.map((f) => f.id)).toEqual([b.id])
+  })
+})
+
+describe('fabricación cubierta por sus envasados', () => {
+  // como el lote 18086: 1000 L repartidos en 300 × 1,5 L + 100 × 5 L + 5 × 10 L
+  const fab = (over: Partial<FilaFlujo> = {}) => fila({ id: 'FC', estado: 'para_envasar', litros: 1000, litros_restantes: 1000, ...over })
+  const env = (cantidad: number, peso: number, over: Partial<FilaFlujo> = {}) =>
+    fila({ entidad: 'envasado', estado: 'activo', fabricacion_id: 'FC', cantidad, peso_presentacion: peso, ...over })
+  const repartido = () => [env(300, 1.5), env(100, 5, { estado: 'cola' }), env(5, 10, { estado: 'pausado' })]
+
+  it('todo el granel en envasados sin terminar → cubierta, no queda en «Para envasar»', () => {
+    const f = fab()
+    const filas = [f, ...repartido()]
+    expect(granelCubierto(f, filas)).toBe(true)
+    expect(sinFabricacionesCubiertas(filas).map((x) => x.id)).not.toContain('FC')
+    expect(agruparFlujo(sinFabricacionesCubiertas(filas)).para_envasar.map((x) => x.entidad)).toEqual(['envasado'])
+  })
+  it('falta granel por cargar → sigue en «Para envasar»', () => {
+    const f = fab()
+    expect(granelCubierto(f, [f, env(300, 1.5)])).toBe(false)
+  })
+  it('sin envasados, o solo terminados → no está cubierta (queda para finalizar o cargar)', () => {
+    const f = fab({ litros_restantes: 0 })
+    expect(granelCubierto(f, [f])).toBe(false)
+    expect(granelCubierto(f, [f, env(200, 5, { estado: 'finalizado' })])).toBe(false)
+  })
+  it('lo terminado ya se descontó en litros_restantes: alcanza con cubrir lo que queda', () => {
+    const f = fab({ litros_restantes: 500 })
+    expect(granelCubierto(f, [f, env(300, 1.5, { estado: 'finalizado' }), env(100, 5)])).toBe(true)
+  })
+  it('envasados que se pasan del granel → no está cubierta: queda visible con su aviso (036)', () => {
+    const f = fab()
+    expect(granelCubierto(f, [f, ...repartido(), env(1, 10)])).toBe(false)
+  })
+  it('envasados de otra fabricación o fabricaciones en otro estado no cuentan', () => {
+    expect(granelCubierto(fab(), [fab(), env(200, 5, { fabricacion_id: 'OTRA' })])).toBe(false)
+    expect(granelCubierto(fab({ estado: 'fabricando' }), [env(200, 5)])).toBe(false)
   })
 })

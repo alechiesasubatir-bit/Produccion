@@ -4,6 +4,7 @@ import { accionesPosibles, type Accion } from '../domain/acciones'
 import type { ExcesoGranel } from '../domain/alertas'
 import type { FilaFlujo } from '../domain/flujo'
 import { unidadDeProducto } from '../domain/unidades'
+import { fechaVence } from '../domain/vidaUtil'
 import { confirmacionPanel, etiquetaPanel, tituloTarea } from '../domain/tareas'
 import { ListaConsumibles } from '../planta/ListaConsumibles'
 import { Cronometro } from '../planta/TarjetaTarea'
@@ -188,6 +189,12 @@ export function DetalleFlujo({
               <dd>
                 {fila.cantidad ?? '?'} × {fila.presentacion ?? '?'}
               </dd>
+            </>
+          )}
+          {fila.vencimiento && (
+            <>
+              <dt>Vencimiento</dt>
+              <dd className="mono">{fechaVence(fila.vencimiento)}</dd>
             </>
           )}
           {fila.inicio && (
