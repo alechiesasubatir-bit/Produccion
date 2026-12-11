@@ -19,6 +19,8 @@ vi.mock('./PausaGeneral', async (original) => ({
   ...(await original<typeof import('./PausaGeneral')>()),
   BotonPausaGeneral: ({ pausa: p }: { pausa: unknown }) => <button type="button">{p ? 'Arranque' : 'Pausa General'}</button>,
 }))
+const drive = vi.hoisted(() => ({ tomar: vi.fn(async () => null) }))
+vi.mock('./drive/datosDrive', () => ({ tomar: drive.tomar, bytesDe: vi.fn(), subir: vi.fn(), listo: vi.fn(), fallo: vi.fn() }))
 vi.mock('../auth/useSesion', () => ({ useSesion: () => ({ usuario: { email: 'enc@x.uy' } }), salir: vi.fn() }))
 
 function montar(ruta: string) {
@@ -36,6 +38,19 @@ describe('PanelApp', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     pausa.abierta = null
+    drive.tomar.mockClear()
+  })
+
+  it('en el panel toma pendientes de Drive al abrir', async () => {
+    montar('/panel')
+    await act(async () => {})
+    expect(drive.tomar).toHaveBeenCalled()
+  })
+
+  it('en demo no toma pendientes de Drive', async () => {
+    montar('/demo')
+    await act(async () => {})
+    expect(drive.tomar).not.toHaveBeenCalled()
   })
 
   it('muestra la vista de la ruta y marca su pestaña', () => {

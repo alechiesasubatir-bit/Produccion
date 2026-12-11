@@ -471,6 +471,43 @@ export type Database = {
         { id: Uuid; inicio: Ts; fin: Ts | null; iniciada_por: Uuid | null; terminada_por: Uuid | null },
         'id' | 'inicio' | 'fin' | 'iniciada_por' | 'terminada_por'
       >
+      // Cola de PDF a Google Drive (048): nadie escribe directo, solo las funciones drive_*.
+      drive_envios: Tabla<
+        {
+          id: Uuid
+          clave: string
+          clase: 'original' | 'final'
+          carpeta: 'FABRICACION' | 'ENVASADO' | 'FRACCIONADO' | 'TERMINADAS'
+          documento_id: Uuid | null
+          entidad: EntidadEvento | null
+          entidad_id: Uuid | null
+          nombre: string
+          pendiente: boolean
+          version: number
+          tomado_hasta: Ts | null
+          drive_id: string | null
+          drive_url: string | null
+          subido_at: Ts | null
+          intentos: number
+          ultimo_error: string | null
+          proximo_intento: Ts
+          created_at: Ts
+        },
+        | 'id'
+        | 'documento_id'
+        | 'entidad'
+        | 'entidad_id'
+        | 'pendiente'
+        | 'version'
+        | 'tomado_hasta'
+        | 'drive_id'
+        | 'drive_url'
+        | 'subido_at'
+        | 'intentos'
+        | 'ultimo_error'
+        | 'proximo_intento'
+        | 'created_at'
+      >
       pausa_general_ordenes: Tabla<
         { pausa_id: Uuid; entidad: EntidadEvento; entidad_id: Uuid; estaba: 'en_curso' | 'pausada'; operarias: Uuid[] },
         'operarias'
@@ -658,6 +695,11 @@ export type Database = {
         Args: { p_participacion_id: Uuid; p_cantidad: number; p_unidad?: 'L' | 'kg' }
         Returns: Json
       }
+      drive_puede: { Args: never; Returns: boolean }
+      drive_tomar: { Args: never; Returns: Json }
+      drive_listo: { Args: { p_id: Uuid; p_version: number; p_drive_id: string; p_url: string }; Returns: Json }
+      drive_fallo: { Args: { p_id: Uuid; p_error: string }; Returns: Json }
+      drive_reintentar: { Args: { p_id: Uuid }; Returns: Json }
       asignar_en_espera: {
         Args: { p_entidad: string; p_id: Uuid; p_empleados: Uuid[]; p_registra?: Uuid }
         Returns: Json

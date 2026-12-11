@@ -62,7 +62,7 @@ test('demo: la pestaña Tablet muestra la app de planta y una acción se ve en e
   await expect(tablet.getByText('Control de Producción')).toBeVisible()
   await page.screenshot({ path: 'test-results/demo-tablet-1440.png' })
   // elegir una operaria: entra directo, sin PIN
-  await tablet.getByRole('button').first().click()
+  await tablet.locator('.quien-boton').first().click()
   await expect(tablet.getByRole('button', { name: 'No soy yo' })).toBeVisible()
   await page.screenshot({ path: 'test-results/demo-tablet-tareas-1440.png' })
 
@@ -85,7 +85,7 @@ test('demo: una operaria se suma a una orden en curso y el flujo muestra a las d
   await page.getByRole('button', { name: 'Pausa', exact: true }).click()
   await page.getByRole('link', { name: 'Tablet' }).click()
   const tablet = page.getByRole('region', { name: 'Vista de la tablet' })
-  await tablet.getByRole('button').first().click()
+  await tablet.locator('.quien-boton').first().click()
   const quien = ((await tablet.getByRole('heading', { level: 1 }).textContent()) ?? '').replace('Hola, ', '')
 
   // sumarse a una fabricación que está en marcha (siempre hay varias en la demo)

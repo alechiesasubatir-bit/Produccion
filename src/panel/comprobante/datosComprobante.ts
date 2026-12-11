@@ -154,7 +154,7 @@ async function bajarFirma(ruta: string): Promise<ControlComprobante['firma']> {
   }
 }
 
-async function descargar(ruta: string): Promise<Blob | null> {
+export async function descargar(ruta: string): Promise<Blob | null> {
   try {
     const { data, error } = await supabase.storage.from('comprobantes').download(ruta)
     return error || !data ? null : data

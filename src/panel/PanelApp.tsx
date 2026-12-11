@@ -10,6 +10,7 @@ import { Alertas } from './alertas/Alertas'
 import { useAlertas } from './alertas/useAlertas'
 import { useAvisoSonoro } from './alertas/useAvisoSonoro'
 import { Configuracion } from './config/Configuracion'
+import { useEnvioDrive } from './drive/useEnvioDrive'
 import { usePausaGeneralEnVivo } from './datosPausaGeneral'
 import { Flujo } from './Flujo'
 import { Historial } from './historial/Historial'
@@ -72,6 +73,8 @@ export function PanelApp({
   const alertas = useAlertas()
   useAvisoSonoro(alertas.activas.map((a) => a.id), alertas.cargado)
   const { pausa, recargar: recargarPausa } = usePausaGeneralEnVivo()
+  // Sube a Drive los PDF pendientes (en la demo no).
+  useEnvioDrive(!demo)
   // En pantallas angostas el encabezado baja a dos renglones: las franjas fijas se pegan debajo de su alto real.
   const encabezado = useRef<HTMLElement>(null)
   useEffect(() => {

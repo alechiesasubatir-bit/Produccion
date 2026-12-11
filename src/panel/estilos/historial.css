@@ -226,6 +226,30 @@ th[aria-sort='descending'] .th-orden::after {
   color: var(--verde-arranque-700);
 }
 
+.drive-estado {
+  padding: 1px 8px;
+  border: 1px solid var(--linea-2);
+  border-radius: 999px;
+  color: var(--tinta-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.drive-estado.subido {
+  border-color: var(--verde-linea);
+  background: var(--verde-suave);
+  color: var(--verde-arranque-700);
+  text-decoration: none;
+}
+
+.drive-estado.error {
+  display: inline-block;
+  max-width: 32ch;
+  border-color: var(--rojo-200);
+  border-radius: 6px;
+  color: var(--rojo-600);
+}
+
 .comprobante-acciones {
   display: flex;
   gap: 6px;
