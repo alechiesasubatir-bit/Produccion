@@ -21,6 +21,7 @@ const ETIQUETAS: Record<string, string> = {
   pausa_larga: 'Pausa larga',
   falta_envasado: 'Falta envasado',
   sin_operaria: 'Sin operaria',
+  operaria_libre: 'Operaria libre',
   sin_control: 'Sin liberación',
   granel_excedido: 'No coincide con el granel',
   liberar: 'Falta firma de liberación',

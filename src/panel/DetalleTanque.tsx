@@ -84,6 +84,7 @@ function Acciones({
         .filter((p) => p.hasta === null)
         .map((p) => ({ empleado_id: p.empleado_id, nombre: p.nombre, desde: p.desde })),
     onCambio: () => onHecho(null),
+    permitirEspera: false,
     // Sin operarias, solo el administrador cierra por el panel: la encargada sin empleado recibiría
     // NO_AUTORIZADO y volvería a «¿Quién sos?».
     sinOperarias: () => (esEncargada ? onHecho('Asigná operarias primero.') : void accionar('finalizar')),

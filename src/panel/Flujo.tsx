@@ -29,7 +29,7 @@ import { TarjetaLote, type LoteAbierto } from './TarjetaLote'
 export function Flujo() {
   const modo = useModoPanel()
   const esEncargada = modo.modo === 'encargada'
-  const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles'])
+  const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles', 'asignaciones'])
   const operarias = useRealtime('v_operarias', cargarOperarias, ['operarias'])
   const nombres = useMemo(() => new Map(operarias.datos.map((o) => [o.empleado_id, o.nombre])), [operarias.datos])
   // Lotes cuyos envasados se pasan del granel (036): la alerta abierta es la fuente.

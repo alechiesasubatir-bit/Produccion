@@ -100,7 +100,7 @@ function fila(over: Partial<FilaFlujo> = {}): FilaFlujo {
     control_rechazo: null,
     lote_doc: null,
     granel_id: null,
-    origen: null, peso_presentacion: null, orden_cola: null, prioritaria: false, vencimiento: null,
+    origen: null, peso_presentacion: null, orden_cola: null, prioritaria: false, vencimiento: null, asignadas: [],
     tanque_codigo: 'T-01',
     presentacion: null,
     cantidad: null,
@@ -227,6 +227,12 @@ describe('Flujo', () => {
     m.filas = []
     render(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(m.canales.v_flujo).toContain('participaciones')
+  })
+
+  it('escucha los cambios de asignaciones para ver las esperas al día', () => {
+    m.filas = []
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(m.canales.v_flujo).toContain('asignaciones')
   })
 
   it('escucha los cambios de controles', () => {

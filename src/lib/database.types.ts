@@ -445,7 +445,7 @@ export type Database = {
       alertas: Tabla<
         {
           id: Uuid
-          tipo: 'exceso_9h' | 'desvio_estandar' | 'pausa_larga' | 'falta_envasado' | 'sin_operaria' | 'sin_control' | 'granel_excedido' | 'liberar' | 'pallet'
+          tipo: 'exceso_9h' | 'desvio_estandar' | 'pausa_larga' | 'falta_envasado' | 'sin_operaria' | 'sin_control' | 'granel_excedido' | 'liberar' | 'pallet' | 'operaria_libre'
           entidad: EntidadEvento | null
           entidad_id: Uuid | null
           texto: string
@@ -454,6 +454,18 @@ export type Database = {
           pospuesta_hasta: Ts | null
         },
         'id' | 'entidad' | 'entidad_id' | 'creada' | 'leida' | 'pospuesta_hasta'
+      >
+      asignaciones: Tabla<
+        {
+          id: Uuid
+          entidad: 'envasado' | 'fraccionado'
+          entidad_id: Uuid
+          empleado_id: Uuid
+          asignada_por: Uuid | null
+          registra_empleado: Uuid | null
+          created_at: Ts
+        },
+        'id' | 'asignada_por' | 'registra_empleado' | 'created_at'
       >
       pausas_generales: Tabla<
         { id: Uuid; inicio: Ts; fin: Ts | null; iniciada_por: Uuid | null; terminada_por: Uuid | null },
@@ -534,6 +546,8 @@ export type Database = {
         prioritaria: boolean
         /** Vencimiento efectivo (046): envasado = el del granel o, sin él, el propio. */
         vencimiento: string | null
+        /** Operarias esperando en la orden (047); [] en fabricaciones. */
+        asignadas: { empleado_id: Uuid; nombre: string; ocupada_en: string | null }[] | null
       }>
       v_tareas: Vista<{
         entidad: EntidadEvento
@@ -642,6 +656,14 @@ export type Database = {
       }
       corregir_cantidad: {
         Args: { p_participacion_id: Uuid; p_cantidad: number; p_unidad?: 'L' | 'kg' }
+        Returns: Json
+      }
+      asignar_en_espera: {
+        Args: { p_entidad: string; p_id: Uuid; p_empleados: Uuid[]; p_registra?: Uuid }
+        Returns: Json
+      }
+      quitar_asignacion: {
+        Args: { p_empleado: Uuid; p_registra?: Uuid }
         Returns: Json
       }
       set_vencimiento: {

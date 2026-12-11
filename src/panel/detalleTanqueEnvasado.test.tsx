@@ -61,7 +61,7 @@ describe('DetalleTanque: envasado de la encargada', () => {
   beforeEach(() => {
     m.accionPorOperaria.mockReset().mockResolvedValue(OK)
     m.accionPanel.mockReset()
-    m.cargarCandidatas.mockReset().mockResolvedValue([{ empleado_id: 'e6', nombre: 'Ana Rey', ocupadaEn: null }])
+    m.cargarCandidatas.mockReset().mockResolvedValue([{ empleado_id: 'e6', nombre: 'Ana Rey', ocupadaEn: null, asignadaEn: null }, { empleado_id: 'e7', nombre: 'Rosa Gil', ocupadaEn: 'Envasado T-03', asignadaEn: null }])
     m.participaciones = [part('e1', 'Vieja Salida', '2026-10-21T09:00:00Z'), part('e2', 'Laura Paz'), part('e5', 'Inés Gil')]
   })
 
@@ -102,6 +102,14 @@ describe('DetalleTanque: envasado de la encargada', () => {
     fireEvent.click(within(d).getByRole('radio', { name: /Ana Rey/ }))
     await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Confirmar' })))
     expect(m.accionPorOperaria).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', accion: 'reanudar', empleadoId: 'e6', registra: 'E1' })
+  })
+
+  it('en cola, una operaria ocupada sigue deshabilitada (el tanque no asigna en espera)', async () => {
+    montar('cola_env')
+    await clic('Asignar operarias')
+    const d = screen.getByRole('dialog', { name: 'Asignar operarias' })
+    expect(within(d).getByRole('checkbox', { name: /Rosa Gil/ })).toBeDisabled()
+    expect(within(d).getByRole('checkbox', { name: /Ana Rey/ })).toBeEnabled()
   })
 
   it('en cola ofrece Asignar operarias en lugar de Iniciar', async () => {

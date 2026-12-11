@@ -13,7 +13,7 @@ export function Tanques() {
   const esEncargada = useModoPanel().modo === 'encargada'
   const tanques = useTanques()
   // la orden activa de cada tanque (operarias, cronómetro, etapas) sale del flujo en vivo
-  const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles'])
+  const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles', 'asignaciones'])
   const operarias = useRealtime('v_operarias', cargarOperarias, ['operarias'])
   const nombres = useMemo(() => new Map(operarias.datos.map((o) => [o.empleado_id, o.nombre])), [operarias.datos])
   const cargadoEn = useMemo(() => Date.now(), [flujo.datos])

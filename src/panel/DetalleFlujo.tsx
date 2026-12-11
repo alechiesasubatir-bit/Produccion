@@ -10,6 +10,7 @@ import { ListaConsumibles } from '../planta/ListaConsumibles'
 import { Cronometro } from '../planta/TarjetaTarea'
 import { etapasDe } from '../domain/etapas'
 import { Chip } from '../ui/Chip'
+import { ChipEspera } from '../ui/ChipEspera'
 import { Etapas } from '../ui/Etapas'
 import { Tanque } from '../ui/Tanque'
 import { porOperaria as reglaPorOperaria } from './accionesOrden'
@@ -96,7 +97,10 @@ export function DetalleFlujo({
     orden: { entidad: fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado', id: fila.id, estado: fila.estado, producto_tipo: fila.producto_tipo, titulo: tituloOrden(fila) },
     activas,
     onCambio,
+    asignadas: esOperaria && !modoDemo ? (fila.asignadas ?? []) : [],
   })
+  const enEspera = esOperaria && !modoDemo ? (fila.asignadas ?? []) : []
+  const hayLibre = enEspera.some((x) => !x.ocupada_en)
   // Una fabricación no se inicia sin fabricante (031): el panel pregunta quién la fabrica.
   const [avisoInicio, setAvisoInicio] = useState<string | null>(null)
   const iniciar = useIniciarFabricacion({
@@ -159,6 +163,7 @@ export function DetalleFlujo({
           <dt>Estado</dt>
           <dd className="df-estado">
             <Chip estado={chipDe(fila)} />
+            {['cola', 'activo', 'pausado'].includes(fila.estado) && !modoDemo && <ChipEspera asignadas={fila.asignadas} />}
             <Cronometro tarea={fila} cargadoEn={cargadoEn} />
             {etapasFila && <Etapas etapas={etapasFila} />}
           </dd>
@@ -259,16 +264,47 @@ export function DetalleFlujo({
                 Editar
               </button>
             )}
-            {esOperaria && fila.estado === 'cola' && (
+            {esOperaria && fila.estado === 'cola' && enEspera.length === 0 && (
               <button type="button" className="boton-mini principal" disabled={!habilitado} onClick={() => void gestion.ejecutar('asignar')}>
                 Asignar operarias
               </button>
+            )}
+            {esOperaria && fila.estado === 'cola' && enEspera.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  className="boton-mini principal"
+                  disabled={!habilitado || !hayLibre}
+                  title={hayLibre ? undefined : 'Esperando a que se liberen'}
+                  onClick={() => void gestion.ejecutar('asignar')}
+                >
+                  Iniciar
+                </button>
+                <button type="button" className="boton-mini" disabled={!habilitado} onClick={() => void gestion.ejecutar('cambiarEspera')}>
+                  Cambiar asignación
+                </button>
+                <button type="button" className="boton-mini" disabled={!habilitado} onClick={() => void gestion.ejecutar('quitarEspera')}>
+                  Quitar asignación
+                </button>
+              </>
             )}
             {enMarcha && (
               <>
                 <button type="button" className="boton-mini" disabled={!habilitado} onClick={() => void gestion.ejecutar('sumar')}>
                   Sumar operaria
                 </button>
+                {enEspera
+                  .filter((x) => !x.ocupada_en)
+                  .map((x) => (
+                    <button key={x.empleado_id} type="button" className="boton-mini principal" disabled={!habilitado} onClick={() => void gestion.sumarA(x.empleado_id)}>
+                      {`Sumar a ${x.nombre}`}
+                    </button>
+                  ))}
+                {enEspera.length > 0 && (
+                  <button type="button" className="boton-mini" disabled={!habilitado} onClick={() => void gestion.ejecutar('quitarEspera')}>
+                    Quitar asignación
+                  </button>
+                )}
                 <button
                   type="button"
                   className="boton-mini"

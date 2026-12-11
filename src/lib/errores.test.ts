@@ -220,5 +220,10 @@ describe('pallets (039)', () => {
   it('SIN_CAMBIOS', () => {
     expect(mensajeError({ ok: false, codigo: 'SIN_CAMBIOS', detalle: null }).texto).toBe('Ese pallet ya estaba retirado.')
   })
-})
 
+  it('NO_ASIGNADA nombra a quienes espera la orden', () => {
+    expect(mensajeError({ codigo: 'NO_ASIGNADA', detalle: 'Ana, Rosa' }).texto).toBe(
+      'Esta orden espera a Ana, Rosa: iniciala con ellas o cambiá la asignación.',
+    )
+  })
+})

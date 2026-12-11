@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { accionPanel, borrarSobranteMerma, editarSobranteMerma, guardarArticulo, guardarConsumibles, registrarSobranteMerma, agregarMp, declararPallet, editarPallet, retirarPallet, borrarEnvasadosExcedidos, enviarParametros, quitarMp, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden } from './acciones'
+import { accionPanel, borrarSobranteMerma, editarSobranteMerma, guardarArticulo, guardarConsumibles, registrarSobranteMerma, agregarMp, declararPallet, editarPallet, retirarPallet, borrarEnvasadosExcedidos, enviarParametros, quitarMp, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden, asignarEnEspera, quitarAsignacion } from './acciones'
 
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ db: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -381,5 +381,24 @@ describe('sobrante y merma (042)', () => {
     const consumibles = [{ codigo: 'E-50', descripcion: 'Bidón', cantidad: 1 }]
     expect(await guardarConsumibles({ articulo: 'X1', consumibles, registra: 'E4' })).toEqual({ ok: true, completados: 2 })
     expect(rpc).toHaveBeenLastCalledWith('guardar_consumibles', { p_articulo: 'X1', p_consumibles: consumibles, p_registra: 'E4' })
+  })
+})
+
+describe('asignaciones en espera (047)', () => {
+  it('asignarEnEspera llama a la RPC y devuelve las movidas', async () => {
+    const movidas = [{ empleado_id: 'e1', entidad: 'envasado', entidad_id: 'v0' }]
+    rpc.mockResolvedValue({ data: { ok: true, movidas }, error: null })
+    expect(await asignarEnEspera({ entidad: 'envasado', id: 'v1', empleados: ['e1', 'e2'] })).toEqual({ ok: true, movidas })
+    expect(rpc).toHaveBeenLastCalledWith('asignar_en_espera', { p_entidad: 'envasado', p_id: 'v1', p_empleados: ['e1', 'e2'] })
+    await asignarEnEspera({ entidad: 'fraccionado', id: 'v1', empleados: ['e1'], registra: 'E4' })
+    expect(rpc).toHaveBeenLastCalledWith('asignar_en_espera', { p_entidad: 'fraccionado', p_id: 'v1', p_empleados: ['e1'], p_registra: 'E4' })
+  })
+
+  it('quitarAsignacion llama a la RPC', async () => {
+    rpc.mockResolvedValue({ data: { ok: true }, error: null })
+    expect(await quitarAsignacion({ empleadoId: 'e1' })).toEqual({ ok: true })
+    expect(rpc).toHaveBeenLastCalledWith('quitar_asignacion', { p_empleado: 'e1' })
+    await quitarAsignacion({ empleadoId: 'e1', registra: 'E4' })
+    expect(rpc).toHaveBeenLastCalledWith('quitar_asignacion', { p_empleado: 'e1', p_registra: 'E4' })
   })
 })

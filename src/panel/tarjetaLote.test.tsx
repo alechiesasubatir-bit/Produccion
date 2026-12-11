@@ -111,6 +111,27 @@ describe('TarjetaLote', () => {
     expect(onAccion).toHaveBeenCalledWith(lote.miembros[1], 'pausar')
   })
 
+  it('en cola con asignadas y ninguna libre, el botón principal espera a que se liberen', async () => {
+    armar([env({ asignadas: [{ empleado_id: 'O1', nombre: 'Rosa', ocupada_en: 'Envasado T-03' }] }), env({})])
+    const d = await abrir()
+    const b = within(within(d).getAllByRole('listitem')[0]).getByRole('button', { name: 'Iniciar' })
+    expect(b).toBeDisabled()
+    expect(b).toHaveAttribute('title', 'Esperando a que se liberen')
+  })
+
+  it('cada miembro en cola con asignadas muestra su chip «Espera a…»', () => {
+    armar([env({ asignadas: [{ empleado_id: 'O1', nombre: 'Rosa', ocupada_en: 'Envasado T-03' }] }), env({})])
+    const chip = screen.getByText('Espera a: Rosa (en Envasado T-03)')
+    expect(chip).toHaveClass('chip-espera')
+    expect(chip).not.toHaveClass('lista')
+    expect(screen.getAllByText(/^Espera a/)).toHaveLength(1)
+  })
+
+  it('un miembro ya iniciado con asignadas también muestra su chip «Espera a…»', () => {
+    armar([env({ estado: 'activo', asignadas: [{ empleado_id: 'O1', nombre: 'Rosa', ocupada_en: 'Envasado T-03' }] }), env({})])
+    expect(screen.getByText('Espera a: Rosa (en Envasado T-03)')).toHaveClass('chip-espera')
+  })
+
   it('la encargada pausa por una operaria (diálogo de operarias), no por el panel', async () => {
     const { onAccion } = armar([env({}), env({ estado: 'activo', operarias: [{ empleado_id: 'O1', nombre: 'Rosa' }] as never })], {}, true)
     const d = await abrir()

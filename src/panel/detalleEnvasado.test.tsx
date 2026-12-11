@@ -8,12 +8,19 @@ import { ModoPanelProvider, type ModoPanel } from './modo'
 const m = vi.hoisted(() => ({
   accionPorOperaria: vi.fn(),
   accionPanel: vi.fn(),
+  asignarEnEspera: vi.fn(),
+  quitarAsignacion: vi.fn(),
   cargarCandidatas: vi.fn(),
   checklist: vi.fn(),
 }))
 
 vi.mock('../lib/supabase', () => ({ db: {}, fetchAll: vi.fn() }))
-vi.mock('../lib/acciones', () => ({ accionPorOperaria: m.accionPorOperaria, accionPanel: m.accionPanel }))
+vi.mock('../lib/acciones', () => ({
+  accionPorOperaria: m.accionPorOperaria,
+  accionPanel: m.accionPanel,
+  asignarEnEspera: m.asignarEnEspera,
+  quitarAsignacion: m.quitarAsignacion,
+}))
 vi.mock('./datosFlujo', () => ({ cargarCandidatas: m.cargarCandidatas }))
 vi.mock('./OperariasOrden', () => ({ OperariasOrden: () => <p>operarias de la orden</p> }))
 vi.mock('./TablaMp', () => ({ TablaMp: () => null }))
@@ -43,7 +50,7 @@ function fila(over: Partial<FilaFlujo> = {}): FilaFlujo {
     control_rechazo: null,
     lote_doc: null,
     granel_id: null,
-    origen: null, peso_presentacion: null, orden_cola: null, prioritaria: false, vencimiento: null,
+    origen: null, peso_presentacion: null, orden_cola: null, prioritaria: false, vencimiento: null, asignadas: [],
     tanque_codigo: 'T-01',
     presentacion: '1 L',
     cantidad: 100,
@@ -95,13 +102,137 @@ describe.each([
 ])('detalle de envasado como %s', (_n, modo, registra) => {
   const extra = registra ? { registra } : {}
   beforeEach(() => {
-    for (const f of [m.accionPorOperaria, m.accionPanel, m.cargarCandidatas, m.checklist, onCambio]) f.mockReset()
+    for (const f of [m.accionPorOperaria, m.accionPanel, m.asignarEnEspera, m.quitarAsignacion, m.cargarCandidatas, m.checklist, onCambio]) f.mockReset()
     m.accionPorOperaria.mockResolvedValue(OK)
+    m.asignarEnEspera.mockResolvedValue({ ok: true, movidas: [] })
+    m.quitarAsignacion.mockResolvedValue({ ok: true })
     m.cargarCandidatas.mockResolvedValue([
-      { empleado_id: 'e2', nombre: 'Laura Paz', ocupadaEn: null },
-      { empleado_id: 'e5', nombre: 'Inés Gil', ocupadaEn: 'Envasado T-03' },
-      { empleado_id: 'e6', nombre: 'Ana Rey', ocupadaEn: null },
+      { empleado_id: 'e2', nombre: 'Laura Paz', ocupadaEn: null, asignadaEn: null },
+      { empleado_id: 'e5', nombre: 'Inés Gil', ocupadaEn: 'Envasado T-03', asignadaEn: null },
+      { empleado_id: 'e6', nombre: 'Ana Rey', ocupadaEn: null, asignadaEn: null },
     ])
+  })
+
+  it('asignar una ocupada deja la orden en espera y lo avisa; no inicia', async () => {
+    montar(fila(), modo)
+    await clic('Asignar operarias')
+    const d = dialogo('Asignar operarias')
+    fireEvent.click(within(d).getByRole('checkbox', { name: /Inés Gil/ }))
+    fireEvent.click(within(d).getByRole('checkbox', { name: /Ana Rey/ }))
+    expect(within(d).getByText('Quedará en espera de Inés Gil.')).toBeInTheDocument()
+    await clic('Confirmar', d)
+    expect(m.accionPorOperaria).not.toHaveBeenCalled()
+    expect(m.asignarEnEspera).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', empleados: ['e5', 'e6'], ...extra })
+    expect(screen.getByRole('alert')).toHaveTextContent('Quedó en espera de Inés Gil y Ana Rey.')
+  })
+
+  describe('con asignadas en espera', () => {
+    const ana = { empleado_id: 'e6', nombre: 'Ana Rey', ocupada_en: null }
+    const rosa = { empleado_id: 'e7', nombre: 'Rosa Gil', ocupada_en: 'Envasado T-03' }
+    beforeEach(() => {
+      m.cargarCandidatas.mockResolvedValue([
+        { empleado_id: 'e2', nombre: 'Laura Paz', ocupadaEn: null, asignadaEn: null },
+        { empleado_id: 'e5', nombre: 'Inés Gil', ocupadaEn: 'Envasado T-03', asignadaEn: null },
+        { empleado_id: 'e6', nombre: 'Ana Rey', ocupadaEn: null, asignadaEn: null },
+        { empleado_id: 'e7', nombre: 'Rosa Gil', ocupadaEn: 'Envasado T-03', asignadaEn: null },
+      ])
+    })
+
+    it('en cola el botón es «Iniciar»: lista solo a las asignadas, la libre marcada y la ocupada en gris', async () => {
+      montar(fila({ asignadas: [ana, rosa] }), modo)
+      expect(screen.queryByRole('button', { name: 'Asignar operarias' })).not.toBeInTheDocument()
+      await clic('Iniciar')
+      const d = dialogo('Iniciar con las asignadas')
+      expect(within(d).queryByRole('checkbox', { name: /Laura Paz/ })).not.toBeInTheDocument()
+      expect(within(d).getByRole('checkbox', { name: /Ana Rey/ })).toBeChecked()
+      expect(within(d).getByRole('checkbox', { name: /Rosa Gil/ })).toBeDisabled()
+      expect(within(d).getByText('en Envasado T-03')).toBeInTheDocument()
+      await clic('Confirmar', d)
+      expect(m.accionPorOperaria.mock.calls.map(([p]) => p)).toEqual([{ entidad: 'envasado', id: 'v1', accion: 'iniciar', empleadoId: 'e6', ...extra }])
+      expect(m.asignarEnEspera).not.toHaveBeenCalled()
+    })
+
+    it('si ninguna está libre, «Iniciar» queda deshabilitado', () => {
+      montar(fila({ asignadas: [rosa] }), modo)
+      const b = screen.getByRole('button', { name: 'Iniciar' })
+      expect(b).toBeDisabled()
+      expect(b).toHaveAttribute('title', 'Esperando a que se liberen')
+    })
+
+    it('Quitar asignación quita a cada asignada', async () => {
+      montar(fila({ asignadas: [ana, rosa] }), modo)
+      await clic('Quitar asignación')
+      expect(m.quitarAsignacion.mock.calls.map(([p]) => p)).toEqual([{ empleadoId: 'e6', ...extra }, { empleadoId: 'e7', ...extra }])
+      expect(onCambio).toHaveBeenCalled()
+    })
+
+    it('Cambiar asignación abre el diálogo normal con las asignadas marcadas', async () => {
+      montar(fila({ asignadas: [ana, rosa] }), modo)
+      await clic('Cambiar asignación')
+      const d = dialogo('Cambiar asignación')
+      expect(within(d).getByRole('checkbox', { name: /Ana Rey/ })).toBeChecked()
+      expect(within(d).getByRole('checkbox', { name: /Laura Paz/ })).not.toBeChecked()
+      expect(within(d).getByRole('checkbox', { name: /Inés Gil/ })).toBeEnabled()
+      fireEvent.click(within(d).getByRole('checkbox', { name: /Inés Gil/ }))
+      await clic('Confirmar', d)
+      expect(m.asignarEnEspera).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', empleados: ['e6', 'e7', 'e5'], ...extra })
+    })
+
+    it('Cambiar asignación reemplaza: destildar a Rosa deja solo a Ana y no inicia', async () => {
+      montar(fila({ asignadas: [ana, rosa] }), modo)
+      await clic('Cambiar asignación')
+      const d = dialogo('Cambiar asignación')
+      fireEvent.click(within(d).getByRole('checkbox', { name: /Rosa Gil/ }))
+      await clic('Confirmar', d)
+      expect(m.asignarEnEspera).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', empleados: ['e6'], ...extra })
+      expect(m.accionPorOperaria).not.toHaveBeenCalled()
+    })
+
+    it('Cambiar asignación con todas libres tampoco inicia: reemplaza por Laura', async () => {
+      montar(fila({ asignadas: [ana, rosa] }), modo)
+      await clic('Cambiar asignación')
+      const d = dialogo('Cambiar asignación')
+      fireEvent.click(within(d).getByRole('checkbox', { name: /Ana Rey/ }))
+      fireEvent.click(within(d).getByRole('checkbox', { name: /Rosa Gil/ }))
+      expect(within(d).getByRole('button', { name: 'Confirmar' })).toBeDisabled()
+      fireEvent.click(within(d).getByRole('checkbox', { name: /Laura Paz/ }))
+      await clic('Confirmar', d)
+      expect(m.asignarEnEspera).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', empleados: ['e2'], ...extra })
+      expect(m.accionPorOperaria).not.toHaveBeenCalled()
+    })
+
+    it('NO_ASIGNADA al iniciar (datos viejos): muestra el aviso y el detalle sigue abierto', async () => {
+      m.accionPorOperaria.mockResolvedValue({ ok: false, codigo: 'NO_ASIGNADA', texto: 'Esta orden espera a Ana Rey: iniciala con ellas o cambiá la asignación.' })
+      montar(fila({ asignadas: [ana, rosa] }), modo)
+      await clic('Iniciar')
+      await clic('Confirmar', dialogo('Iniciar con las asignadas'))
+      expect(screen.getByRole('alert')).toHaveTextContent('Esta orden espera a Ana Rey: iniciala con ellas o cambiá la asignación.')
+      expect(screen.getByRole('dialog', { name: /Detalle de Lavandina/ })).toBeInTheDocument()
+    })
+
+    it('orden activa con una asignada ocupada: chip «Espera a…» y «Quitar asignación» la quita', async () => {
+      montar(fila({ estado: 'activo', operarias: [laura], asignadas: [rosa] }), modo)
+      expect(screen.getByText('Espera a: Rosa Gil (en Envasado T-03)')).toHaveClass('chip-espera')
+      await clic('Quitar asignación')
+      expect(m.quitarAsignacion.mock.calls.map(([p]) => p)).toEqual([{ empleadoId: 'e7', ...extra }])
+      expect(onCambio).toHaveBeenCalled()
+    })
+
+    it('orden pausada con asignadas también ofrece «Quitar asignación»; sin asignadas, no', () => {
+      const v = montar(fila({ estado: 'pausado', operarias: [laura], asignadas: [rosa] }), modo)
+      expect(screen.getByRole('button', { name: 'Quitar asignación' })).toBeInTheDocument()
+      v.unmount()
+      montar(fila({ estado: 'activo', operarias: [laura] }), modo)
+      expect(screen.queryByRole('button', { name: 'Quitar asignación' })).not.toBeInTheDocument()
+    })
+
+    it('orden activa con una asignada libre: «Sumar a …» la suma', async () => {
+      montar(fila({ estado: 'activo', operarias: [laura], asignadas: [ana, rosa] }), modo)
+      expect(screen.queryByRole('button', { name: /Sumar a Rosa/ })).not.toBeInTheDocument()
+      await clic('Sumar a Ana Rey')
+      expect(m.accionPorOperaria).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', accion: 'sumarse', empleadoId: 'e6', ...extra })
+      expect(onCambio).toHaveBeenCalled()
+    })
   })
 
   it('en cola ofrece «Asignar operarias» y no «Iniciar»', async () => {
@@ -114,11 +245,12 @@ describe.each([
     montar(fila(), modo)
     await clic('Asignar operarias')
     const d = dialogo('Asignar operarias')
-    expect(within(d).getByRole('checkbox', { name: /Inés Gil/ })).toBeDisabled()
+    expect(within(d).getByRole('checkbox', { name: /Inés Gil/ })).toBeEnabled()
     expect(within(d).getByText('en Envasado T-03')).toBeInTheDocument()
     fireEvent.click(within(d).getByRole('checkbox', { name: /Laura Paz/ }))
     fireEvent.click(within(d).getByRole('checkbox', { name: /Ana Rey/ }))
     await clic('Confirmar', d)
+    expect(m.asignarEnEspera).not.toHaveBeenCalled()
     expect(m.accionPorOperaria.mock.calls.map(([p]) => p)).toEqual([
       { entidad: 'envasado', id: 'v1', accion: 'iniciar', empleadoId: 'e2', ...extra },
       { entidad: 'envasado', id: 'v1', accion: 'sumarse', empleadoId: 'e6', ...extra },

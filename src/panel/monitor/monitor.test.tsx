@@ -25,7 +25,7 @@ let n = 0
 function fila(over: Partial<FilaFlujo> = {}): FilaFlujo {
   n += 1
   return {
-    entidad: 'fabricacion', id: `f${n}`, estado: 'fabricando', producto: 'Lavandina', color: '#facc15', producto_tipo: null, operarias: [], etiqueta: null, control_intento: null, control_rechazo: null, lote_doc: null, granel_id: null, origen: null, peso_presentacion: null, orden_cola: null, prioritaria: false, vencimiento: null, tanque_codigo: 'T-01',
+    entidad: 'fabricacion', id: `f${n}`, estado: 'fabricando', producto: 'Lavandina', color: '#facc15', producto_tipo: null, operarias: [], etiqueta: null, control_intento: null, control_rechazo: null, lote_doc: null, granel_id: null, origen: null, peso_presentacion: null, orden_cola: null, prioritaria: false, vencimiento: null, asignadas: [], tanque_codigo: 'T-01',
     presentacion: null, cantidad: null, litros: 900, lote: `L-${n}`, descripcion: null, operaria_1: 'E1', operaria_2: null,
     listo: true, inicio: '2026-10-21T12:00:00Z', min_efectivos: 12, corriendo: true, created_at: `2026-10-21T10:${String(n).padStart(2, '0')}:00Z`,
     fin: null, fabricacion_id: null, litros_restantes: 900, ...over,
@@ -61,6 +61,20 @@ describe('Monitor (TV)', () => {
     m.pausa = { id: 'P1', inicio: '2026-11-16T15:30:00Z' }
     montar()
     expect(screen.getByText('Planta en pausa general desde 12:30')).toBeInTheDocument()
+  })
+
+  it('la tarjeta de una orden en cola muestra el chip «Espera a…»', () => {
+    m.flujo = [fila({ estado: 'cola', corriendo: false, asignadas: [{ empleado_id: 'E1', nombre: 'Ana', ocupada_en: null }] })]
+    m.tanques = []
+    montar()
+    expect(screen.getByText('Lista: Ana libre')).toHaveClass('chip-espera', 'lista')
+  })
+
+  it('la tarjeta de una orden ya iniciada también muestra el chip «Espera a…»', () => {
+    m.flujo = [fila({ estado: 'activo', asignadas: [{ empleado_id: 'E1', nombre: 'Ana', ocupada_en: 'Envasado T-03' }] })]
+    m.tanques = []
+    montar()
+    expect(screen.getByText('Espera a: Ana (en Envasado T-03)')).toHaveClass('chip-espera')
   })
 
   it('muestra las columnas sin botones de acción, sin la fila de estaciones ni Terminadas', () => {
@@ -105,6 +119,12 @@ describe('Monitor (TV)', () => {
     m.flujo = []
     montar()
     expect(m.canales.v_flujo).toContain('participaciones')
+  })
+
+  it('escucha los cambios de asignaciones para ver las esperas al día', () => {
+    m.flujo = []
+    montar()
+    expect(m.canales.v_flujo).toContain('asignaciones')
   })
 
   it('una fabricación en control muestra el chip y ningún botón, y escucha los controles', () => {

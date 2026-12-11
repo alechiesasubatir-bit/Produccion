@@ -103,6 +103,13 @@ describe('Alertas sin_operaria y modo encargada', () => {
     expect(screen.getByTestId('ubicacion')).toHaveTextContent('/encargada?orden=fraccionado:Z1')
   })
 
+  it('operaria_libre: «Ir a la orden» abre la orden y muestra la etiqueta', () => {
+    montarModo([sinOperaria({ id: 'L1', tipo: 'operaria_libre', texto: 'Ana quedó libre: puede iniciar Envasado Lavandina 5 L.' })], 'admin', '/panel')
+    expect(screen.getByText('Operaria libre')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a la orden' }))
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/panel?orden=envasado:E9')
+  })
+
   it('falta_envasado no ofrece Asignar', () => {
     montarModo([alerta({ tipo: 'falta_envasado', entidad: 'fabricacion' })], 'admin', '/panel')
     expect(screen.queryByRole('button', { name: 'Asignar' })).not.toBeInTheDocument()

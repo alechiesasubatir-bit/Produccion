@@ -11,6 +11,7 @@ import { tipoPallet } from '../domain/etiquetaPallet'
 import { modoDemo } from '../lib/modoDemo'
 import { BotonPallet } from '../ui/BotonPallet'
 import { Chip } from '../ui/Chip'
+import { ChipEspera } from '../ui/ChipEspera'
 import { accionPrincipal, porOperaria } from './accionesOrden'
 import { AvisoGranel } from './AvisoGranel'
 import { DetalleFlujo } from './DetalleFlujo'
@@ -45,17 +46,19 @@ function AccionPrincipal({
     orden: { entidad: fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado', id: fila.id, estado: fila.estado, producto_tipo: fila.producto_tipo, titulo: tituloOrden(fila) },
     activas,
     onCambio,
+    asignadas: modoDemo ? [] : (fila.asignadas ?? []),
   })
   const a = accionPrincipal(fila)
   if (!a) return null
+  const esperando = !modoDemo && a === 'asignar' && (fila.asignadas ?? []).length > 0 && (fila.asignadas ?? []).every((x) => x.ocupada_en)
   const tocar = () => {
     if (a === 'asignar' || porOperaria({ entidad: fila.entidad, accion: a, activas: activas.length, esEncargada })) void gestion.ejecutar(a)
     else onAccion(a)
   }
   return (
     <>
-      <button type="button" className={`boton-mini${a === 'asignar' ? ' principal' : ''}`} disabled={!habilitado} onClick={tocar}>
-        {ETIQUETA[a]}
+      <button type="button" className={`boton-mini${a === 'asignar' ? ' principal' : ''}`} disabled={!habilitado || esperando} title={esperando ? 'Esperando a que se liberen' : undefined} onClick={tocar}>
+        {a === 'asignar' && (fila.asignadas ?? []).length > 0 && !modoDemo ? 'Iniciar' : ETIQUETA[a]}
       </button>
       {gestion.aviso && (
         <p className="aviso-panel" role="alert">
@@ -148,6 +151,7 @@ export function TarjetaLote({
           <li key={m.id}>
             <span className="tl-nombre">{tituloTarea(m)}</span>
             <Chip estado={chipDe(m)} clave={`${m.entidad}-${m.id}`} />
+            {['cola', 'activo', 'pausado'].includes(m.estado) && !modoDemo && <ChipEspera asignadas={m.asignadas} />}
           </li>
         ))}
       </ul>

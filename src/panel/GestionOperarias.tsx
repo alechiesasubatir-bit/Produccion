@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react'
-import type { FilaFlujo } from '../domain/flujo'
+import type { Asignada, FilaFlujo } from '../domain/flujo'
 import type { OperariaEnOrden, Cantidad } from '../domain/participaciones'
 import { preguntaCantidad } from '../domain/tareas'
-import { accionPorOperaria } from '../lib/acciones'
+import { accionPorOperaria, asignarEnEspera, quitarAsignacion } from '../lib/acciones'
+import { modoDemo } from '../lib/modoDemo'
 import { mensajeError } from '../lib/errores'
 import { leerDiferencia, textoDiferencia, type Diferencia } from '../domain/sobranteMerma'
 import { DeclararCantidad } from '../planta/DeclararCantidad'
 import { AsignarOperarias } from './AsignarOperarias'
-import { asignar, type Candidata } from './asignar'
+import { asignar, unirNombres, type Candidata } from './asignar'
 import { cargarCandidatas } from './datosFlujo'
 import { Modal } from './Modal'
 import { SobranteAlFinalizar } from './SobranteAlFinalizar'
@@ -24,16 +25,24 @@ export type OrdenEnvasable = {
   titulo?: string
 }
 
-export type AccionOperarias = 'asignar' | 'sumar' | 'sacar' | 'pausar' | 'reanudar' | 'finalizar'
+export type AccionOperarias = 'asignar' | 'sumar' | 'sacar' | 'pausar' | 'reanudar' | 'finalizar' | 'cambiarEspera' | 'quitarEspera'
 
 type Paso =
-  | { tipo: 'elegir'; que: 'asignar' | 'sumar' | 'sacar' | 'reanudar'; candidatas: Candidata[] }
+  | {
+      tipo: 'elegir'
+      que: 'asignar' | 'sumar' | 'sacar' | 'reanudar' | 'iniciar' | 'cambiar'
+      candidatas: Candidata[]
+      inicial?: string[]
+      soloEstas?: string[]
+      /** Las ocupadas se pueden elegir y la orden queda en espera de ellas. */
+      ocupadas?: boolean
+    }
   | { tipo: 'cantidad'; que: 'sacar' | 'finalizar'; personas: OperariaEnOrden[] }
   | { tipo: 'sobrante' }
   // (045) lo declarado no coincide con el PDF: falta cargar la diferencia antes de finalizar
   | { tipo: 'diferencia'; dif: Diferencia; empleadoId: string; cantidades: Cantidad[] }
 
-const TITULO = { asignar: 'Asignar operarias', sumar: 'Sumar operaria', sacar: 'Sacar operaria', reanudar: '¿Quién reanuda?' }
+const TITULO = { asignar: 'Asignar operarias', sumar: 'Sumar operaria', sacar: 'Sacar operaria', reanudar: '¿Quién reanuda?', iniciar: 'Iniciar con las asignadas', cambiar: 'Cambiar asignación' }
 
 // Lo que la encargada (o el administrador) hace con las operarias de un envasado o fraccionado desde el
 // panel: asignar, sumar, sacar, pausar, reanudar y finalizar. Cada acción va por una operaria concreta
@@ -44,13 +53,19 @@ export function useGestionOperarias({
   activas,
   onCambio,
   sinOperarias,
+  asignadas = [],
+  permitirEspera = true,
 }: {
   orden: OrdenEnvasable
   activas: OperariaEnOrden[] | (() => Promise<OperariaEnOrden[]>)
   onCambio: () => void
   /** Finalizar una orden sin operarias registradas (órdenes anteriores): el administrador la cierra por el panel. */
   sinOperarias?: () => void
-}): { ejecutar: (a: AccionOperarias) => Promise<void>; aviso: string | null; abierto: boolean; dialogos: ReactNode } {
+  /** Las que esperan a que se inicie esta orden (047): solo con ellas se inicia. */
+  asignadas?: Asignada[]
+  /** false: sin asignar en espera (el detalle del tanque no conoce las asignadas de la orden). */
+  permitirEspera?: boolean
+}): { ejecutar: (a: AccionOperarias) => Promise<void>; sumarA: (empleadoId: string) => Promise<void>; aviso: string | null; abierto: boolean; dialogos: ReactNode } {
   const modo = useModoPanel()
   const preguntarSobrante = usePreguntarSobrante()
   const registra = modo.modo === 'encargada' ? modo.encargada.empleado_id : undefined
@@ -60,9 +75,9 @@ export function useGestionOperarias({
   const leerActivas = async () => (typeof activas === 'function' ? activas() : activas)
 
   // Termina una acción: sin firma válida la encargada vuelve a elegir quién es; si no, avisa y recarga.
-  const terminar = (r: { ok: true } | { ok: false; texto: string; codigo?: string }) => {
+  const terminar = (r: { ok: true; enEspera?: string[] } | { ok: false; texto: string; codigo?: string }) => {
     if (!r.ok && r.codigo === 'NO_AUTORIZADO' && modo.modo === 'encargada') return modo.olvidar()
-    setAviso(r.ok ? null : r.texto)
+    setAviso(!r.ok ? r.texto : r.enEspera ? `Quedó en espera de ${unirNombres(r.enEspera)}.` : null)
     onCambio()
   }
 
@@ -92,14 +107,30 @@ export function useGestionOperarias({
         return setPaso({ tipo: 'cantidad', que: 'finalizar', personas: quienes })
       }
       if (a === 'sacar') {
-        const candidatas = quienes.map((o) => ({ empleado_id: o.empleado_id, nombre: o.nombre, ocupadaEn: null }))
+        const candidatas = quienes.map((o) => ({ empleado_id: o.empleado_id, nombre: o.nombre, ocupadaEn: null, asignadaEn: null }))
         return setPaso({ tipo: 'elegir', que: 'sacar', candidatas })
       }
       if (a === 'reanudar' && quienes.length > 0) return terminar(await llamar('reanudar', quienes[0].empleado_id))
-      // asignar, sumar y reanudar (sin nadie activa) eligen entre las libres; las que ya están en la orden no se repiten
+      if (a === 'quitarEspera') {
+        for (const x of asignadas) {
+          const r = await quitarAsignacion({ empleadoId: x.empleado_id, ...(registra && { registra }) })
+          if (!r.ok) return terminar(r)
+        }
+        return terminar({ ok: true })
+      }
+      // asignar, sumar y reanudar (sin nadie activa) eligen entre las que no están ya en la orden; las ocupadas
+      // también se pueden elegir (quedan en espera), salvo en la DEMO y al reanudar
       const yaEstan = quienes.map((o) => o.empleado_id)
-      const libres = (await cargarCandidatas()).filter((c) => !yaEstan.includes(c.empleado_id))
-      setPaso({ tipo: 'elegir', que: a, candidatas: libres })
+      const candidatas = (await cargarCandidatas(orden.id)).filter((c) => !yaEstan.includes(c.empleado_id))
+      const esperan = asignadas.map((x) => x.empleado_id)
+      if (a === 'asignar' && orden.estado === 'cola' && asignadas.length > 0 && !modoDemo) {
+        // iniciar con las asignadas: solo ellas, las libres marcadas y las ocupadas en gris
+        const libresAsignadas = asignadas.filter((x) => !x.ocupada_en).map((x) => x.empleado_id)
+        return setPaso({ tipo: 'elegir', que: 'iniciar', candidatas, inicial: libresAsignadas, soloEstas: esperan })
+      }
+      const ocupadas = permitirEspera && !modoDemo && a !== 'reanudar'
+      if (a === 'cambiarEspera') return setPaso({ tipo: 'elegir', que: 'cambiar', candidatas, inicial: esperan, ocupadas })
+      setPaso({ tipo: 'elegir', que: a, candidatas, ocupadas, ...(a === 'asignar' && orden.estado === 'cola' && { inicial: esperan }) })
     } catch (e) {
       setAviso(mensajeError(e).texto)
     }
@@ -117,7 +148,20 @@ export function useGestionOperarias({
     }
     if (p.que === 'reanudar') return terminar(await llamar('reanudar', ids[0]))
     const nombres = new Map(p.candidatas.map((c) => [c.empleado_id, c.nombre]))
-    terminar(await asignar(orden, ids, nombres, registra))
+    if (p.que === 'cambiar') {
+      // reemplaza el conjunto de asignadas por las elegidas: no inicia la orden
+      const r = await asignarEnEspera({ entidad: orden.entidad, id: orden.id, empleados: ids, ...(registra && { registra }) })
+      return terminar(r.ok ? { ok: true, enEspera: ids.map((id) => nombres.get(id) ?? 'la operaria') } : r)
+    }
+    const ocupadas = new Set(p.ocupadas ? p.candidatas.filter((c) => c.ocupadaEn).map((c) => c.empleado_id) : [])
+    terminar(await asignar({ ...orden, esperando: asignadas.map((x) => x.empleado_id) }, ids, nombres, registra, ocupadas))
+  }
+
+  // «Sumar a Rosa»: una asignada que ya quedó libre se suma a la orden iniciada.
+  const sumarA = async (empleadoId: string) => {
+    setAviso(null)
+    const nombres = new Map(asignadas.map((x) => [x.empleado_id, x.nombre]))
+    terminar(await asignar(orden, [empleadoId], nombres, registra))
   }
 
   // finalizar: si la base pide la diferencia (045), se carga y se vuelve a finalizar con las mismas cantidades
@@ -151,7 +195,10 @@ export function useGestionOperarias({
         <AsignarOperarias
           titulo={TITULO[paso.que]}
           operarias={paso.candidatas}
-          multiple={paso.que === 'asignar'}
+          multiple={paso.que === 'asignar' || paso.que === 'iniciar' || paso.que === 'cambiar'}
+          inicial={paso.inicial}
+          soloEstas={paso.soloEstas}
+          permitirOcupadas={paso.ocupadas}
           onConfirmar={(ids) => void confirmarElegidas(paso, ids)}
           onCancelar={() => setPaso(null)}
         />
@@ -196,5 +243,5 @@ export function useGestionOperarias({
     </>
   )
 
-  return { ejecutar, aviso, abierto: paso !== null, dialogos }
+  return { ejecutar, sumarA, aviso, abierto: paso !== null, dialogos }
 }

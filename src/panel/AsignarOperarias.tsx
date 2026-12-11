@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Candidata } from './asignar'
+import { unirNombres, type Candidata } from './asignar'
 import { Modal } from './Modal'
 
 // Elegir operarias para una orden de envasado o fraccionado. Las que ya están en otra orden se ven
@@ -13,6 +13,8 @@ export function AsignarOperarias({
   vacio = 'No hay operarias para elegir.',
   requisito,
   inicial = [],
+  permitirOcupadas = false,
+  soloEstas,
 }: {
   titulo: string
   /** Texto cuando no hay nadie para elegir. */
@@ -26,6 +28,10 @@ export function AsignarOperarias({
   onCancelar: () => void
   /** Las que vienen marcadas (p. ej. la fabricante asignada a la orden). */
   inicial?: string[]
+  /** Las ocupadas se pueden elegir: la orden queda en espera de ellas (no en la DEMO). */
+  permitirOcupadas?: boolean
+  /** Lista solo a estas (iniciar una orden con asignadas). */
+  soloEstas?: string[]
 }) {
   const [elegidas, setElegidas] = useState<string[]>(inicial)
   const [cumple, setCumple] = useState(false)
@@ -33,19 +39,23 @@ export function AsignarOperarias({
   const tocar = (id: string) =>
     setElegidas((es) => (!multiple ? [id] : es.includes(id) ? es.filter((e) => e !== id) : [...es, id]))
 
+  const lista = soloEstas ? operarias.filter((o) => soloEstas.includes(o.empleado_id)) : operarias
+  const enEspera = permitirOcupadas ? lista.filter((o) => o.ocupadaEn && elegidas.includes(o.empleado_id)) : []
+  const movidas = permitirOcupadas ? lista.filter((o) => o.asignadaEn && elegidas.includes(o.empleado_id)) : []
+
   return (
     <Modal titulo={titulo} clase="modal-asignar" onCerrar={onCancelar}>
-      {operarias.length === 0 ? (
+      {lista.length === 0 ? (
         <p className="operarias-vacio">{vacio}</p>
       ) : (
         <ul className="asignar-lista">
-          {operarias.map((o) => (
+          {lista.map((o) => (
             <li key={o.empleado_id}>
               <label className={`asignar-opcion${o.ocupadaEn ? ' ocupada' : ''}`}>
                 <input
                   type={multiple ? 'checkbox' : 'radio'}
                   name="operaria"
-                  disabled={!!o.ocupadaEn}
+                  disabled={!!o.ocupadaEn && !permitirOcupadas}
                   checked={elegidas.includes(o.empleado_id)}
                   onChange={() => tocar(o.empleado_id)}
                 />
@@ -56,6 +66,10 @@ export function AsignarOperarias({
           ))}
         </ul>
       )}
+      {enEspera.length > 0 && <p className="asignar-aviso">{`Quedará en espera de ${unirNombres(enEspera.map((o) => o.nombre))}.`}</p>}
+      {movidas.map((o) => (
+        <p key={o.empleado_id} className="asignar-aviso">{`${o.nombre} estaba en espera de ${o.asignadaEn}: pasa a esta.`}</p>
+      ))}
       {requisito && (
         <label className="casilla-requisito">
           <input type="checkbox" checked={cumple} onChange={(e) => setCumple(e.target.checked)} />

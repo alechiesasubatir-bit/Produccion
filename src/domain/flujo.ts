@@ -1,6 +1,8 @@
 import type { Database } from '../lib/database.types'
 import { unidadDeProducto } from './unidades'
 
+/** Operaria asignada a una orden en espera (047); ocupada_en = otra orden donde está trabajando, si la hay. */
+export type Asignada = { empleado_id: string; nombre: string; ocupada_en: string | null }
 export type FilaFlujo = Database['produccion']['Views']['v_flujo']['Row']
 
 export type Columna = 'cola' | 'fabricando' | 'para_envasar' | 'envasando' | 'fraccionado' | 'terminadas'

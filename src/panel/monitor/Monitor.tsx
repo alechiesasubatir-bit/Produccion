@@ -30,7 +30,7 @@ const sinAccion = () => {}
 
 // Vista para la TV de la planta: la línea de proceso en grande, sin botones; las columnas usan todo el alto.
 export function Monitor({ salir }: { salir: string }) {
-  const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles'])
+  const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles', 'asignaciones'])
   const operarias = useRealtime('v_operarias', cargarOperarias, ['operarias'])
   const nombres = useMemo(() => new Map(operarias.datos.map((o) => [o.empleado_id, o.nombre])), [operarias.datos])
   // La fabricación ya repartida en envasados no se queda en «Para envasar»: la siguen sus envasados.

@@ -4,11 +4,13 @@ import type { Accion } from '../domain/acciones'
 import type { ExcesoGranel } from '../domain/alertas'
 import type { FilaFlujo } from '../domain/flujo'
 import { tituloTarea } from '../domain/tareas'
+import { modoDemo } from '../lib/modoDemo'
 import { Cronometro } from '../planta/TarjetaTarea'
 import { etapasDe } from '../domain/etapas'
 import { tipoPallet } from '../domain/etiquetaPallet'
 import { BotonPallet } from '../ui/BotonPallet'
 import { Chip } from '../ui/Chip'
+import { ChipEspera } from '../ui/ChipEspera'
 import { ChipPrioridad } from '../ui/ChipPrioridad'
 import { Etapas } from '../ui/Etapas'
 import { Tanque } from '../ui/Tanque'
@@ -134,6 +136,7 @@ export function TarjetaFlujo({
           <span className="tf-meta">
             <Chip estado={fila.entidad === 'fraccionado' && fila.estado === 'activo' ? 'fraccionado' : fila.estado} clave={clave} />
             <ChipPrioridad fila={fila} />
+            {['cola', 'activo', 'pausado'].includes(fila.estado) && !modoDemo && <ChipEspera asignadas={fila.asignadas} />}
             {fila.tanque_codigo && <span className="mono">{fila.tanque_codigo}</span>}
             {sinTanque && <span className="tf-sin-tanque">Sin tanque</span>}
             {esperandoLiberacion && <span className="tf-esperando">Falta firma de liberación</span>}
