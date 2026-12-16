@@ -1,7 +1,10 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PanelApp } from './PanelApp'
+
+// las pestañas de arriba (en el celular hay además una barra abajo con las mismas secciones)
+const pestanas = () => within(screen.getByRole('navigation', { name: 'Secciones del panel' }))
 
 vi.mock('./Flujo', () => ({ Flujo: () => <p>vista flujo</p> }))
 vi.mock('./Tanques', () => ({ Tanques: () => <p>vista tanques</p> }))
@@ -56,8 +59,8 @@ describe('PanelApp', () => {
   it('muestra la vista de la ruta y marca su pestaña', () => {
     montar('/panel/tanques')
     expect(screen.getByText('vista tanques')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Planta' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'Flujo' })).not.toHaveAttribute('aria-current')
+    expect(pestanas().getByRole('link', { name: 'Planta' })).toHaveAttribute('aria-current', 'page')
+    expect(pestanas().getByRole('link', { name: 'Flujo' })).not.toHaveAttribute('aria-current')
   })
 
   it('en /panel muestra el flujo', () => {
@@ -75,7 +78,7 @@ describe('PanelApp', () => {
 
   it('la pestaña Alertas muestra cuántas hay activas', () => {
     montar('/panel')
-    expect(screen.getByRole('link', { name: /Alertas/ })).toHaveTextContent('2')
+    expect(pestanas().getByRole('link', { name: /Alertas/ })).toHaveTextContent('2')
   })
 
   it('se llama Control de Producción', () => {
@@ -85,9 +88,9 @@ describe('PanelApp', () => {
 
   it('después de Configuración vienen Monitor, Tablet y DEMO; DEMO abre la demo en otra pestaña', () => {
     montar('/panel')
-    const nombres = screen.getAllByRole('link').map((l) => l.textContent)
+    const nombres = pestanas().getAllByRole('link').map((l) => l.textContent)
     expect(nombres.slice(-4)).toEqual(['Configuración', 'Monitor', 'Tablet', 'DEMO'])
-    const demo = screen.getByRole('link', { name: 'DEMO' })
+    const demo = pestanas().getByRole('link', { name: 'DEMO' })
     expect(demo).toHaveAttribute('href', '/demo')
     expect(demo).toHaveAttribute('target', '_blank')
   })
@@ -101,14 +104,14 @@ describe('PanelApp', () => {
     montar('/panel/tablet')
     expect(screen.getByText('vista planta embebida')).toBeInTheDocument()
     expect(screen.getByText(/Vista real de la tablet/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Tablet' })).toHaveAttribute('aria-current', 'page')
+    expect(pestanas().getByRole('link', { name: 'Tablet' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('en la demo: solo Flujo, Planta, KPIs, Monitor y Tablet, con los controles de la demo y sin usuario', () => {
     montar('/demo/tanques')
     expect(screen.getByText('vista tanques')).toBeInTheDocument()
-    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Flujo', 'Planta', 'KPIs', 'Monitor', 'Tablet'])
-    expect(screen.getByRole('link', { name: 'Planta' })).toHaveAttribute('aria-current', 'page')
+    expect(pestanas().getAllByRole('link').map((l) => l.textContent)).toEqual(['Flujo', 'Planta', 'KPIs', 'Monitor', 'Tablet'])
+    expect(pestanas().getByRole('link', { name: 'Planta' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByText('controles de la demo')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Salir' })).not.toBeInTheDocument()
   })

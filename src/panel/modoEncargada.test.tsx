@@ -141,7 +141,7 @@ describe('PanelApp en modo encargada', () => {
     await elegirMarta()
     expect(screen.getByText('Encargada: Marta Sol')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cambiar' })).toBeInTheDocument()
-    expect(screen.getAllByRole('link').map((l) => l.textContent?.replace(/\d+$/, ''))).toEqual(['Flujo', 'Planta', 'Historial', 'Alertas', 'Configuración'])
+    expect(within(screen.getByRole('navigation', { name: 'Secciones del panel' })).getAllByRole('link').map((l) => l.textContent?.replace(/\d+$/, ''))).toEqual(['Flujo', 'Planta', 'Historial', 'Alertas', 'Configuración'])
     expect(screen.getByRole('button', { name: 'Pausa General' })).toBeInTheDocument()
     for (const no of ['+ Nueva orden', 'KPIs', 'Monitor', 'Tablet', 'DEMO']) {
       expect(screen.queryByText(no)).not.toBeInTheDocument()

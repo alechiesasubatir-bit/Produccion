@@ -1,0 +1,560 @@
+/* Celular (admin desde el teléfono). En la PC no cambia nada: todo lo de abajo va dentro de max-width: 640px,
+   salvo ocultar la barra inferior, que solo existe en el celular. */
+
+.barra-movil,
+.mas-hoja,
+.mas-fondo {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  :root {
+    --alto-barra-movil: 62px;
+  }
+
+  /* ---------- encabezado: marca, «en vivo» y Pausa General en un solo renglón ---------- */
+  .panel .encabezado {
+    align-items: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 6px 12px;
+    padding-top: max(6px, env(safe-area-inset-top));
+  }
+
+  .panel .marca {
+    min-width: 0;
+  }
+
+  .panel .marca-nombre {
+    font-size: 0; /* queda solo el sello del logo */
+  }
+
+  .panel .marca-nombre::before {
+    width: 34px;
+    height: 34px;
+  }
+
+  .panel .encabezado .pestanas,
+  .panel .encabezado .encabezado-usuario {
+    display: none;
+  }
+
+  .panel .encabezado-derecha {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .panel .bpg-cupula {
+    min-width: 0;
+    height: 30px;
+    padding: 0 14px;
+  }
+
+  .panel .bpg-texto {
+    font-size: 13px;
+  }
+
+  .panel .bpg-desde {
+    display: none;
+  }
+
+  /* demo: la barra de velocidades salta a su propio renglón */
+  .panel.es-demo .encabezado {
+    flex-wrap: wrap;
+  }
+
+  /* ---------- contenido: márgenes chicos y lugar para la barra de abajo ---------- */
+  .panel .contenido {
+    padding: 18px 12px calc(var(--alto-barra-movil) + 24px + env(safe-area-inset-bottom));
+  }
+
+  .panel .avisos-fijos,
+  .panel .banda-offline {
+    margin: -18px -12px 16px;
+  }
+
+  .panel .titulo-panel {
+    margin-bottom: 16px;
+    font-size: 30px;
+  }
+
+  .panel .titulo-panel::after {
+    margin-top: 8px;
+  }
+
+  /* ---------- barra de secciones abajo ---------- */
+  .barra-movil {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--linea);
+    background: var(--tarjeta);
+    box-shadow: 0 -6px 18px -12px rgb(15 23 42 / 0.35);
+  }
+
+  .barra-movil-item {
+    position: relative;
+    appearance: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: var(--alto-barra-movil);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--tinta-2);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .barra-movil-item[aria-current='page'],
+  .barra-movil-item.activa,
+  .barra-movil-item[aria-expanded='true'] {
+    color: var(--marca-oscuro);
+    font-weight: 700;
+  }
+
+  /* raya naranja arriba de la sección activa */
+  .barra-movil-item[aria-current='page']::before,
+  .barra-movil-item.activa::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 28%;
+    right: 28%;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--marca);
+  }
+
+  .barra-movil-item:focus-visible {
+    outline: 2px solid var(--foco);
+    outline-offset: -4px;
+  }
+
+  .barra-movil-item .globo {
+    position: absolute;
+    top: 6px;
+    left: calc(50% + 6px);
+  }
+
+  .mas-fondo {
+    position: fixed;
+    inset: 0;
+    z-index: 23;
+    display: block;
+    background: rgb(15 23 42 / 0.38);
+    animation: fundir 0.2s ease-out both;
+  }
+
+  .mas-hoja {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--alto-barra-movil) + env(safe-area-inset-bottom));
+    z-index: 24;
+    display: block;
+    padding: 8px 0 12px;
+    border-radius: 16px 16px 0 0;
+    background: var(--tarjeta);
+    box-shadow: var(--sombra-alta);
+    animation: emerger 0.25s var(--ease) both;
+  }
+
+  .mas-hoja nav {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mas-item {
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+    padding: 0 22px;
+    border-bottom: 1px solid var(--linea);
+    color: var(--tinta);
+    font-size: 17px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .mas-item[aria-current='page'] {
+    border-left: 4px solid var(--marca);
+    padding-left: 18px;
+    background: var(--marca-suave);
+    color: var(--marca-oscuro);
+    font-weight: 700;
+  }
+
+  .mas-usuario {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 22px 4px;
+    color: var(--tinta-2);
+    font-family: var(--mono);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- botones y campos: tamaño de dedo, y 16 px para que iPhone no haga zoom al escribir ---------- */
+  .panel .boton,
+  .modal .boton {
+    min-height: 44px;
+  }
+
+  .panel input:not([type='checkbox']):not([type='radio']),
+  .panel select,
+  .panel textarea,
+  .modal input:not([type='checkbox']):not([type='radio']),
+  .modal select,
+  .modal textarea {
+    font-size: 16px;
+  }
+
+  /* ---------- Flujo ---------- */
+  .flujo-barra {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding-right: 0;
+  }
+
+  .flujo-barra .titulo-panel {
+    order: 1;
+  }
+
+  .flujo-barra > .boton {
+    order: 2;
+  }
+
+  .flujo-barra > :not(.titulo-panel):not(.boton) {
+    order: 3;
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  /* las cinco estaciones, chicas y en una fila */
+  .linea {
+    --linea-grilla: repeat(4, minmax(0, 1fr));
+    --linea-circulo: 34px;
+  }
+
+  .linea:has(~ .terminadas) {
+    margin-right: 0;
+  }
+
+  .linea-estaciones {
+    gap: 4px;
+  }
+
+  .estacion-titulo {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  .estacion-dato {
+    font-size: 10px;
+    line-height: 1.2;
+  }
+
+  /* las columnas se apilan: una etapa debajo de la otra, a todo el ancho */
+  .linea-columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .linea-col {
+    min-height: 0;
+  }
+
+  .linea-col.col-tanques {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .col-tanques .sub-listas {
+    grid-column: auto;
+  }
+
+  /* el título de cada etapa a la vista (en la PC lo dan las columnas alineadas con las estaciones) */
+  .linea-col > h2.sr-only {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--etapa-tinta);
+  }
+
+  .linea-col.col-tanques > h2.sr-only {
+    grid-column: 1 / -1;
+  }
+
+  /* Terminadas hoy: deja de ser cajón lateral, queda como un bloque más que se abre y cierra */
+  .terminadas {
+    position: static;
+    flex-direction: column;
+    align-items: stretch;
+    margin-top: 14px;
+    transform: none;
+    transition: none;
+    pointer-events: auto;
+  }
+
+  .terminadas-lengueta {
+    flex-direction: row;
+    justify-content: flex-start;
+    margin: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--linea-2);
+    border-left: 3px solid var(--etapa-tinta);
+    border-radius: var(--radio);
+  }
+
+  .terminadas.abierta .terminadas-lengueta {
+    border-radius: var(--radio) var(--radio) 0 0;
+  }
+
+  .terminadas-texto {
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+
+  .terminadas-panel {
+    width: auto;
+    height: auto;
+    border-right: 1px solid var(--linea);
+    border-radius: 0 0 var(--radio) var(--radio);
+    box-shadow: none;
+  }
+
+  .terminadas:not(.abierta) .terminadas-panel {
+    display: none;
+  }
+
+  .hoy-planta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* ---------- Planta: tanques de a tres por fila ---------- */
+  .sinoptico {
+    gap: 18px;
+  }
+
+  .sinoptico-fila {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 18px;
+  }
+
+  .tanques > .detalle-tanque {
+    inset: 0;
+    z-index: 26;
+    width: auto;
+    border-radius: 0;
+  }
+
+  /* ---------- ventanas: ocupan toda la pantalla, el pie queda abajo ---------- */
+  .modal-fondo {
+    padding: 0;
+    place-items: stretch;
+  }
+
+  .modal,
+  .modal-fondo > * {
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    height: 100%;
+    height: 100dvh;
+    padding: 16px 16px 0;
+    padding-top: max(16px, env(safe-area-inset-top));
+    border: 0;
+    border-radius: 0;
+  }
+
+  .modal::before {
+    left: 16px;
+  }
+
+  .modal-cabecera {
+    gap: 12px;
+  }
+
+  .modal-cabecera h2 {
+    font-size: 22px;
+    line-height: 1.15;
+  }
+
+  .segmentos {
+    display: flex;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .segmento {
+    flex: 1 0 auto;
+  }
+
+  .formulario,
+  .mp-manual-fila,
+  .ficha-cuerpo,
+  .ficha-datos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .formulario > * {
+    grid-column: auto;
+  }
+
+  .mp-manual-fila {
+    gap: 6px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--linea);
+  }
+
+  .detalle-tanque-grande {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  /* ---------- tablas: se deslizan de costado en vez de romper la pantalla ---------- */
+  .panel .contenido table,
+  .modal table {
+    position: relative; /* los textos .sr-only quedan adentro y no ensanchan la página */
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .panel .contenido th,
+  .panel .contenido td,
+  .modal th,
+  .modal td {
+    white-space: nowrap;
+  }
+
+  /* ---------- KPIs, Historial, Configuración ---------- */
+  .prod-resumen {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prod-barra-fila,
+  .prod-barras-eje {
+    grid-template-columns: 96px minmax(0, 1fr) 56px;
+  }
+
+  .macrosoft-columnas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* ---------- indicadores: grilla de tres en vez de una fila larga ---------- */
+  .panel .kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .panel .kpi {
+    min-width: 0;
+    padding: 10px 10px 12px;
+    border-left: 0;
+    border-top: 1px solid var(--linea);
+    box-shadow: inset 1px 0 0 var(--linea);
+  }
+
+  .panel .kpi::before {
+    left: 10px;
+  }
+
+  .panel .kpi dd,
+  .panel .kpi .kpi-valor {
+    font-size: 22px;
+  }
+
+  .panel .kpi dt {
+    overflow-wrap: anywhere;
+  }
+
+  /* DEMO: sello, hora y velocidades en su propio renglón, a todo el ancho */
+  .panel.es-demo .encabezado-derecha {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .barra-demo {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  .barra-demo .segmentos {
+    margin: 0;
+  }
+
+  /* Planta: la barrita de avance no se sale de la ficha */
+  .col-tanque-datos {
+    max-width: calc(100% - 10px);
+    overflow: hidden;
+  }
+  /* ---------- detalle de orden y de tanque ---------- */
+  .tanques > .detalle-tanque {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: none;
+    overflow-y: auto;
+    padding: 14px 16px 24px;
+    padding-top: max(14px, env(safe-area-inset-top));
+  }
+
+  /* el QR (para imprimir) baja al final en vez de tapar los datos */
+  .detalle-tanque > .detalle-tanque-grande,
+  .detalle-tanque > .detalle-seccion:has(.qr-tanque) {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .detalle-tanque > .detalle-seccion:has(.qr-tanque) {
+    order: 99;
+    justify-self: start;
+  }
+
+  .detalle-plegables > details {
+    flex-basis: 100%;
+  }
+
+  .df-estado {
+    flex-wrap: wrap;
+  }
+
+  .detalle-acciones {
+    flex-wrap: wrap;
+  }
+
+  .boton-mini {
+    min-height: 40px;
+    padding: 6px 14px;
+    font-size: 14px;
+  }
+
+  .recorrido {
+    max-height: none;
+  }
+}

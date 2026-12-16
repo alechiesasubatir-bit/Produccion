@@ -3,9 +3,11 @@ import { test, type Page } from '@playwright/test'
 // Capturas de la demo para comparar el antes y el después de un cambio visual.
 // Solo corre con CAPTURAS=<carpeta>: `CAPTURAS=antes npx playwright test capturas`.
 // Las PNG quedan en capturas/<carpeta>/ (fuera del repo).
+// Con MOVIL=1 todas salen en tamaño celular (390×844), para revisar el panel en el teléfono.
 const carpeta = process.env.CAPTURAS
+const movil = !!process.env.MOVIL
 
-const VISTAS: { nombre: string; ruta: string; ancho?: number; alto?: number; abrir?: (p: Page) => Promise<void> }[] = [
+const VISTAS: { nombre: string; ruta: string; ancho?: number; alto?: number; soloMovil?: boolean; abrir?: (p: Page) => Promise<void> }[] = [
   { nombre: 'flujo', ruta: 'demo' },
   { nombre: 'planta', ruta: 'demo/tanques' },
   { nombre: 'kpis', ruta: 'demo/kpis' },
@@ -33,12 +35,14 @@ const VISTAS: { nombre: string; ruta: string; ancho?: number; alto?: number; abr
     ruta: 'demo/tanques',
     abrir: (p) => p.getByRole('button', { name: /^Tanque T-/ }).first().click(),
   },
+  { nombre: 'menu-mas', ruta: 'demo', soloMovil: true, abrir: (p) => p.getByRole('button', { name: 'Más' }).click() },
 ]
 
 for (const v of VISTAS) {
   test(`captura ${v.nombre}`, async ({ page }) => {
     test.skip(!carpeta, 'solo con CAPTURAS=<carpeta>')
-    await page.setViewportSize({ width: v.ancho ?? 1440, height: v.alto ?? 900 })
+    test.skip(!!v.soloMovil && !movil, 'solo con MOVIL=1')
+    await page.setViewportSize(movil ? { width: 390, height: 844 } : { width: v.ancho ?? 1440, height: v.alto ?? 900 })
     await page.goto(v.ruta)
     await page.waitForLoadState('networkidle')
     await page.waitForTimeout(1500)

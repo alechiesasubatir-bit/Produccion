@@ -7,6 +7,7 @@ import { useEnLinea } from '../lib/useEnLinea'
 import { useRealtime } from '../lib/useRealtime'
 import type { OperariaFila } from '../planta/QuienTrabaja'
 import { Alertas } from './alertas/Alertas'
+import { BarraMovil } from './BarraMovil'
 import { useAlertas } from './alertas/useAlertas'
 import { useAvisoSonoro } from './alertas/useAvisoSonoro'
 import { Configuracion } from './config/Configuracion'
@@ -87,6 +88,8 @@ export function PanelApp({
     }
   }, [esEncargada && !encargada])
 
+  const secciones = PESTANAS.filter((p) => (esEncargada ? p.enEncargada : !demo || p.enDemo))
+
   if (esEncargada && !encargada) {
     return <ElegirEncargada onElegir={(o) => setEncargada({ empleado_id: o.empleado_id, nombre: o.nombre })} />
   }
@@ -98,7 +101,7 @@ export function PanelApp({
           <div className="marca">
             <span className="marca-nombre">Control de Producción</span>
             <nav className="pestanas" aria-label="Secciones del panel">
-              {PESTANAS.filter((p) => (esEncargada ? p.enEncargada : !demo || p.enDemo)).map((p) => (
+              {secciones.map((p) => (
                 <NavLink key={p.a} to={base + p.a} end={p.end} className="pestana">
                   {p.texto}
                   {p.a === '/alertas' && alertas.activas.length > 0 && (
@@ -171,6 +174,14 @@ export function PanelApp({
             )}
           </Routes>
         </main>
+        <BarraMovil
+          base={base}
+          secciones={secciones}
+          alertas={alertas.activas.length}
+          usuario={demo ? undefined : esEncargada ? `Encargada: ${encargada?.nombre}` : usuario?.email}
+          onSalir={demo ? undefined : () => void salir()}
+          enlaceDemo={!demo && !esEncargada ? `${import.meta.env.BASE_URL}demo` : undefined}
+        />
       </div>
     </ModoPanelProvider>
   )
