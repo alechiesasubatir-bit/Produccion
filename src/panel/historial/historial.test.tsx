@@ -65,9 +65,22 @@ describe('Historial · Pallets', () => {
   })
 })
 
-vi.mock('./MermaSobrante', () => ({
-  MermaSobrante: (p: { rango: { desde: string; hasta: string } }) => <p>{`macrosoft ${p.rango.desde} ${p.rango.hasta}`}</p>,
-}))
+// La pestaña de verdad se prueba en mermaSobrante.test.tsx: acá muestra el filtro que recibe y entrega un renglón visible.
+const renglonVisible = {
+  id: 'S1', entidad: 'envasado', entidad_id: 'V1', tipo: 'merma', articulo_codigo: '212205', descripcion: 'Pino Silvestre x 5 L', unidades: 3,
+  consumibles: null, cargado_at: '2026-12-10T13:00:00Z', cargado_por: null, cargado_empleado: null,
+  orden: { tipo: 'Envasado', lote: '18015', titulo: 'Pino Silvestre x 5 L' },
+}
+vi.mock('./MermaSobrante', async () => {
+  const { useEffect } = await import('react')
+  return {
+    MermaSobrante: (p: { rango: { desde: string; hasta: string }; filtro: { tipo: string; texto: string }; onVisibles: (f: unknown[]) => void }) => {
+      const { onVisibles } = p
+      useEffect(() => onVisibles([renglonVisible]), [onVisibles])
+      return <p>{`macrosoft ${p.rango.desde} ${p.rango.hasta} tipo=${p.filtro.tipo} texto=${p.filtro.texto}`}</p>
+    },
+  }
+})
 
 describe('Historial · Merma / Sobrante (050)', () => {
   it('el admin lo ve a la derecha de Pallets y lo abre con el rango', async () => {
@@ -76,7 +89,39 @@ describe('Historial · Merma / Sobrante (050)', () => {
     const grupos = screen.getAllByRole('group')
     expect(within(grupos[1]).getAllByRole('button').map((b) => b.textContent)).toEqual(['Comprobante de Producción', 'Pallets', 'Merma / Sobrante'])
     fireEvent.click(screen.getByRole('button', { name: 'Merma / Sobrante' }))
-    expect(screen.getByText(/^macrosoft \d{4}-\d{2}-\d{2} \d{4}-\d{2}-\d{2}$/)).toBeInTheDocument()
+    expect(screen.getByText(/^macrosoft \d{4}-\d{2}-\d{2} \d{4}-\d{2}-\d{2} tipo= texto=$/)).toBeInTheDocument()
+  })
+
+  it('Tipo pasa a Merma / Sobrante, Buscar llega a la pestaña, Estado no se ve y el Excel baja lo pendiente visible', async () => {
+    m.cargar.mockResolvedValue([])
+    await montar()
+    fireEvent.click(screen.getByRole('button', { name: 'Merma / Sobrante' }))
+    expect(screen.queryByLabelText('Estado')).not.toBeInTheDocument()
+    const tipo = screen.getByLabelText('Tipo')
+    expect(within(tipo).getAllByRole('option').map((o) => o.textContent)).toEqual(['Todos', 'Merma', 'Sobrante'])
+    fireEvent.change(tipo, { target: { value: 'sobrante' } })
+    fireEvent.change(screen.getByLabelText(/Buscar/), { target: { value: 'pino' } })
+    expect(screen.getByText(/ tipo=sobrante texto=pino$/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+    const [nombre, hoja] = m.descargar.mock.calls.at(-1)!
+    expect(nombre).toMatch(/^merma-sobrante-pendiente-\d{4}-\d{2}-\d{2}\.xlsx$/)
+    expect(hoja).toHaveLength(2)
+    expect(hoja[1].map((c: { value: unknown }) => c?.value)).toEqual(['10/12/2026', 'Merma', 'Envasado', '18015', 'Pino Silvestre x 5 L', '212205', 'Pino Silvestre x 5 L', 3])
+  })
+
+  it('en Comprobante de Producción y Pallets no se ven Tipo, Estado ni Exportar Excel; Buscar sí', async () => {
+    m.cargar.mockResolvedValue([])
+    await montar()
+    for (const pestana of ['Comprobante de Producción', 'Pallets']) {
+      fireEvent.click(screen.getByRole('button', { name: pestana }))
+      expect(screen.queryByLabelText('Tipo')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Estado')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Exportar Excel' })).not.toBeInTheDocument()
+      expect(screen.getByLabelText(/Buscar/)).toBeInTheDocument()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Tabla' }))
+    expect(screen.getByLabelText('Tipo')).toBeInTheDocument()
+    expect(screen.getByLabelText('Estado')).toBeInTheDocument()
   })
 
   it('la encargada no lo ve', async () => {

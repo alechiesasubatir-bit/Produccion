@@ -1,9 +1,11 @@
 import { unidadDeProducto } from '../../domain/unidades'
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { Entidad } from '../../domain/acciones'
 import type { ColumnaCSV } from '../../domain/csv'
 import { aHojaExcel } from '../../domain/excel'
+import { COLUMNAS_EXCEL_SM } from '../../domain/macrosoft'
+import type { PendienteMacrosoft } from '../datosMacrosoft'
 import { agruparPorLote, filtrarLotes, ordenarLotes, type ClaveLote, type LoteHistorial } from '../../domain/loteHistorial'
 import { descargarExcel } from '../../lib/excel'
 import {
@@ -34,7 +36,7 @@ import { FichaOrden } from './FichaOrden'
 import { cargarHistorial } from './datosHistorial'
 import { renglonesDeOrdenes } from '../datosArticulos'
 import { modoDemo } from '../../lib/modoDemo'
-import { resumenLote, type RenglonSM } from '../../domain/sobranteMerma'
+import { resumenLote, type RenglonSM, type TipoSM } from '../../domain/sobranteMerma'
 import { SelectorRango } from './SelectorRango'
 
 type Vista = 'tabla' | 'mes' | 'semana' | 'comprobantes' | 'pallets' | 'macrosoft'
@@ -162,6 +164,10 @@ export function Historial() {
   const [entidad, setEntidad] = useState<Entidad | ''>('')
   const [estado, setEstado] = useState('')
   const [texto, setTexto] = useState('')
+  // Merma / Sobrante tiene su propio Tipo; el Excel baja lo pendiente que esa pestaña muestra.
+  const [tipoSM, setTipoSM] = useState<TipoSM | ''>('')
+  const [smVisibles, setSmVisibles] = useState<PendienteMacrosoft[]>([])
+  const alVerSM = useCallback((f: PendienteMacrosoft[]) => setSmVisibles(f), [])
   const [orden, setOrden] = useState<{ por: ClaveLote; asc: boolean } | null>(null)
   // El lote abierto en la ficha: sigue abierto aunque cambien filtros u orden. `parte`: la orden del lote
   // que se está mirando (entidad-id), o null para ver el lote entero.
@@ -235,6 +241,8 @@ export function Historial() {
       ? () => navegar(`/panel/tanques?tanque=${encodeURIComponent(f.tanque_codigo!)}`)
       : undefined
 
+  const esDocumento = vista === 'comprobantes' || vista === 'pallets'
+
   const cambiarVista = (v: Vista) => {
     setVista(v)
     if (v === 'mes' || v === 'semana') setRango(moverRango(rango, v, 0))
@@ -245,10 +253,12 @@ export function Historial() {
 
   // El Excel sigue con una fila por orden y operaria (para planillas), de las órdenes de los lotes visibles.
   const exportar = () =>
-    void descargarExcel(
-      `prodcontrol-historial-${rango.desde}_${rango.hasta}.xlsx`,
-      aHojaExcel([...CSV, ...columnasSM(sm)], filasPorParticipacion(lotes.flatMap((l) => l.miembros))),
-    )
+    vista === 'macrosoft'
+      ? void descargarExcel(`merma-sobrante-pendiente-${hoyMontevideo()}.xlsx`, aHojaExcel(COLUMNAS_EXCEL_SM, smVisibles))
+      : void descargarExcel(
+          `prodcontrol-historial-${rango.desde}_${rango.hasta}.xlsx`,
+          aHojaExcel([...CSV, ...columnasSM(sm)], filasPorParticipacion(lotes.flatMap((l) => l.miembros))),
+        )
 
   return (
     <div className="historial">
@@ -269,9 +279,17 @@ export function Historial() {
             </button>
           ))}
         </div>
-        <button type="button" className="boton" onClick={exportar} disabled={lotes.length === 0}>
-          Exportar Excel
-        </button>
+        {/* Comprobantes y Pallets no tienen Excel; Merma / Sobrante baja lo pendiente que se ve */}
+        {!esDocumento && (
+          <button
+            type="button"
+            className="boton"
+            onClick={exportar}
+            disabled={vista === 'macrosoft' ? smVisibles.length === 0 : lotes.length === 0}
+          >
+            Exportar Excel
+          </button>
+        )}
       </div>
 
       <div className="filtros">
@@ -288,28 +306,44 @@ export function Historial() {
             </button>
           </div>
         )}
-        <div className="campo">
-          <label htmlFor="h-tipo">Tipo</label>
-          <select id="h-tipo" value={entidad} onChange={(e) => setEntidad(e.target.value as Entidad | '')}>
-            <option value="">Todos</option>
-            {Object.entries(TIPOS).map(([v, t]) => (
-              <option key={v} value={v}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="campo">
-          <label htmlFor="h-estado">Estado</label>
-          <select id="h-estado" value={estado} onChange={(e) => setEstado(e.target.value)}>
-            <option value="">Todos</option>
-            {ESTADOS.map((s) => (
-              <option key={s} value={s}>
-                {s.replace('_', ' ')}
-              </option>
-            ))}
-          </select>
-        </div>
+        {vista === 'macrosoft' ? (
+          <div className="campo">
+            <label htmlFor="h-tipo">Tipo</label>
+            <select id="h-tipo" value={tipoSM} onChange={(e) => setTipoSM(e.target.value as TipoSM | '')}>
+              <option value="">Todos</option>
+              <option value="merma">Merma</option>
+              <option value="sobrante">Sobrante</option>
+            </select>
+          </div>
+        ) : (
+          !esDocumento && (
+            <div className="campo">
+              <label htmlFor="h-tipo">Tipo</label>
+              <select id="h-tipo" value={entidad} onChange={(e) => setEntidad(e.target.value as Entidad | '')}>
+                <option value="">Todos</option>
+                {Object.entries(TIPOS).map(([v, t]) => (
+                  <option key={v} value={v}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )
+        )}
+        {/* Estado es de las órdenes: en las pestañas de documentos no aplica */}
+        {!esDocumento && vista !== 'macrosoft' && (
+          <div className="campo">
+            <label htmlFor="h-estado">Estado</label>
+            <select id="h-estado" value={estado} onChange={(e) => setEstado(e.target.value)}>
+              <option value="">Todos</option>
+              {ESTADOS.map((s) => (
+                <option key={s} value={s}>
+                  {s.replace('_', ' ')}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="campo">
           <label htmlFor="h-buscar">Buscar</label>
           <input id="h-buscar" type="search" value={texto} onChange={(e) => setTexto(e.target.value)} />
@@ -327,7 +361,7 @@ export function Historial() {
       ) : vista === 'pallets' ? (
         <PalletsHistorial rango={rango} texto={texto} />
       ) : vista === 'macrosoft' ? (
-        esAdmin && <MermaSobrante rango={rango} />
+        esAdmin && <MermaSobrante rango={rango} filtro={{ tipo: tipoSM, texto }} onVisibles={alVerSM} />
       ) : vista === 'tabla' ? (
         <div className="tabla-scroll">
           <table className="tabla tabla-densa">

@@ -23,8 +23,8 @@ const declaracion = {
 }
 const rango = { desde: '2026-12-01', hasta: '2026-12-31' }
 
-async function montar() {
-  render(<MermaSobrante rango={rango} />)
+async function montar(filtro?: { tipo: '' | 'merma' | 'sobrante'; texto: string }, onVisibles?: (f: unknown[]) => void) {
+  render(<MermaSobrante rango={rango} filtro={filtro} onVisibles={onVisibles} />)
   await act(async () => {})
 }
 const columna = (nombre: string) => screen.getByRole('region', { name: nombre })
@@ -99,6 +99,33 @@ describe('Historial › Merma / Sobrante (050)', () => {
     fireEvent.click(within(d).getByRole('button', { name: 'Descargar de nuevo STOCK_09-12-2026_INGRESO.txt' }))
     expect(m.bajar).toHaveBeenCalledWith('STOCK_09-12-2026_INGRESO.txt', '212205, 4\r\n212210, 1')
     expect(m.declarar).not.toHaveBeenCalled()
+  })
+
+  it('Tipo muestra solo su columna y sus declaraciones', async () => {
+    await montar({ tipo: 'merma', texto: '' })
+    expect(screen.getByRole('region', { name: 'Merma' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Sobrante' })).not.toBeInTheDocument()
+    expect(screen.getByText('Ninguna declaración coincide con la búsqueda.')).toBeInTheDocument()
+  })
+
+  it('Buscar filtra lo pendiente y lo declarado, y avisa lo visible para el Excel', async () => {
+    const onVisibles = vi.fn()
+    await montar({ tipo: '', texto: '212210' }, onVisibles)
+    expect(within(columna('Merma')).getAllByRole('checkbox', { name: /^212/ })).toHaveLength(1)
+    expect(within(columna('Sobrante')).getByText('Nada coincide con la búsqueda.')).toBeInTheDocument()
+    // la declaración lleva 212210 en su TXT
+    expect(within(screen.getByRole('region', { name: 'Declarados a Macrosoft' })).getByText('2 renglones')).toBeInTheDocument()
+    expect(onVisibles.mock.calls.at(-1)![0].map((r: { id: string }) => r.id)).toEqual(['S2'])
+  })
+
+  it('lo tildado que la búsqueda oculta no entra en el TXT', async () => {
+    const { rerender } = render(<MermaSobrante rango={rango} />)
+    await act(async () => {})
+    fireEvent.click(within(columna('Merma')).getByRole('checkbox', { name: 'Tildar todo' }))
+    rerender(<MermaSobrante rango={rango} filtro={{ tipo: '', texto: '212210' }} />)
+    m.declarar.mockResolvedValue({ ok: true, id: 'D2', archivo: 'a.txt', contenido: '212210,-1' })
+    await act(async () => fireEvent.click(within(columna('Merma')).getByRole('button', { name: 'Descargar TXT de egreso (1)' })))
+    expect(m.declarar).toHaveBeenCalledWith({ tipo: 'merma', ids: ['S2'] })
   })
 
   it('sin pendientes ni declaraciones', async () => {

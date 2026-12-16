@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { filtrarDeclaracionesSM, filtrarPendientesSM, type FiltroSM } from '../../domain/macrosoft'
 import type { TipoSM } from '../../domain/sobranteMerma'
 import { declararMacrosoft } from '../../lib/acciones'
 import { mensajeError } from '../../lib/errores'
@@ -16,7 +17,16 @@ const COLUMNAS: { tipo: TipoSM; titulo: string; boton: string }[] = [
 
 // Historial › «Merma / Sobrante» (050), solo admin: lo pendiente de declarar a Macrosoft en dos columnas, el
 // TXT de egreso (merma) o ingreso (sobrante) de lo tildado, y las declaraciones del rango para bajarlas de nuevo.
-export function MermaSobrante({ rango }: { rango: { desde: string; hasta: string } }) {
+// `filtro` son Tipo y Buscar de la barra del Historial; `onVisibles` le pasa lo pendiente que se ve (para el Excel).
+export function MermaSobrante({
+  rango,
+  filtro = { tipo: '', texto: '' },
+  onVisibles,
+}: {
+  rango: { desde: string; hasta: string }
+  filtro?: FiltroSM
+  onVisibles?: (filas: PendienteMacrosoft[]) => void
+}) {
   const [pendientes, setPendientes] = useState<PendienteMacrosoft[] | null>(null)
   const [declaraciones, setDeclaraciones] = useState<DeclaracionMacrosoft[] | null>(null)
   const [tildados, setTildados] = useState<Set<string>>(new Set())
@@ -36,6 +46,15 @@ export function MermaSobrante({ rango }: { rango: { desde: string; hasta: string
   }, [rango.desde, rango.hasta])
   useEffect(() => void cargar(), [cargar])
   useCambios(['sobrantes_mermas'], () => void cargar())
+
+  const { tipo: tipoFiltro, texto } = filtro
+  const visibles = useMemo(() => (pendientes ? filtrarPendientesSM(pendientes, { tipo: tipoFiltro, texto }) : null), [pendientes, tipoFiltro, texto])
+  const declaradas = useMemo(
+    () => (declaraciones ? filtrarDeclaracionesSM(declaraciones, { tipo: tipoFiltro, texto }) : null),
+    [declaraciones, tipoFiltro, texto],
+  )
+  useEffect(() => onVisibles?.(visibles ?? []), [visibles, onVisibles])
+  const filtrando = tipoFiltro !== '' || texto.trim() !== ''
 
   const tildar = (ids: string[], si: boolean) =>
     setTildados((t) => {
@@ -68,15 +87,16 @@ export function MermaSobrante({ rango }: { rango: { desde: string; hasta: string
         <p className="apagado">No hay merma ni sobrante para declarar.</p>
       ) : (
         <div className="macrosoft-columnas">
-          {COLUMNAS.map(({ tipo, titulo, boton }) => {
-            const filas = pendientes.filter((r) => r.tipo === tipo)
+          {COLUMNAS.filter((c) => tipoFiltro === '' || c.tipo === tipoFiltro).map(({ tipo, titulo, boton }) => {
+            // solo lo que se ve se tilda y se declara: lo tildado que la búsqueda oculta no entra en el TXT
+            const filas = (visibles ?? []).filter((r) => r.tipo === tipo)
             const elegidos = filas.filter((r) => tildados.has(r.id)).map((r) => r.id)
             const todos = filas.length > 0 && elegidos.length === filas.length
             return (
               <section key={tipo} className={`macrosoft-columna sm-${tipo}`} aria-label={titulo}>
                 <h2>{titulo}</h2>
                 {filas.length === 0 ? (
-                  <p className="apagado">Nada pendiente.</p>
+                  <p className="apagado">{filtrando && pendientes.some((r) => r.tipo === tipo) ? 'Nada coincide con la búsqueda.' : 'Nada pendiente.'}</p>
                 ) : (
                   <>
                     <label className="macrosoft-todo">
@@ -118,8 +138,8 @@ export function MermaSobrante({ rango }: { rango: { desde: string; hasta: string
 
       <section className="macrosoft-declarados" aria-label="Declarados a Macrosoft">
         <h2>Declarados a Macrosoft</h2>
-        {declaraciones === null ? null : declaraciones.length === 0 ? (
-          <p className="apagado">No hay declaraciones en este período.</p>
+        {declaradas === null || declaraciones === null ? null : declaradas.length === 0 ? (
+          <p className="apagado">{declaraciones.length > 0 ? 'Ninguna declaración coincide con la búsqueda.' : 'No hay declaraciones en este período.'}</p>
         ) : (
           <table className="tabla">
             <thead>
@@ -132,7 +152,7 @@ export function MermaSobrante({ rango }: { rango: { desde: string; hasta: string
               </tr>
             </thead>
             <tbody>
-              {declaraciones.map((d) => (
+              {declaradas.map((d) => (
                 <tr key={d.id}>
                   <td>{fechaHora(d.declarado_at)}</td>
                   <td>{d.tipo === 'merma' ? 'Merma' : 'Sobrante'}</td>
