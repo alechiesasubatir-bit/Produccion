@@ -509,7 +509,7 @@ describe('Historial por lote', () => {
     await act(async () => fireEvent.click(botones[1]))
     const detalle = screen.getByRole('dialog')
     expect(await within(detalle).findByText(/Envasado del/)).toBeInTheDocument()
-    expect(m.recorrido).toHaveBeenCalledWith('envasado', 'V1')
+    await waitFor(() => expect(m.recorrido).toHaveBeenCalledWith('envasado', 'V1'))
     await act(async () => fireEvent.click(within(detalle).getByRole('button', { name: 'Volver al lote' })))
     expect(await within(screen.getByRole('dialog')).findByRole('region', { name: 'Partes del lote' })).toBeInTheDocument()
   })
