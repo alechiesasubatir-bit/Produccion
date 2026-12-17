@@ -197,6 +197,17 @@
   font: inherit;
 }
 
+/* sin presentación: se elige de las cargadas desde el listado */
+.articulo-elegir-pres {
+  font: inherit;
+  font-size: 13px;
+  padding: 3px 6px;
+  border: 1px dashed var(--linea-2);
+  border-radius: 8px;
+  background: var(--tarjeta);
+  color: var(--tinta-2);
+}
+
 .articulo-ficha {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

@@ -3,13 +3,22 @@ import { normalizar } from '../../domain/historial'
 import type { Articulo, Consumible } from '../../domain/sobranteMerma'
 import { guardarArticulo } from '../../lib/acciones'
 import { mensajeError } from '../../lib/errores'
-import { codigosConConsumibles, consumiblesDe, listarArticulos } from '../datosArticulos'
+import { presentacionDe } from '../../domain/envasadoPdf'
+import { codigosConConsumibles, consumiblesDe, listarArticulos, listarPresentaciones, type PresentacionCargada } from '../datosArticulos'
 import { FormConsumibles } from '../FormConsumibles'
 import { useModoPanel } from '../modo'
 
 type Ficha = { codigo: string; descripcion: string; productoBase: string; presentacion: string; contenido: string; activo: boolean }
 const LIMITE = 200
 const aTexto = (n: number | null) => (n == null ? '' : String(n).replace('.', ','))
+const clave = (s: string) => s.toLowerCase().replace(/\s+/g, '')
+
+// Las presentaciones cargadas, con la que se deduce de la descripción primero (si hay una que coincida).
+function opcionesPara(descripcion: string, presentaciones: PresentacionCargada[]) {
+  const deducida = presentacionDe(descripcion)
+  const sugerida = deducida ? presentaciones.find((p) => clave(p.nombre) === clave(deducida)) : undefined
+  return { sugerida, resto: presentaciones.filter((p) => p !== sugerida) }
+}
 
 // Artículos del sistema de stock (042): código, descripción, presentación y sus consumibles por unidad.
 // Se importaron del Excel; acá se corrigen la presentación o el producto base y se cargan los consumibles.
@@ -18,6 +27,8 @@ export function Articulos() {
   const registra = modo.modo === 'encargada' ? modo.encargada.empleado_id : undefined
   const [articulos, setArticulos] = useState<Articulo[]>([])
   const [con, setCon] = useState<Set<string>>(new Set())
+  const [presentaciones, setPresentaciones] = useState<PresentacionCargada[]>([])
+  const [todo, setTodo] = useState(false)
   const [texto, setTexto] = useState('')
   const [sinConsumibles, setSinConsumibles] = useState(false)
   const [sinPresentacion, setSinPresentacion] = useState(false)
@@ -33,6 +44,28 @@ export function Articulos() {
     )
   }, [])
   useEffect(cargar, [cargar])
+  useEffect(() => {
+    listarPresentaciones().then(setPresentaciones, (e: unknown) => setAviso(mensajeError(e).texto))
+  }, [])
+
+  // Desde el listado: elegir la presentación de un artículo que no la tiene la guarda con su contenido.
+  async function elegirPresentacion(a: Articulo, nombre: string) {
+    const p = presentaciones.find((x) => x.nombre === nombre)
+    if (!p) return
+    const r = await guardarArticulo({
+      codigo: a.codigo,
+      descripcion: a.descripcion,
+      presentacion: p.nombre,
+      contenido: p.litros_equiv,
+      productoBase: a.producto_base,
+      activo: a.activo,
+      ...(registra && { registra }),
+    })
+    if (!r.ok) return setAviso(r.texto)
+    setAviso(null)
+    setNota(`${a.descripcion}: presentación ${p.nombre} guardada.`)
+    cargar()
+  }
 
   const visibles = useMemo(() => {
     const palabras = normalizar(texto).split(/\s+/).filter(Boolean)
@@ -204,7 +237,7 @@ export function Articulos() {
           </tr>
         </thead>
         <tbody>
-          {visibles.slice(0, LIMITE).map((a) => (
+          {(todo ? visibles : visibles.slice(0, LIMITE)).map((a) => (
             <tr key={a.codigo} className={a.activo ? undefined : 'apagado'}>
               <td>{a.codigo}</td>
               <td>
@@ -212,13 +245,42 @@ export function Articulos() {
                   {a.descripcion}
                 </button>
               </td>
-              <td>{a.presentacion ?? <span className="apagado">—</span>}</td>
+              <td>
+                {a.presentacion ??
+                  (() => {
+                    const { sugerida, resto } = opcionesPara(a.descripcion, presentaciones)
+                    return (
+                      <select
+                        className="articulo-elegir-pres"
+                        aria-label={`Presentación de ${a.descripcion}`}
+                        value=""
+                        onChange={(e) => void elegirPresentacion(a, e.target.value)}
+                      >
+                        <option value="">— Elegir —</option>
+                        {sugerida && <option value={sugerida.nombre}>{`${sugerida.nombre} (sugerida)`}</option>}
+                        {resto.map((p) => (
+                          <option key={p.nombre} value={p.nombre}>
+                            {p.nombre}
+                          </option>
+                        ))}
+                      </select>
+                    )
+                  })()}
+              </td>
               <td>{con.has(a.codigo) ? 'Sí' : <span className="apagado">—</span>}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {visibles.length > LIMITE && <p className="apagado">{`Mostrando ${LIMITE} de ${visibles.length}: buscá para acotar.`}</p>}
+      {visibles.length > LIMITE && !todo && (
+        <p className="apagado">
+          {`Mostrando ${LIMITE} de ${visibles.length}: buscá para acotar o `}
+          <button type="button" className="enlace" onClick={() => setTodo(true)}>
+            mostrar todo
+          </button>
+          .
+        </p>
+      )}
     </div>
   )
 }

@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Articulos } from './Articulos'
 
-const m = vi.hoisted(() => ({ listar: vi.fn(), consumibles: vi.fn(), con: vi.fn(), guardar: vi.fn(), guardarConsumibles: vi.fn() }))
-vi.mock('../datosArticulos', () => ({ listarArticulos: m.listar, consumiblesDe: m.consumibles, codigosConConsumibles: m.con }))
+const m = vi.hoisted(() => ({ presentaciones: vi.fn(), listar: vi.fn(), consumibles: vi.fn(), con: vi.fn(), guardar: vi.fn(), guardarConsumibles: vi.fn() }))
+vi.mock('../datosArticulos', () => ({ listarPresentaciones: m.presentaciones, listarArticulos: m.listar, consumiblesDe: m.consumibles, codigosConConsumibles: m.con }))
 vi.mock('../../lib/acciones', () => ({ guardarArticulo: m.guardar, guardarConsumibles: m.guardarConsumibles }))
 
 const art = (codigo: string, descripcion: string, presentacion: string | null, contenido: number | null) => ({
@@ -24,6 +24,11 @@ describe('Configuración → Artículos (042)', () => {
       art('219733', 'Shampoo de Mascotas x 5 L', '5 L', 5),
     ])
     m.con.mockResolvedValue(new Set(['212505']))
+    m.presentaciones.mockResolvedValue([
+      { nombre: '100mL', litros_equiv: 0.1 },
+      { nombre: '500mL', litros_equiv: 0.5 },
+      { nombre: '5L', litros_equiv: 5 },
+    ])
     m.consumibles.mockResolvedValue([{ codigo: 'E-50', descripcion: 'Bidón 5 L', cantidad: 1 }])
     m.guardar.mockResolvedValue({ ok: true })
     m.guardarConsumibles.mockResolvedValue({ ok: true, completados: 0 })
@@ -34,7 +39,9 @@ describe('Configuración → Artículos (042)', () => {
     expect(filas()).toHaveLength(3)
     expect(within(filas()[0]).getByText('212505')).toBeInTheDocument()
     expect(within(filas()[0]).getByText('Sí')).toBeInTheDocument()
-    expect(within(filas()[1]).getAllByText('—')).toHaveLength(2)
+    // sin presentación: se elige de las cargadas; sin consumibles: —
+    expect(within(filas()[1]).getByRole('combobox', { name: 'Presentación de Aromatizador en Bolsita' })).toBeInTheDocument()
+    expect(within(filas()[1]).getAllByText('—')).toHaveLength(1)
     expect(within(filas()[2]).getAllByText('—')).toHaveLength(1)
   })
 
@@ -46,6 +53,31 @@ describe('Configuración → Artículos (042)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Sin presentación' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Sin consumibles' }))
     expect(filas().map((f) => within(f).getAllByRole('cell')[0].textContent)).toEqual(['218301', '219733'])
+  })
+
+  it('sin presentación: elegirla en el listado la guarda con su contenido; la deducida viene sugerida primero', async () => {
+    m.listar.mockResolvedValueOnce([art('2158051', 'Recarga Difusor de Aroma 500 mL Citricos', null, null)])
+    await montar()
+    const sel = screen.getByRole('combobox', { name: 'Presentación de Recarga Difusor de Aroma 500 mL Citricos' })
+    expect(within(sel).getAllByRole('option').map((o) => o.textContent)).toEqual(['— Elegir —', '500mL (sugerida)', '100mL', '5L'])
+    await act(async () => fireEvent.change(sel, { target: { value: '500mL' } }))
+    expect(m.guardar).toHaveBeenCalledWith({
+      codigo: '2158051',
+      descripcion: 'Recarga Difusor de Aroma 500 mL Citricos',
+      presentacion: '500mL',
+      contenido: 0.5,
+      productoBase: 'recarga difusor de aroma 500 ml citricos',
+      activo: true,
+    })
+    expect(screen.getByText(/presentación 500mL guardada/)).toBeInTheDocument()
+  })
+
+  it('más de 200: «mostrar todo» saca el límite', async () => {
+    m.listar.mockResolvedValueOnce(Array.from({ length: 205 }, (_, i) => art(String(300000 + i), `Art ${i} x 5 L`, '5 L', 5)))
+    await montar()
+    expect(filas()).toHaveLength(200)
+    fireEvent.click(screen.getByRole('button', { name: 'mostrar todo' }))
+    expect(filas()).toHaveLength(205)
   })
 
   it('buscar por código', async () => {

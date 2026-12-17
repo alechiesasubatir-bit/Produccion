@@ -14,6 +14,14 @@ export const listarArticulos = (): Promise<Articulo[]> =>
       .range(from, to),
   ).then((xs) => xs.map((a) => ({ ...a, contenido: a.contenido == null ? null : Number(a.contenido) })))
 
+/** Presentaciones activas, para elegir la de un artículo que no la tiene. */
+export type PresentacionCargada = { nombre: string; litros_equiv: number }
+export async function listarPresentaciones(): Promise<PresentacionCargada[]> {
+  const { data, error } = await db.from('presentaciones').select('nombre, litros_equiv').eq('activo', true).order('litros_equiv').order('nombre')
+  if (error) throw error
+  return (data ?? []).map((p) => ({ nombre: p.nombre, litros_equiv: Number(p.litros_equiv) }))
+}
+
 export async function consumiblesDe(codigo: string): Promise<Consumible[]> {
   const { data, error } = await db
     .from('articulo_consumibles')
