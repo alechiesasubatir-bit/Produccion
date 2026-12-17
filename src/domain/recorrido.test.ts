@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { textoEventoOperaria, type EventoRecorrido } from './recorrido'
+import { textoEvento, textoEventoOperaria, type EventoRecorrido } from './recorrido'
 
 const ev = (over: Partial<EventoRecorrido>): EventoRecorrido => ({
   at: '2026-10-21T13:15:00Z',
@@ -64,5 +64,26 @@ describe('asignar tanque (029)', () => {
     expect(textoEventoOperaria(ev({ tanque: { antes: null, despues: 'T-04' } }))).toBe('Ale asignó el tanque T-04')
     expect(textoEventoOperaria(ev({ tanque: { antes: 'T-04', despues: 'T-07' } }))).toBe('Ale cambió el tanque de T-04 a T-07')
     expect(textoEventoOperaria(ev({ tanque: { antes: 'T-07', despues: null } }, null))).toBe('El administrador sacó el tanque T-07')
+  })
+})
+
+describe('sobrante / merma (042, 050)', () => {
+  const ev = (datos: object, over: object = {}) => ({ at: '2026-12-11T10:00:00Z', accion: 'editar', quien: 'Encargada', entidad: 'envasado', usuario: 'Ale', datos, ...over })
+  it('cargar: la operaria desde la tablet o el panel', () => {
+    expect(textoEvento(ev({ sobrante_merma: { tipo: 'merma', renglones: 2 } }, { quien: 'Laura Paz' }))).toBe('Laura Paz cargó merma (2 artículos)')
+    expect(textoEvento(ev({ sobrante_merma: { tipo: 'sobrante', renglones: 1 } }))).toBe('Ale cargó sobrante (1 artículo)')
+    expect(textoEvento(ev({ sobrante_merma: { tipo: 'sobrante', renglones: 1 } }, { usuario: null }))).toBe('La encargada cargó sobrante (1 artículo)')
+  })
+  it('corregir y borrar un renglón', () => {
+    expect(textoEvento(ev({ sobrante_merma: { id: 'S1', tipo: 'merma', articulo: '212205', antes: 3, despues: 2 } }))).toBe(
+      'Ale corrigió la merma de 212205: 3 u → 2 u',
+    )
+    expect(textoEvento(ev({ sobrante_merma: { id: 'S1', tipo: 'sobrante', articulo: '212205', antes: 4, despues: null } }, { usuario: null }))).toBe(
+      'El administrador borró el sobrante de 212205 (4 u)',
+    )
+  })
+  it('declarar a Macrosoft', () => {
+    expect(textoEvento(ev({ declarado_macrosoft: { tipo: 'merma', id: 'D1', renglones: 2 } }))).toBe('Ale declaró la merma a Macrosoft (2 renglones)')
+    expect(textoEvento(ev({ declarado_macrosoft: { tipo: 'sobrante', id: 'D1', renglones: 1 } }))).toBe('Ale declaró el sobrante a Macrosoft (1 renglón)')
   })
 })

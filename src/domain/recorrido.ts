@@ -56,6 +56,26 @@ export function textoEventoOperaria(e: EventoRecorrido): string | null {
     if (despues) return `${quien} asignó el tanque ${despues}`
     return `${quien} sacó el tanque${antes ? ` ${antes}` : ''}`
   }
+  // sobrante / merma (042, 050): cargar, corregir, borrar y declarar a Macrosoft
+  const sm = obj(d.sobrante_merma)
+  const dm = obj(d.declarado_macrosoft)
+  if (e.accion === 'editar' && (sm.tipo === 'merma' || sm.tipo === 'sobrante')) {
+    const tipo = sm.tipo
+    const cual = tipo === 'merma' ? 'la merma' : 'el sobrante'
+    const art = typeof sm.articulo === 'string' ? ` de ${sm.articulo}` : ''
+    if (typeof sm.renglones === 'number') {
+      const n = `${sm.renglones} ${sm.renglones === 1 ? 'artículo' : 'artículos'}`
+      return e.quien !== 'Encargada' ? `${e.quien} cargó ${tipo} (${n})` : `${e.usuario || 'La encargada'} cargó ${tipo} (${n})`
+    }
+    const quien = e.usuario || 'El administrador'
+    const antes = typeof sm.antes === 'number' ? `${nf.format(sm.antes)} u` : '—'
+    if (sm.despues === null) return `${quien} borró ${cual}${art} (${antes})`
+    if (typeof sm.despues === 'number') return `${quien} corrigió ${cual}${art}: ${antes} → ${nf.format(sm.despues)} u`
+  }
+  if (e.accion === 'editar' && (dm.tipo === 'merma' || dm.tipo === 'sobrante')) {
+    const n = typeof dm.renglones === 'number' ? ` (${dm.renglones} ${dm.renglones === 1 ? 'renglón' : 'renglones'})` : ''
+    return `${e.usuario || 'El administrador'} declaró ${dm.tipo === 'merma' ? 'la merma' : 'el sobrante'} a Macrosoft${n}`
+  }
   const venc = obj(d.vencimiento)
   // puesto por accion() al iniciar, según la vida útil del producto (023)
   if (e.accion === 'editar' && d.auto === true && typeof venc.despues === 'string') {

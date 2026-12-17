@@ -10,6 +10,16 @@ const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-UY', { timeZ
 const fechaHora = (iso: string) =>
   new Date(iso).toLocaleString('es-UY', { timeZone: 'America/Montevideo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
 
+// Se cortó la red al declarar: la base pudo haberlo guardado igual (y el TXT no bajó). Si al releer esos renglones
+// ya no están pendientes, se declararon: el TXT está en «Declarados a Macrosoft».
+function avisoCorte(ids: string[], pendientes: PendienteMacrosoft[] | null): string {
+  if (pendientes === null)
+    return 'Se cortó la conexión al declarar. Cuando vuelva, fijate en «Declarados a Macrosoft»: si se llegó a declarar, el TXT está ahí para bajarlo.'
+  if (ids.every((id) => !pendientes.some((r) => r.id === id)))
+    return 'Se declaró, pero se cortó la conexión antes de bajar el TXT. Bajalo con «Descargar de nuevo» en «Declarados a Macrosoft».'
+  return 'Se cortó la conexión y no se declaró. Probá de nuevo.'
+}
+
 const COLUMNAS: { tipo: TipoSM; titulo: string; boton: string }[] = [
   { tipo: 'merma', titulo: 'Merma', boton: 'Descargar TXT de egreso' },
   { tipo: 'sobrante', titulo: 'Sobrante', boton: 'Descargar TXT de ingreso' },
@@ -31,20 +41,29 @@ export function MermaSobrante({
   const [declaraciones, setDeclaraciones] = useState<DeclaracionMacrosoft[] | null>(null)
   const [tildados, setTildados] = useState<Set<string>>(new Set())
   const [declarando, setDeclarando] = useState<TipoSM | null>(null)
+  // dos avisos aparte: el de leer la lista se va solo cuando vuelve a leerse bien; el de declarar queda
+  // hasta el próximo intento (recargar no lo borra)
+  const [errorCarga, setErrorCarga] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const cargar = useCallback(async () => {
+  /** Lee lo pendiente y lo declarado; devuelve lo pendiente, o null si no se pudo leer. */
+  const cargar = useCallback(async (): Promise<PendienteMacrosoft[] | null> => {
     try {
       const [p, d] = await Promise.all([pendientesMacrosoft(), declaracionesDelRango(rango.desde, rango.hasta)])
       setPendientes(p)
       setDeclaraciones(d)
+      setErrorCarga(null)
       // lo tildado que ya no está pendiente se destilda
       setTildados((t) => new Set([...t].filter((id) => p.some((r) => r.id === id))))
+      return p
     } catch (e) {
-      setError(mensajeError(e).texto)
+      setErrorCarga(mensajeError(e).texto)
+      return null
     }
   }, [rango.desde, rango.hasta])
   useEffect(() => void cargar(), [cargar])
+  // Solo sobrantes_mermas está en Realtime, y alcanza: declarar marca sus renglones (declaracion_id) en la
+  // misma transacción, así que el aviso llega igual y la recarga trae también «Declarados a Macrosoft».
   useCambios(['sobrantes_mermas'], () => void cargar())
 
   const { tipo: tipoFiltro, texto } = filtro
@@ -69,16 +88,16 @@ export function MermaSobrante({
     setError(null)
     const r = await declararMacrosoft({ tipo, ids })
     if (r.ok) bajarTxt(r.archivo, r.contenido)
-    else setError(r.texto)
-    await cargar()
+    const p = await cargar()
+    if (!r.ok) setError(r.codigo === 'RED' ? avisoCorte(ids, p) : r.texto)
     setDeclarando(null)
   }
 
   return (
     <div className="macrosoft">
-      {error && (
+      {(error ?? errorCarga) && (
         <p className="aviso-panel" role="alert">
-          {error}
+          {error ?? errorCarga}
         </p>
       )}
       {pendientes === null ? (

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useCambios } from '../../lib/useRealtime'
 import { MermaSobrante } from './MermaSobrante'
 
 const m = vi.hoisted(() => ({ pendientes: vi.fn(), declaraciones: vi.fn(), bajar: vi.fn(), declarar: vi.fn() }))
@@ -126,6 +127,68 @@ describe('Historial › Merma / Sobrante (050)', () => {
     m.declarar.mockResolvedValue({ ok: true, id: 'D2', archivo: 'a.txt', contenido: '212210,-1' })
     await act(async () => fireEvent.click(within(columna('Merma')).getByRole('button', { name: 'Descargar TXT de egreso (1)' })))
     expect(m.declarar).toHaveBeenCalledWith({ tipo: 'merma', ids: ['S2'] })
+  })
+
+  it('un error al leer se va solo cuando la lista vuelve a leerse bien', async () => {
+    m.pendientes.mockRejectedValueOnce(new Error('falló la lectura'))
+    await montar()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    // llega un cambio en vivo y la lectura anda
+    const recargar = vi.mocked(useCambios).mock.calls.at(-1)![1] as () => void
+    await act(async () => recargar())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(within(columna('Merma')).getAllByRole('checkbox', { name: /^212/ })).toHaveLength(2)
+  })
+
+  it('el aviso de declarar no se borra al recargar la lista', async () => {
+    await montar()
+    m.declarar.mockResolvedValue({ ok: false, codigo: 'NO_DISPONIBLE', texto: 'Algún renglón ya no está pendiente.' })
+    fireEvent.click(within(columna('Sobrante')).getByRole('checkbox', { name: /^212205/ }))
+    await act(async () => fireEvent.click(within(columna('Sobrante')).getByRole('button', { name: 'Descargar TXT de ingreso (1)' })))
+    const recargar = vi.mocked(useCambios).mock.calls.at(-1)![1] as () => void
+    await act(async () => recargar())
+    expect(screen.getByRole('alert')).toHaveTextContent('Algún renglón ya no está pendiente.')
+  })
+
+  describe('se corta la red al declarar', () => {
+    const corte = { ok: false, codigo: 'RED', texto: 'Sin conexión. Revisá el WiFi.' }
+    const declararS3 = async () => {
+      fireEvent.click(within(columna('Sobrante')).getByRole('checkbox', { name: /^212205/ }))
+      await act(async () => fireEvent.click(within(columna('Sobrante')).getByRole('button', { name: 'Descargar TXT de ingreso (1)' })))
+    }
+
+    it('si la base lo guardó igual, avisa que el TXT está en «Declarados»', async () => {
+      await montar()
+      m.declarar.mockResolvedValue(corte)
+      m.pendientes.mockResolvedValue(pendientes().slice(0, 2))
+      await declararS3()
+      expect(screen.getByRole('alert')).toHaveTextContent('Se declaró, pero se cortó la conexión antes de bajar el TXT')
+      expect(m.bajar).not.toHaveBeenCalled()
+    })
+
+    it('si sigue pendiente, no se declaró', async () => {
+      await montar()
+      m.declarar.mockResolvedValue(corte)
+      await declararS3()
+      expect(screen.getByRole('alert')).toHaveTextContent('Se cortó la conexión y no se declaró. Probá de nuevo.')
+    })
+
+    it('si no se puede ni releer, dice dónde mirar cuando vuelva', async () => {
+      await montar()
+      m.declarar.mockResolvedValue(corte)
+      m.pendientes.mockRejectedValue(new TypeError('Failed to fetch'))
+      await declararS3()
+      expect(screen.getByRole('alert')).toHaveTextContent('Cuando vuelva, fijate en «Declarados a Macrosoft»')
+    })
+  })
+
+  it('un cambio en vivo de los renglones recarga también «Declarados» (declarar los marca en la misma transacción)', async () => {
+    await montar()
+    expect(vi.mocked(useCambios).mock.calls.at(-1)![0]).toEqual(['sobrantes_mermas'])
+    m.declaraciones.mockResolvedValue([declaracion, { ...declaracion, id: 'D9', archivo: 'STOCK_12-12-2026_EGRESO.txt', tipo: 'merma' }])
+    const recargar = vi.mocked(useCambios).mock.calls.at(-1)![1] as () => void
+    await act(async () => recargar())
+    expect(screen.getByRole('button', { name: 'Descargar de nuevo STOCK_12-12-2026_EGRESO.txt' })).toBeInTheDocument()
   })
 
   it('sin pendientes ni declaraciones', async () => {
