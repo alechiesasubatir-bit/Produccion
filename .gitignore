@@ -35,3 +35,5 @@ capturas/
 
 # Firmas escaneadas: nunca al repo (es público)
 Firmas/
+
+supabase/.temp/
