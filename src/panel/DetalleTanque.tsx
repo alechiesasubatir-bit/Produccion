@@ -14,9 +14,10 @@ import { TablaMp } from './TablaMp'
 import { ControlesOrden } from './ControlesOrden'
 import { DialogoControl } from './DialogoControl'
 import { useIniciarFabricacion } from './IniciarFabricacion'
+import { useCancelarFabricacion } from './CancelarFabricacion'
 import { useGestionOperarias } from './GestionOperarias'
 import { EditarEnvasado } from './EditarEnvasado'
-import { cargarControles, cargarFabricacion, cargarParticipaciones, cargarRecorrido, type DatosFabricacion, type EventoRecorrido } from './datosTanque'
+import { cargarControles, cargarEnvasadosDeFabricacion, cargarFabricacion, cargarParticipaciones, cargarRecorrido, type DatosFabricacion, type EventoRecorrido } from './datosTanque'
 import { useModoPanel } from './modo'
 import { OperariasOrden } from './OperariasOrden'
 import { QrTanque } from './QrTanque'
@@ -91,6 +92,8 @@ function Acciones({
   })
   // Una fabricación no se inicia sin fabricante (031): el panel pregunta quién la fabrica.
   const iniciar = useIniciarFabricacion({ id, tanque: tanqueCodigo, asignada, onHecho })
+  // Cancelar una fabricación con envasados encima pregunta si se cancelan también.
+  const cancelacion = useCancelarFabricacion({ id, envasados: () => cargarEnvasadosDeFabricacion(id), onHecho })
   if (acciones.length === 0 && !lista) return null
 
   const accionar = async (a: Accion) => {
@@ -115,6 +118,7 @@ function Acciones({
       return
     }
     setConfirmando(null)
+    if (entidad === 'fabricacion' && a === 'cancelar') return cancelacion.pedir()
     if (entidad === 'fabricacion' && a === 'reanudar') {
       // quedó sin nadie (033): la base pide quién la retoma
       const r = await accionPanel({ entidad, id, accion: a })
@@ -161,6 +165,7 @@ function Acciones({
       )}
       {gestion.dialogos}
       {iniciar.dialogo}
+      {cancelacion.dialogo}
     </div>
   )
 }

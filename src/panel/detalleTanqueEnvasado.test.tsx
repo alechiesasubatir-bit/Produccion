@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   accionPanel: vi.fn(),
   cargarCandidatas: vi.fn(),
   participaciones: [] as unknown[],
+  envasadosFab: [] as unknown[],
 }))
 
 vi.mock('../lib/supabase', () => ({ db: {}, supabase: {}, fetchAll: vi.fn() }))
@@ -22,6 +23,7 @@ vi.mock('./datosTanque', () => ({
   cargarMpPorOperaria: () => Promise.resolve(new Map()),
   cargarCantidadOrden: () => Promise.resolve(null),
   cargarControles: () => Promise.resolve([]),
+  cargarEnvasadosDeFabricacion: () => Promise.resolve(m.envasadosFab),
 }))
 vi.mock('../lib/useRealtime', () => ({ useCambios: () => {}, useRealtime: vi.fn() }))
 vi.mock('./QrTanque', () => ({ QrTanque: () => null }))
@@ -146,5 +148,50 @@ describe('DetalleTanque: envasado de la encargada', () => {
     await clic('Pausar')
     expect(m.accionPanel).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', accion: 'pausar' })
     expect(m.accionPorOperaria).not.toHaveBeenCalled()
+  })
+})
+
+describe('DetalleTanque: cancelar una fabricación', () => {
+  beforeEach(() => {
+    m.accionPanel.mockReset().mockResolvedValue(OK)
+    m.participaciones = []
+  })
+
+  it('con envasados asociados pregunta si se cancelan también', async () => {
+    m.envasadosFab = [
+      { id: 'v8', estado: 'cola', texto: 'Lavandina · 100 × 1 L' },
+      { id: 'v9', estado: 'cancelado', texto: 'Lavandina · 20 × 5 L' },
+    ]
+    montar('fabricando', { modo: 'admin' })
+    await clic('Cancelar')
+    await clic('¿Seguro?')
+    const d = screen.getByRole('dialog', { name: 'Cancelar fabricación' })
+    expect(within(d).getByRole('listitem')).toHaveTextContent('Lavandina · 100 × 1 L')
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Sí, cancelar también el envasado' })))
+    expect(m.accionPanel.mock.calls).toEqual([
+      [{ entidad: 'fabricacion', id: 'fab1', accion: 'cancelar' }],
+      [{ entidad: 'envasado', id: 'v8', accion: 'cancelar' }],
+    ])
+  })
+
+  it('sin envasados abiertos cancela directo', async () => {
+    m.envasadosFab = []
+    montar('fabricando', { modo: 'admin' })
+    await clic('Cancelar')
+    await clic('¿Seguro?')
+    expect(screen.queryByRole('dialog', { name: 'Cancelar fabricación' })).not.toBeInTheDocument()
+    expect(m.accionPanel.mock.calls).toEqual([[{ entidad: 'fabricacion', id: 'fab1', accion: 'cancelar' }]])
+  })
+
+  it('si un envasado no se pudo cancelar, lo avisa', async () => {
+    m.envasadosFab = [{ id: 'v8', estado: 'activo', texto: 'Lavandina · 100 × 1 L' }]
+    m.accionPanel.mockImplementation(({ entidad }: { entidad: string }) =>
+      Promise.resolve(entidad === 'envasado' ? { ok: false, codigo: 'TRANSICION_INVALIDA', texto: 'Ya no se puede cancelar.' } : OK),
+    )
+    montar('fabricando', { modo: 'admin' })
+    await clic('Cancelar')
+    await clic('¿Seguro?')
+    await clic('Sí, cancelar también el envasado')
+    expect(screen.getByRole('alert')).toHaveTextContent('no estos envasados — Lavandina · 100 × 1 L: Ya no se puede cancelar.')
   })
 })

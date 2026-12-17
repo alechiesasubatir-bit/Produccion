@@ -4,6 +4,8 @@ import type { Entidad } from '../domain/acciones'
 import type { Unidad } from '../domain/participaciones'
 import type { EventoRecorrido } from '../domain/recorrido'
 import type { ControlHistorial } from '../domain/control'
+import { tituloTarea } from '../domain/tareas'
+import type { EnvasadoAsociado } from './CancelarFabricacion'
 
 export type { EventoRecorrido }
 export type DatosFabricacion = { lote: string | null; vencimiento: string | null }
@@ -20,6 +22,13 @@ export async function cargarRecorrido(fabricacionId: string): Promise<EventoReco
   const envasados = await db.from('envasados').select('id').eq('fabricacion_id', fabricacionId)
   if (envasados.error) throw envasados.error
   return eventosDe([fabricacionId, ...(envasados.data ?? []).map((e) => e.id)])
+}
+
+// Envasados cargados sobre una fabricación, para preguntar al cancelarla si se cancelan también.
+export async function cargarEnvasadosDeFabricacion(fabricacionId: string): Promise<EnvasadoAsociado[]> {
+  const { data, error } = await db.from('v_flujo').select('*').eq('entidad', 'envasado').eq('fabricacion_id', fabricacionId)
+  if (error) throw error
+  return (data ?? []).map((e) => ({ id: e.id, estado: e.estado, texto: tituloTarea(e) }))
 }
 
 // Recorrido de cualquier orden: la fabricación con sus envasados; el envasado o fraccionado, solo.

@@ -381,6 +381,42 @@ describe('Flujo', () => {
     expect(m.accionPanel).toHaveBeenCalledWith({ entidad: 'fabricacion', id: 'c1', accion: 'cancelar' })
   })
 
+  it('cancelar una fabricación con envasados pregunta si se cancelan también', async () => {
+    m.accionPanel.mockReset().mockResolvedValue({ ok: true, fabricacionCerrada: false })
+    m.filas = [
+      fila({ id: 'c2', estado: 'fabricando', corriendo: true }),
+      fila({ entidad: 'envasado', id: 'e1', fabricacion_id: 'c2', estado: 'cola', cantidad: 100, presentacion: '1 L' }),
+      fila({ entidad: 'envasado', id: 'e2', fabricacion_id: 'c2', estado: 'finalizado', cantidad: 50, presentacion: '5 L', descripcion: 'Ya envasado' }),
+    ]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    await act(async () => fireEvent.click(screen.getAllByRole('button', { name: /^Ver detalle de Lavandina · \d+ L/ })[0]))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '¿Seguro?' })))
+    expect(m.accionPanel).not.toHaveBeenCalled()
+    const pregunta = screen.getByRole('dialog', { name: 'Cancelar fabricación' })
+    // el finalizado no se ofrece
+    expect(within(pregunta).getAllByRole('listitem')).toHaveLength(1)
+    await act(async () => fireEvent.click(within(pregunta).getByRole('button', { name: 'Sí, cancelar también el envasado' })))
+    expect(m.accionPanel.mock.calls).toEqual([
+      [{ entidad: 'fabricacion', id: 'c2', accion: 'cancelar' }],
+      [{ entidad: 'envasado', id: 'e1', accion: 'cancelar' }],
+    ])
+  })
+
+  it('«No, solo la fabricación» deja los envasados', async () => {
+    m.accionPanel.mockReset().mockResolvedValue({ ok: true, fabricacionCerrada: false })
+    m.filas = [
+      fila({ id: 'c3', estado: 'fabricando', corriendo: true }),
+      fila({ entidad: 'envasado', id: 'e3', fabricacion_id: 'c3', estado: 'cola', cantidad: 100, presentacion: '1 L' }),
+    ]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    await act(async () => fireEvent.click(screen.getAllByRole('button', { name: /^Ver detalle de Lavandina · \d+ L/ })[0]))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '¿Seguro?' })))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'No, solo la fabricación' })))
+    expect(m.accionPanel.mock.calls).toEqual([[{ entidad: 'fabricacion', id: 'c3', accion: 'cancelar' }]])
+  })
+
   it('si la acción falla muestra el motivo y recarga', async () => {
     m.accionPanel.mockResolvedValue({ ok: false, codigo: 'TRANSICION_INVALIDA', texto: 'Esta tarea ya la pausó Laura Paz a las 10:15.' })
     m.recargar.mockClear()

@@ -1087,3 +1087,20 @@
   font-size: 12px;
   font-weight: 600;
 }
+
+/* ---------- cancelar una fabricación con envasados asociados ---------- */
+
+.cancelar-fab {
+  padding: 0 16px;
+}
+
+.cancelar-fab ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.cancelar-fab-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

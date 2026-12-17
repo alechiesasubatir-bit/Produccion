@@ -21,6 +21,7 @@ import { PalletsOrden } from './PalletsOrden'
 import { SobranteMermaOrden } from './SobranteMermaOrden'
 import { useGestionOperarias } from './GestionOperarias'
 import { useIniciarFabricacion } from './IniciarFabricacion'
+import { useCancelarFabricacion } from './CancelarFabricacion'
 import { Modal } from './Modal'
 import { useModoPanel } from './modo'
 import { OperariasOrden } from './OperariasOrden'
@@ -112,6 +113,15 @@ export function DetalleFlujo({
       onCambio()
     },
   })
+  // Cancelar una fabricación con envasados encima pregunta si se cancelan también.
+  const cancelacion = useCancelarFabricacion({
+    id: fila.id,
+    envasados: () => envasados.map((e) => ({ id: e.id, estado: e.estado, texto: tituloTarea(e) })),
+    onHecho: (error) => {
+      setAvisoInicio(error)
+      onCambio()
+    },
+  })
   const enMarcha = esOperaria && (fila.estado === 'activo' || fila.estado === 'pausado')
   const botonesPropios = acciones.filter((a) => !(esOperaria && a === 'iniciar') && !(sinTanque && a === 'iniciar'))
   const porOperaria = (a: Accion) => reglaPorOperaria({ entidad: fila.entidad, accion: a, activas: activas.length, esEncargada })
@@ -134,6 +144,11 @@ export function DetalleFlujo({
       return
     }
     setConfirmando(null)
+    if (esFab && a === 'cancelar') {
+      setAvisoInicio(null)
+      void cancelacion.pedir()
+      return
+    }
     onAccion(a)
   }
 
@@ -371,6 +386,7 @@ export function DetalleFlujo({
 
       {gestion.dialogos}
       {iniciar.dialogo}
+      {cancelacion.dialogo}
 
       {esFab && !esEncargada && (
         <div className="detalle-plegables">
