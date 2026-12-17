@@ -23,49 +23,83 @@ export type DocumentoEnvasado = { lote: string; fecha: string; bloques: BloqueDo
 
 const ERROR_FORMATO = 'Este PDF no tiene el formato de una hoja de envasado. Cargá la orden a mano.'
 
-const RE_LITROS = /\bx\s*(\d+(?:[.,]\d+)?)\s*(?:l|lts?|litros?)(?![a-z])/i
-const RE_KILOS = /\bx\s*(1\/2|1\/4|\d+(?:[.,]\d+)?)\s*(?:kg|kgs|kilos?)(?![a-z])/i
-const RE_GRAMOS = /\bx\s*(\d+)\s*(?:g|gr|grs|gramos?)(?![a-z])/i
+// Cada medida se busca primero con «x» delante («Limpiador x 5 L»); si no está, suelta («Recarga Difusor
+// 500 mL», «Recarga 30mL»): la forma con «x» manda cuando aparecen las dos («x 100 mL ( Rinde 3 L)»).
+// Suelta, el número no puede venir pegado a una letra, a otro número ni a una barra («BactiPro2000»).
+const CON_X = String.raw`\bx\s*`
+const SUELTA = String.raw`(?<![\w.,/])`
+const medida = (cantidad: string, unidad: string) => (antes: string) => new RegExp(String.raw`${antes}(${cantidad})\s*(?:${unidad})(?![a-z])`, 'i')
+const DECIMAL = String.raw`\d+(?:[.,]\d+)?`
+const LITROS = medida(DECIMAL, 'l|lts?|litros?')
+const KILOS = medida(String.raw`1\/2|1\/4|${DECIMAL}`, 'kg|kgs|kilos?')
+const GRAMOS = medida(String.raw`\d+`, 'g|gr|grs|gramos?')
+const ML = medida(DECIMAL, 'ml|cc|cm3')
+const UNIDADES = medida(String.raw`\d+`, 'u|un|unid|unidades?')
+const RE_LITROS = [LITROS(CON_X), LITROS(SUELTA)] as const
+const RE_KILOS = [KILOS(CON_X), KILOS(SUELTA)] as const
+const RE_GRAMOS = [GRAMOS(CON_X), GRAMOS(SUELTA)] as const
+const RE_ML = [ML(CON_X), ML(SUELTA)] as const
 // «5x50g»: paquete de N unidades de M gramos.
 const RE_PACK = /\b(\d+)\s*x\s*(\d+)\s*(?:g|gr|grs|gramos?)(?![a-z])/i
-const RE_ML = /\bx\s*(\d+(?:[.,]\d+)?)\s*(?:ml|cc|cm3)(?![a-z])/i
-const RE_UNIDADES = /\bx\s*(\d+)\s*(?:u|un|unid|unidades?)(?![a-z])/i
+// Las unidades solo con «x»: un número suelto con «u» es demasiado ambiguo.
+const RE_UNIDADES = UNIDADES(CON_X)
+
+// Qué medida aparece y cómo se escribe normalizada; primero todas con «x», después las sueltas.
+type Lectura = { m: RegExpExecArray; nombre: string }
+const LECTORES: ((d: string, i: 0 | 1) => Lectura | null)[] = [
+  (d, i) => {
+    const m = RE_LITROS[i].exec(d)
+    return m && { m, nombre: `${m[1].replace(',', '.')}L` }
+  },
+  (d, i) => {
+    const m = RE_KILOS[i].exec(d)
+    if (!m) return null
+    const k = m[1]
+    return { m, nombre: k === '1/2' ? '500g' : k === '1/4' ? '250g' : `${k.replace(',', '.')}kg` }
+  },
+  (d, i) => {
+    const m = i === 0 ? RE_PACK.exec(d) : null
+    return m && { m, nombre: `${m[1]}x${m[2]}g` }
+  },
+  (d, i) => {
+    const m = RE_GRAMOS[i].exec(d)
+    return m && { m, nombre: `${m[1]}g` }
+  },
+  (d, i) => {
+    const m = RE_ML[i].exec(d)
+    if (!m) return null
+    // Con tres decimales el separador es de miles: «x 1.500 cc» = 1500 cc.
+    const v = /^\d{1,3}[.,]\d{3}$/.test(m[1]) ? Number(m[1].replace(/[.,]/, '')) : Number(m[1].replace(',', '.'))
+    return { m, nombre: v >= 1000 ? `${v / 1000}L` : `${v}mL` }
+  },
+  (d, i) => {
+    const m = i === 0 ? RE_UNIDADES.exec(d) : null
+    return m && { m, nombre: `${m[1]}u` }
+  },
+]
+
+function leerMedida(descripcion: string): Lectura | null {
+  for (const i of [0, 1] as const) {
+    for (const leer of LECTORES) {
+      const l = leer(descripcion, i)
+      if (l) return l
+    }
+  }
+  return null
+}
 
 /** El nombre sin la presentación: «Pulidor pote x 1/2 Kg» → «Pulidor pote». */
 export function sinPresentacion(descripcion: string): string {
-  for (const re of [RE_LITROS, RE_KILOS, RE_PACK, RE_GRAMOS, RE_ML, RE_UNIDADES]) {
-    const m = re.exec(descripcion)
-    if (m) {
-      const resto = descripcion.slice(m.index + m[0].length).replace(/^[\s.]+/, ' ') // el punto de «grs.»
-      return `${descripcion.slice(0, m.index)} ${resto}`.replace(/\s+/g, ' ').trim()
-    }
-  }
-  return descripcion.trim()
+  const l = leerMedida(descripcion)
+  if (!l) return descripcion.trim()
+  const { m } = l
+  const resto = descripcion.slice(m.index + m[0].length).replace(/^[\s.]+/, ' ') // el punto de «grs.»
+  return `${descripcion.slice(0, m.index)} ${resto}`.replace(/\s+/g, ' ').trim()
 }
 
 /** Presentación normalizada deducida del nombre del producto terminado, o null si no hay patrón. */
 export function presentacionDe(descripcion: string): string | null {
-  const litros = RE_LITROS.exec(descripcion)
-  if (litros) return `${litros[1].replace(',', '.')}L`
-  const kilos = RE_KILOS.exec(descripcion)
-  if (kilos) {
-    if (kilos[1] === '1/2') return '500g'
-    if (kilos[1] === '1/4') return '250g'
-    return `${kilos[1].replace(',', '.')}kg`
-  }
-  const pack = RE_PACK.exec(descripcion)
-  if (pack) return `${pack[1]}x${pack[2]}g`
-  const gramos = RE_GRAMOS.exec(descripcion)
-  if (gramos) return `${gramos[1]}g`
-  const ml = RE_ML.exec(descripcion)
-  if (ml) {
-    // Con tres decimales el separador es de miles: «x 1.500 cc» = 1500 cc.
-    const v = /^\d{1,3}[.,]\d{3}$/.test(ml[1]) ? Number(ml[1].replace(/[.,]/, '')) : Number(ml[1].replace(',', '.'))
-    return v >= 1000 ? `${v / 1000}L` : `${v}mL`
-  }
-  const unidades = RE_UNIDADES.exec(descripcion)
-  if (unidades) return `${unidades[1]}u`
-  return null
+  return leerMedida(descripcion)?.nombre ?? null
 }
 
 type Comprobante = { cabecera: { lote: string; fecha: string }; pares: Par[] }

@@ -177,6 +177,24 @@ describe('presentacionDe', () => {
     ['Esencia Prueba x 120 CC.', '120mL'],
     ['Limpiador Prueba x 1.500 cc', '1.5L'],
     ['Limpiador Prueba x 1000 ml', '1L'],
+    // sin «x»: la medida suelta
+    ['Recarga Difusor de Aroma 500 mL PROlimpio CITRICOS S/ Varitas', '500mL'],
+    ['Recarga Difusor de Aroma 100 mL PROlimpio Uva S/ Varitas', '100mL'],
+    ['Aromatizador P/Auto Recarga 30mL Citrico', '30mL'],
+    ['Anti-grasa 500 Ml con Gatillo', '500mL'],
+    ['Limpia Lentes 1 L PROlimpio', '1L'],
+    ['Combustible Citronella P/ antorchas 1 L', '1L'],
+    ['Pastilla de Cloro NUEVA 20g Cisternas', '20g'],
+    ['Gel Prueba 1/2 Kg', '500g'],
+    // con «x» manda la forma con «x» aunque haya otra medida antes o después
+    ['Limpia Parabrisas x 100 mL ( Rinde 3 L)', '100mL'],
+    ['Pastilla de Cloro NUEVA 20g Cisternas x 2 Unidades', '2u'],
+    ['Pastilla Cloro Piscinas x 50 g x 5 uni NUEVO', '50g'],
+    // números que no son presentación
+    ['BactiPro2000 Neutro', null],
+    ['Alcohol Etilico 96 %', null],
+    ['Difusor de Aroma c / Varitas (8) PROlimpio Limon', null],
+    ['Pastilla Prueba 3 Unidades', null],
     ['Producto sin presentación', null],
     ['', null],
   ])('%s → %s', (desc, esperado) => {
@@ -191,6 +209,8 @@ describe('sinPresentacion', () => {
     ['Pastilla Prueba P/Jacuzzi 5x50g', 'Pastilla Prueba P/Jacuzzi'],
     ['Esencia Prueba x 250 cc aroma', 'Esencia Prueba aroma'],
     ['Pulidor', 'Pulidor'],
+    ['Recarga Difusor de Aroma 500 mL PROlimpio CITRICOS S/ Varitas', 'Recarga Difusor de Aroma PROlimpio CITRICOS S/ Varitas'],
+    ['Limpia Parabrisas x 100 mL ( Rinde 3 L)', 'Limpia Parabrisas ( Rinde 3 L)'],
   ])('%s → %s', (desc, esperado) => {
     expect(sinPresentacion(desc)).toBe(esperado)
   })
