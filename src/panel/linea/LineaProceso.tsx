@@ -65,29 +65,18 @@ function Columna({
     <section className={`linea-col col-${e.id} etapa-${e.etapa}`} aria-label={e.titulo}>
       {/* el título de la estación, como encabezado para el lector de pantalla (a la vista ya está en la línea) */}
       <h2 className="sr-only">{e.titulo}</h2>
-      {e.subgrupos
-        ? // en Tanques los dos subgrupos van lado a lado, cada uno con su límite
-          e.subgrupos.map((s) => (
-            <section key={s.titulo} className={`linea-sub ${s.titulo === 'Fabricando' ? 'sub-fabricando' : 'sub-listas'}`} aria-label={s.titulo}>
-              <h3>
-                {s.titulo} · {s.ordenes.length}
-              </h3>
-              <div className="linea-tarjetas">{recortar(s.ordenes).map(tarjeta)}</div>
-              {mas(s.ordenes)}
-            </section>
-          ))
-        : e.ordenes.length > 0 &&
-          (onOrdenar && limite === undefined ? (
-            <ColaOrdenable ordenes={e.ordenes} tarjeta={tarjeta} onOrdenar={onOrdenar} />
-          ) : (
-            <div className="linea-tarjetas">{recortar(e.ordenes).map(tarjeta)}</div>
-          ))}
+      {e.ordenes.length > 0 &&
+        (onOrdenar && limite === undefined ? (
+          <ColaOrdenable ordenes={e.ordenes} tarjeta={tarjeta} onOrdenar={onOrdenar} />
+        ) : (
+          <div className="linea-tarjetas">{recortar(e.ordenes).map(tarjeta)}</div>
+        ))}
       {e.ordenes.length === 0 && (
         <p className="linea-vacia" aria-hidden="true">
           —
         </p>
       )}
-      {!e.subgrupos && mas(e.ordenes)}
+      {mas(e.ordenes)}
     </section>
   )
 }

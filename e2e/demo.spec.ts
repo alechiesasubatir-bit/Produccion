@@ -37,13 +37,13 @@ test('demo pública: sin usuario, en vivo, se puede tocar y no sale a la red', a
   await quien.getByRole('button', { name: 'Confirmar' }).click()
   await expect(quien).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('region', { name: 'Fabricando' }).getByRole('article', { name: nombre })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Tanques' }).getByRole('article', { name: nombre })).toBeVisible()
 
   await page.getByRole('link', { name: 'Planta' }).click()
   await expect(page.getByRole('button', { name: 'Tanque T-16' })).toBeVisible()
 
   await page.getByRole('link', { name: 'Monitor' }).click()
-  await expect(page.getByRole('region', { name: 'Fabricando' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Tanques' })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Tanques' })).toHaveCount(0)
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.waitForTimeout(800)
@@ -77,7 +77,7 @@ test('demo: la pestaña Tablet muestra la app de planta y una acción se ve en e
   if (await fecha.isVisible()) await fecha.fill('2030-01-31')
   await antes.getByRole('button', { name: 'Iniciar' }).click()
   await page.getByRole('link', { name: 'Flujo' }).click()
-  await expect(page.getByRole('region', { name: 'Fabricando' }).getByRole('article', { name: nombre })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Tanques' }).getByRole('article', { name: nombre })).toBeVisible()
 })
 
 test('demo: una operaria se suma a una orden en curso y el flujo muestra a las dos', async ({ page }) => {
@@ -99,7 +99,7 @@ test('demo: una operaria se suma a una orden en curso y el flujo muestra a las d
 
   // en el flujo la tarjeta de esa fabricación lista a las dos operarias
   await page.getByRole('link', { name: 'Flujo' }).click()
-  const tarjeta = page.getByRole('region', { name: 'Fabricando' }).getByRole('article').filter({ hasText: tanque })
+  const tarjeta = page.getByRole('region', { name: 'Tanques' }).getByRole('article').filter({ hasText: tanque })
   const operarias = tarjeta.locator('.tf-operarias')
   await expect(operarias).toContainText(quien)
   await expect(operarias).toContainText(otra.split(' · ')[0])
@@ -110,7 +110,7 @@ test('demo: una fabricación «En liberación» aparece en el flujo', async ({ p
   await page.goto('demo')
   // en pausa: el estado inicial de la demo ya trae una fabricación esperando control
   await page.getByRole('button', { name: 'Pausa', exact: true }).click()
-  const enControl = page.getByRole('region', { name: 'Fabricando' }).getByRole('article').filter({ hasText: 'En liberación' })
+  const enControl = page.getByRole('region', { name: 'Tanques' }).getByRole('article').filter({ hasText: 'En liberación' })
   await expect(enControl.first()).toBeVisible()
   await page.screenshot({ path: 'test-results/demo-en-control-1440.png' })
 })
@@ -141,24 +141,28 @@ test('demo: envasado desde el PDF → tanque sugerido → crear → panel: asign
   await d.getByRole('button', { name: 'Cerrar' }).click()
 
   // la demo es aleatoria: si todas las operarias están ocupadas, se pausa una orden en marcha para liberarlas
-  const enMarcha = page.getByRole('region', { name: /^(Envasado|Fraccionado)$/ }).getByRole('article').first()
-  await enMarcha.getByRole('button', { name: /^Ver detalle de / }).click()
+  // (en Envasado los envasados van dentro de su tanque: se toca la fila del que está envasando)
+  const enMarcha = page
+    .getByRole('region', { name: /^(Envasado|Fraccionado)$/ })
+    .getByRole('button', { name: /^Ver detalle de / })
+    .filter({ hasText: /envasando|fraccionado/i })
+    .first()
+  await enMarcha.click()
   await page.getByRole('dialog', { name: /^Detalle de / }).getByRole('button', { name: 'Pausar' }).click()
   await page.keyboard.press('Escape')
 
   // el envasado lo maneja la encargada desde el panel (la tablet es solo de fabricaciones):
   // asigna una operaria, ve los consumibles (no llevan lote) y finaliza declarando lo envasado
-  const nuevo = page.getByRole('article', { name: /Limpiador Prueba x 1\.5 L/ })
-  await nuevo.getByRole('button', { name: /^Ver detalle de / }).click()
-  let detalle = page.getByRole('dialog', { name: /^Detalle de / })
+  // va dentro del tanque T-16, que ya está en Envasado
+  const nuevo = page.getByRole('button', { name: /^Ver detalle de Limpiador Prueba x 1\.5 L/ })
+  await nuevo.click()
+  const detalle = page.getByRole('dialog', { name: /^Detalle de / })
   await detalle.getByRole('button', { name: 'Asignar operarias' }).click()
   const asignar = page.getByRole('dialog', { name: 'Asignar operarias' })
   await asignar.getByRole('checkbox', { disabled: false }).first().check()
   await asignar.getByRole('button', { name: 'Confirmar' }).click()
-  // al empezar, la tarjeta pasa de columna y el detalle se cierra: se vuelve a abrir
-  await expect(detalle).toHaveCount(0)
-  await page.getByRole('article', { name: /Limpiador Prueba x 1\.5 L/ }).getByRole('button', { name: /^Ver detalle de / }).click()
-  detalle = page.getByRole('dialog', { name: /^Detalle de / })
+  // al empezar sigue dentro de su tanque: el detalle queda abierto
+  await expect(detalle.getByRole('button', { name: 'Finalizar' })).toBeVisible()
 
   const consumibles = detalle.getByRole('region', { name: 'Consumibles' })
   await expect(consumibles.getByRole('listitem')).toHaveCount(3)
@@ -172,7 +176,7 @@ test('demo: envasado desde el PDF → tanque sugerido → crear → panel: asign
   // al finalizar ya no pregunta si sobró o faltó: la diferencia la pide la base (045)
   await expect(page.getByRole('dialog', { name: '¿Sobró o faltó producto?' })).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('article', { name: /Limpiador Prueba x 1\.5 L/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Ver detalle de Limpiador Prueba x 1\.5 L/ })).toHaveCount(0)
 
   // la fabricación quedó cerrada: el tanque vuelve a estar libre
   await page.getByRole('link', { name: 'Planta' }).click()

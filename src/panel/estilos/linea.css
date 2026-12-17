@@ -1,8 +1,8 @@
 /* Línea de proceso (Flujo y Monitor): estaciones numeradas sobre una línea y, debajo, la columna de cada una */
 
 .linea {
-  /* Tanques ocupa el doble: sus dos subgrupos van lado a lado */
-  --linea-grilla: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  /* Tanques (lo que se fabrica, de a dos) y Envasado (los tanques listos con sus envasados) van más anchas */
+  --linea-grilla: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1fr);
   --linea-circulo: 40px;
 }
 
@@ -32,8 +32,8 @@
   content: '';
   position: absolute;
   top: calc(var(--linea-circulo) / 2 - 2px);
-  left: 12.5%;
-  right: 12.5%;
+  left: 10%;
+  right: 10%;
   height: 4px;
   border-radius: 2px;
   background: var(--linea-2);
@@ -102,38 +102,17 @@
   animation: aparecer 0.5s var(--ease) both;
 }
 
-.linea-col.col-tanques {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 8px 10px;
-}
-
-/* cada subgrupo en su lado aunque el otro esté vacío */
-.col-tanques .sub-listas { grid-column: 2; }
-
-.col-tanques .linea-vacia { grid-column: 1 / -1; }
-
-.linea-sub {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .linea-tarjetas {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.linea-sub h3 {
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--apagado);
+/* en Tanques las tarjetas van de a dos cuando entran */
+.col-tanques .linea-tarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  align-items: start;
 }
 
 .linea-vacia {

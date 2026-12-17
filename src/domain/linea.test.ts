@@ -59,24 +59,29 @@ describe('estacionesDe', () => {
     expect(de([fila({ estado: 'finalizada', litros: 1000, fin: '2026-11-30T12:00:00Z' })], 'terminadas').dato).toBe('1.000 L · 0 u')
   })
 
-  it('tanques junta fabricando y para envasar con sus subgrupos', () => {
+  it('tanques: solo lo que se fabrica (incluye en control)', () => {
     const t = de(
       [
         fila({ estado: 'fabricando', corriendo: true }),
         fila({ estado: 'fabricando' }),
         fila({ estado: 'en_control' }),
         fila({ estado: 'para_envasar' }),
-        fila({ estado: 'para_envasar' }),
       ],
       'tanques',
     )
-    expect(t).toMatchObject({ cantidad: 5, dato: '3 fabricando · 2 listas', enMarcha: true })
-    expect(t.subgrupos!.map((s) => [s.titulo, s.ordenes.length])).toEqual([
-      ['Fabricando', 3],
-      ['Listas para envasar', 2],
-    ])
-    expect(de([fila({ estado: 'fabricando' })], 'tanques').subgrupos!.map((s) => s.titulo)).toEqual(['Fabricando'])
-    expect(de([], 'cola').subgrupos).toBeNull()
+    expect(t).toMatchObject({ cantidad: 3, dato: '3 fabricando', enMarcha: true })
+  })
+
+  it('envasado: el tanque listo lleva adentro sus envasados; los demás van sueltos', () => {
+    const tanque = fila({ id: 'T1', estado: 'para_envasar' })
+    const suyoActivo = fila({ entidad: 'envasado', estado: 'activo', corriendo: true, fabricacion_id: 'T1' })
+    const suyoEnCola = fila({ entidad: 'envasado', estado: 'cola', fabricacion_id: 'T1' })
+    // envasado cargado sobre una fabricación que todavía no terminó
+    const esperando = fila({ entidad: 'envasado', estado: 'cola', fabricacion_id: 'OTRA' })
+    const env = de([tanque, suyoActivo, suyoEnCola, esperando, fila({ id: 'OTRA', estado: 'fabricando' })], 'envasado')
+    expect(env.ordenes.map((f) => f.id)).toEqual(['T1', esperando.id])
+    expect(env).toMatchObject({ cantidad: 2, dato: '1 tanque · 1 en marcha', enMarcha: true })
+    expect(de([tanque, fila({ id: 'T2', estado: 'para_envasar' })], 'envasado').dato).toBe('2 tanques · 0 en marcha')
   })
 
   it('envasado y fraccionado: en marcha', () => {
@@ -84,7 +89,7 @@ describe('estacionesDe', () => {
       [fila({ entidad: 'envasado', estado: 'activo', corriendo: true, fabricacion_id: 'f' }), fila({ entidad: 'envasado', estado: 'pausado', fabricacion_id: 'f' })],
       'envasado',
     )
-    expect(env).toMatchObject({ cantidad: 2, dato: '1 en marcha', enMarcha: true })
+    expect(env).toMatchObject({ cantidad: 2, dato: '0 tanques · 1 en marcha', enMarcha: true })
     const fra = de([fila({ entidad: 'fraccionado', estado: 'pausado' })], 'fraccionado')
     expect(fra).toMatchObject({ cantidad: 1, dato: '0 en marcha', enMarcha: false })
   })
@@ -113,6 +118,6 @@ describe('estacionesDe con conteo (lotes)', () => {
     const env = estacionesDe(grupos, resumenDia(filas), agruparFlujo(filas)).find((e) => e.id === 'envasado')!
     expect(env.ordenes).toHaveLength(1)
     expect(env.cantidad).toBe(3)
-    expect(env.dato).toBe('3 en marcha')
+    expect(env.dato).toBe('0 tanques · 3 en marcha')
   })
 })

@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Accion } from '../domain/acciones'
 import { excedidos, excesoDeFila, type ExcesoGranel } from '../domain/alertas'
-import { agruparFlujo, agruparFlujoPorLote, kpisFlujo, sinFabricacionesCubiertas, type FilaFlujo, type Lote } from '../domain/flujo'
+import { agruparFlujo, agruparFlujoPorLote, kpisFlujo, type FilaFlujo, type Lote } from '../domain/flujo'
 import { resumenDia } from '../domain/flujoDia'
-import { estacionesDe } from '../domain/linea'
+import { estacionesDe, tanqueParaEnvasar } from '../domain/linea'
 import type { Estandar } from '../domain/kpis'
 import { proyeccionEnvasado, proyeccionFabricacion } from '../domain/proyecciones'
 import { accionPanel, borrarEnvasadosExcedidos, ordenarCola } from '../lib/acciones'
@@ -25,6 +25,7 @@ import { useModoPanel } from './modo'
 import { NuevaOrden } from './NuevaOrden'
 import { TarjetaFlujo } from './TarjetaFlujo'
 import { TarjetaLote, type LoteAbierto } from './TarjetaLote'
+import { TarjetaTanque } from './TarjetaTanque'
 
 export function Flujo() {
   const modo = useModoPanel()
@@ -40,8 +41,8 @@ export function Flujo() {
   const palletsPorOrden = useMemo(() => pendientesPorOrden(pallets.datos), [pallets.datos])
   const porLiberar = useMemo(() => new Set(alertas.datos.filter((a) => a.tipo === 'liberar').map((a) => a.entidad_id)), [alertas.datos])
   // Una tarjeta por lote (envasados y fraccionados del mismo lote); las estaciones siguen contando órdenes.
-  // La fabricación ya repartida en envasados no se queda en «Para envasar»: la siguen sus envasados.
-  const enLinea = useMemo(() => sinFabricacionesCubiertas(flujo.datos), [flujo.datos])
+  // La fabricación terminada va a Envasado como un tanque con sus envasados adentro (linea.ts).
+  const enLinea = flujo.datos
   const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(enLinea), [enLinea])
   const sueltas = useMemo(() => agruparFlujo(enLinea), [enLinea])
   const kpis = useMemo(() => kpisFlujo(flujo.datos), [flujo.datos])
@@ -186,7 +187,33 @@ export function Flujo() {
     )
   }
 
+  const tarjetaTanque = (f: FilaFlujo) => {
+    const suyos = envasadosDe.get(f.id) ?? []
+    const exceso = excesoDeFila(f, mapaExcesos, flujo.datos)
+    const pedida = [f, ...suyos].find((x) => abrirOrden === `${x.entidad}:${x.id}`)
+    return (
+      <TarjetaTanque
+        key={`tanque-${f.id}`}
+        fila={f}
+        envasados={suyos}
+        nombres={nombres}
+        habilitado={flujo.conectado}
+        cargadoEn={cargadoEn}
+        abrirAlMontar={pedida?.id ?? null}
+        onAccion={(x, a) => void accionar(x, a)}
+        onCambio={flujo.recargar}
+        onCargarEnvasado={esEncargada ? undefined : () => setEnvasarFab(f.id)}
+        onEditar={esEncargada ? undefined : (m) => setEditando(m.id)}
+        exceso={exceso}
+        pendientes={exceso ? pendientesDe(exceso) : []}
+        onBorrarExcedidos={exceso ? () => void borrarExcedidos(exceso) : undefined}
+        palletUnidades={suyos.reduce((a, m) => a + (palletsPorOrden.get(m.id) ?? 0), 0)}
+      />
+    )
+  }
+
   const tarjeta = (f: FilaFlujo) => {
+    if (tanqueParaEnvasar(f)) return tarjetaTanque(f)
     const lote = loteDe.get(f.id)
     if (lote) return tarjetaLote(lote)
     const exceso = excesoDeFila(f, mapaExcesos, flujo.datos)

@@ -283,14 +283,6 @@
     min-height: 0;
   }
 
-  .linea-col.col-tanques {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .col-tanques .sub-listas {
-    grid-column: auto;
-  }
-
   /* el título de cada etapa a la vista (en la PC lo dan las columnas alineadas con las estaciones) */
   .linea-col > h2.sr-only {
     position: static;
@@ -305,10 +297,6 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--etapa-tinta);
-  }
-
-  .linea-col.col-tanques > h2.sr-only {
-    grid-column: 1 / -1;
   }
 
   /* Terminadas hoy: deja de ser cajón lateral, queda como un bloque más que se abre y cierra */

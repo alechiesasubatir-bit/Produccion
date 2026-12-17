@@ -51,29 +51,16 @@ test('cuatro estaciones y columnas en orden: Terminadas hoy no va en la línea',
   expect(screen.queryByText(/Terminadas hoy/)).toBeNull()
 })
 
-test('tanques muestra sus subgrupos', () => {
+test('la fabricación lista va a Envasado; en Tanques queda lo que se fabrica', () => {
   armar([fila({ estado: 'fabricando' }), fila({ estado: 'para_envasar' })])
-  const t = screen.getByRole('region', { name: 'Tanques' })
-  expect(within(t).getByRole('region', { name: 'Fabricando' })).toHaveTextContent('Fabricando · 1')
-  expect(within(t).getByRole('region', { name: 'Listas para envasar' })).toHaveTextContent('Listas para envasar · 1')
+  expect(within(screen.getByRole('region', { name: 'Tanques' })).getAllByRole('article')).toHaveLength(1)
+  expect(within(screen.getByRole('region', { name: 'Envasado' })).getAllByRole('article')).toHaveLength(1)
 })
 
 test('con límite muestra las primeras y cuántas más', () => {
   armar(Array.from({ length: 9 }, () => fila()), { limite: 6 })
   expect(within(screen.getByRole('region', { name: 'Cola' })).getAllByRole('article')).toHaveLength(6)
   expect(screen.getByText('+3 más')).toBeInTheDocument()
-})
-
-test('en Tanques el límite es por subgrupo, cada uno con su «+N más»', () => {
-  armar([...Array.from({ length: 8 }, () => fila({ estado: 'fabricando' })), ...Array.from({ length: 3 }, () => fila({ estado: 'para_envasar' }))], {
-    limite: 6,
-  })
-  const fab = screen.getByRole('region', { name: 'Fabricando' })
-  const listas = screen.getByRole('region', { name: 'Listas para envasar' })
-  expect(within(fab).getAllByRole('article')).toHaveLength(6)
-  expect(within(fab).getByText('+2 más')).toBeInTheDocument()
-  expect(within(listas).getAllByRole('article')).toHaveLength(3)
-  expect(within(listas).queryByText(/más$/)).toBeNull()
 })
 
 test('estación en marcha lleva el anillo', () => {
@@ -136,6 +123,6 @@ test('CSS: lengüeta de Terminadas con su color, Monitor en cuatro columnas sin 
   const monitor = readFileSync(resolve(__dirname, '../estilos/monitor.css'), 'utf8')
   const linea = readFileSync(resolve(__dirname, '../estilos/linea.css'), 'utf8')
   expect(linea).toMatch(/\.terminadas \{[^}]*--etapa-tinta: var\(--etapa-terminada-tinta\)[^}]*position: fixed/)
-  expect(monitor).toMatch(/\.monitor \.linea \{[^}]*--linea-grilla: minmax\(0, 1fr\) minmax\(0, 2fr\) minmax\(0, 1fr\) minmax\(0, 1fr\);[^}]*grid-template-rows: minmax\(0, 1fr\)/)
-  expect(monitor).toMatch(/\.monitor \.linea-col\.col-tanques \{[^}]*gap: 0\.8vh/)
+  expect(monitor).toMatch(/\.monitor \.linea \{[^}]*--linea-grilla: minmax\(0, 1fr\) minmax\(0, 1\.5fr\) minmax\(0, 1\.5fr\) minmax\(0, 1fr\);[^}]*grid-template-rows: minmax\(0, 1fr\)/)
+  expect(monitor).toMatch(/\.monitor \.col-tanques \.linea-tarjetas \{[^}]*gap: 0\.8vh/)
 })

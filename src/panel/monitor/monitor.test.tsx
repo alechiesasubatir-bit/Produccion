@@ -86,7 +86,7 @@ describe('Monitor (TV)', () => {
     m.tanques = []
     montar()
     for (const nombre of ['Cola', 'Tanques', 'Envasado', 'Fraccionado']) expect(screen.getByRole('region', { name: nombre })).toBeInTheDocument()
-    const fabricando = screen.getByRole('region', { name: 'Fabricando' })
+    const fabricando = screen.getByRole('region', { name: 'Tanques' })
     expect(within(fabricando).getByRole('article', { name: 'Lavandina · 900 L' })).toBeInTheDocument()
     expect(within(fabricando).getByText('Laura Paz')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Terminadas hoy', hidden: true })).not.toBeInTheDocument()
@@ -95,14 +95,14 @@ describe('Monitor (TV)', () => {
     expect(screen.queryByRole('button', { name: /Pausar|Iniciar|Finalizar|Cancelar/ })).not.toBeInTheDocument()
   })
 
-  it('en Tanques el límite es por subgrupo: los dos se ven lado a lado', () => {
+  it('los tanques listos van a Envasado, cada columna con su límite', () => {
     m.flujo = [
       ...Array.from({ length: 8 }, () => fila({})),
       ...Array.from({ length: 7 }, () => fila({ estado: 'para_envasar', corriendo: false })),
     ]
     montar()
-    expect(within(screen.getByRole('region', { name: 'Fabricando' })).getAllByRole('article')).toHaveLength(6)
-    expect(within(screen.getByRole('region', { name: 'Listas para envasar' })).getAllByRole('article')).toHaveLength(6)
+    expect(within(screen.getByRole('region', { name: 'Tanques' })).getAllByRole('article')).toHaveLength(6)
+    expect(within(screen.getByRole('region', { name: 'Envasado' })).getAllByRole('article')).toHaveLength(6)
     expect(screen.getByText('+2 más')).toBeInTheDocument()
     expect(screen.getByText('+1 más')).toBeInTheDocument()
   })
@@ -131,7 +131,7 @@ describe('Monitor (TV)', () => {
     m.flujo = [fila({ estado: 'en_control', control_intento: 1 })]
     m.tanques = [tanque({ estado: 'en_control' })]
     montar()
-    const fabricando = screen.getByRole('region', { name: 'Fabricando' })
+    const fabricando = screen.getByRole('region', { name: 'Tanques' })
     expect(within(fabricando).getByText('En liberación')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Parámetros de liberación' })).not.toBeInTheDocument()
     expect(m.canales.v_flujo).toContain('controles')
@@ -152,22 +152,23 @@ describe('Monitor (TV)', () => {
   })
 })
 
-describe('Monitor: una tarjeta por lote', () => {
+describe('Monitor: tanque listo con sus envasados', () => {
   afterEach(() => vi.unstubAllGlobals())
-  it('dos envasados de la misma fabricación van en una tarjeta, sin botón para abrir', () => {
+  it('los envasados de la fabricación van dentro de su tanque, sin botones para abrir', () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), addEventListener() {}, removeEventListener() {} }))
     m.tanques = []
     m.flujo = [
-      fila({ id: 'F9', estado: 'para_envasar', lote: '135', producto: 'Pino' }),
+      fila({ id: 'F9', estado: 'para_envasar', lote: '135', producto: 'Pino', litros: 900, litros_restantes: 600 }),
       fila({ entidad: 'envasado', id: 'V1', estado: 'activo', fabricacion_id: 'F9', producto: 'Pino', lote: '135', descripcion: 'Pino x 10 L', cantidad: 135 }),
-      fila({ entidad: 'envasado', id: 'V2', estado: 'activo', fabricacion_id: 'F9', producto: 'Pino', lote: '135', descripcion: 'Pino x 5 L', cantidad: 40 }),
+      fila({ entidad: 'envasado', id: 'V2', estado: 'cola', fabricacion_id: 'F9', producto: 'Pino', lote: '135', descripcion: 'Pino x 5 L', cantidad: 40 }),
     ]
     montar()
-    const lote = screen.getByRole('article', { name: 'Lote 135 · Pino' })
-    expect(within(lote).getByText('Pino x 10 L · 135')).toBeInTheDocument()
-    expect(within(lote).getByText('Pino x 5 L · 40')).toBeInTheDocument()
-    expect(screen.queryByRole('article', { name: 'Pino x 10 L · 135' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Ver detalle de Lote/ })).not.toBeInTheDocument()
+    const tanque = within(screen.getByRole('region', { name: 'Envasado' })).getByRole('article')
+    expect(tanque).toHaveTextContent('Quedan 600 L de 900')
+    expect(within(tanque).getByText('Pino x 10 L · 135')).toBeInTheDocument()
+    expect(within(tanque).getByText('Pino x 5 L · 40')).toBeInTheDocument()
+    expect(screen.getAllByRole('article')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /^Ver detalle de / })).not.toBeInTheDocument()
   })
 })
 

@@ -146,7 +146,7 @@
 
 .monitor .linea {
   /* sin fila de estaciones ni Terminadas hoy: Cola, Tanques, Envasado y Fraccionado */
-  --linea-grilla: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  --linea-grilla: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1fr);
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
@@ -166,12 +166,6 @@
   overflow: hidden;
 }
 
-.monitor .linea-sub {
-  gap: 0.8vh;
-  min-height: 0;
-  height: 100%;
-}
-
 /* en la TV se recorta solo la lista de tarjetas: el «+N más» queda siempre a la vista */
 .monitor .linea-tarjetas {
   flex: 0 1 auto;
@@ -180,8 +174,7 @@
   gap: 0.8vh;
 }
 
-.monitor .linea-col.col-tanques {
-  grid-template-rows: minmax(0, 1fr);
+.monitor .col-tanques .linea-tarjetas {
   gap: 0.8vh 0.6vw;
 }
 

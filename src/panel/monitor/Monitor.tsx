@@ -1,9 +1,9 @@
 import { LayoutGroup, MotionConfig } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { agruparFlujo, agruparFlujoPorLote, kpisFlujo, sinFabricacionesCubiertas } from '../../domain/flujo'
+import { agruparFlujo, agruparFlujoPorLote, kpisFlujo, type FilaFlujo } from '../../domain/flujo'
 import { resumenDia } from '../../domain/flujoDia'
-import { estacionesDe } from '../../domain/linea'
+import { estacionesDe, tanqueParaEnvasar } from '../../domain/linea'
 import { ahoraPlanta, horaMontevideo } from '../../lib/hora'
 import { useRealtime } from '../../lib/useRealtime'
 import { cargarFlujo, cargarOperarias } from '../datosFlujo'
@@ -13,6 +13,7 @@ import { KpisFlujo } from '../KpisFlujo'
 import { LineaProceso } from '../linea/LineaProceso'
 import { TarjetaFlujo } from '../TarjetaFlujo'
 import { TarjetaLote } from '../TarjetaLote'
+import { TarjetaTanque } from '../TarjetaTanque'
 import { palletsPendientes, pendientesPorOrden, type Pallet } from '../datosPallets'
 
 const VISIBLES = 6 // tarjetas por columna debajo de la línea en una TV 16:9; el resto se cuenta
@@ -33,8 +34,13 @@ export function Monitor({ salir }: { salir: string }) {
   const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles', 'asignaciones'])
   const operarias = useRealtime('v_operarias', cargarOperarias, ['operarias'])
   const nombres = useMemo(() => new Map(operarias.datos.map((o) => [o.empleado_id, o.nombre])), [operarias.datos])
-  // La fabricación ya repartida en envasados no se queda en «Para envasar»: la siguen sus envasados.
-  const enLinea = useMemo(() => sinFabricacionesCubiertas(flujo.datos), [flujo.datos])
+  // La fabricación terminada va a Envasado como un tanque con sus envasados adentro (linea.ts).
+  const enLinea = flujo.datos
+  const envasadosDe = useMemo(() => {
+    const m = new Map<string, FilaFlujo[]>()
+    for (const f of flujo.datos) if (f.entidad === 'envasado' && f.fabricacion_id) m.set(f.fabricacion_id, [...(m.get(f.fabricacion_id) ?? []), f])
+    return m
+  }, [flujo.datos])
   const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(enLinea), [enLinea])
   const sueltas = useMemo(() => agruparFlujo(enLinea), [enLinea])
   // pallets sin retirar (039): unidades pendientes por orden
@@ -88,6 +94,22 @@ export function Monitor({ salir }: { salir: string }) {
             cargado={flujo.cargado}
             limite={VISIBLES}
             tarjeta={(f) => {
+              if (tanqueParaEnvasar(f)) {
+                const suyos = envasadosDe.get(f.id) ?? []
+                return (
+                  <TarjetaTanque
+                    key={`tanque-${f.id}`}
+                    fila={f}
+                    envasados={suyos}
+                    nombres={nombres}
+                    habilitado={false}
+                    cargadoEn={cargadoEn}
+                    soloLectura
+                    onAccion={sinAccion}
+                    palletUnidades={suyos.reduce((a, m) => a + (palletsPorOrden.get(m.id) ?? 0), 0)}
+                  />
+                )
+              }
               const lote = loteDe.get(f.id)
               if (lote)
                 return (

@@ -6,15 +6,12 @@ import { unidadDeProducto } from './unidades'
 
 export type IdEstacion = 'cola' | 'tanques' | 'envasado' | 'fraccionado' | 'terminadas'
 export type EtapaEstacion = 'cola' | 'fabricando' | 'envasando' | 'fraccionado' | 'terminada'
-export type Subgrupo = { titulo: 'Fabricando' | 'Listas para envasar'; ordenes: FilaFlujo[] }
 export type Estacion = {
   id: IdEstacion
   numero: number
   titulo: string
   etapa: EtapaEstacion
   ordenes: FilaFlujo[]
-  /** Solo Tanques: los subgrupos no vacíos (fabricando, listas para envasar). */
-  subgrupos: Subgrupo[] | null
   cantidad: number
   dato: string
   enMarcha: boolean
@@ -51,12 +48,19 @@ export function estacionesDe(grupos: Record<Columna, FilaFlujo[]>, dia: ResumenD
   return tarjetas.map((e, i) => ({ ...e, cantidad: numeros[i].cantidad, dato: numeros[i].dato, enMarcha: numeros[i].enMarcha }))
 }
 
+/** Fabricación terminada que se está envasando: su tanque va en Envasado con sus envasados adentro. */
+export const tanqueParaEnvasar = (f: FilaFlujo) => f.entidad === 'fabricacion' && f.estado === 'para_envasar'
+
 function armarEstaciones(grupos: Record<Columna, FilaFlujo[]>, dia: ResumenDia): Estacion[] {
   const fabricando = grupos.fabricando
-  const listas = grupos.para_envasar
+  // Envasado: primero los tanques listos (cada uno lleva sus envasados), después los envasados sueltos
+  // (los de una fabricación que todavía no terminó y los que no se absorben en un tanque).
+  const tanquesListos = grupos.para_envasar.filter(tanqueParaEnvasar)
+  const enTanque = new Set(tanquesListos.map((f) => f.id))
+  const envasados = [...grupos.envasando, ...grupos.para_envasar.filter((f) => !tanqueParaEnvasar(f))]
+  const sueltos = envasados.filter((f) => !(f.fabricacion_id && enTanque.has(f.fabricacion_id)))
   return ESTACIONES.map((e) => {
     let ordenes: FilaFlujo[]
-    let subgrupos: Subgrupo[] | null = null
     let dato: string
     switch (e.id) {
       case 'cola':
@@ -64,16 +68,16 @@ function armarEstaciones(grupos: Record<Columna, FilaFlujo[]>, dia: ResumenDia):
         dato = ordenes.length ? `${medidas(ordenes)} esperando` : 'sin órdenes'
         break
       case 'tanques':
-        ordenes = [...fabricando, ...listas]
-        subgrupos = [
-          { titulo: 'Fabricando' as const, ordenes: fabricando },
-          { titulo: 'Listas para envasar' as const, ordenes: listas },
-        ].filter((s) => s.ordenes.length > 0)
-        dato = `${fabricando.length} fabricando · ${listas.length} listas`
+        ordenes = fabricando
+        dato = `${fabricando.length} fabricando`
         break
       case 'envasado':
+        ordenes = [...tanquesListos, ...sueltos]
+        // en marcha cuenta también los envasados que van dentro de un tanque
+        dato = `${tanquesListos.length} ${tanquesListos.length === 1 ? 'tanque' : 'tanques'} · ${enMarchaDe(envasados)} en marcha`
+        break
       case 'fraccionado':
-        ordenes = grupos[e.id === 'envasado' ? 'envasando' : 'fraccionado']
+        ordenes = grupos.fraccionado
         dato = `${enMarchaDe(ordenes)} en marcha`
         break
       case 'terminadas':
@@ -81,7 +85,7 @@ function armarEstaciones(grupos: Record<Columna, FilaFlujo[]>, dia: ResumenDia):
         dato = `${num(dia.litros)} L${dia.kilos > 0 ? ` · ${num(dia.kilos)} kg` : ''} · ${num(dia.unidades)} u`
         break
     }
-    const enMarcha = e.id !== 'cola' && e.id !== 'terminadas' && enMarchaDe(ordenes) > 0
-    return { ...e, ordenes, subgrupos, cantidad: ordenes.length, dato, enMarcha }
+    const enMarcha = e.id !== 'cola' && e.id !== 'terminadas' && enMarchaDe(e.id === 'envasado' ? envasados : ordenes) > 0
+    return { ...e, ordenes, cantidad: ordenes.length, dato, enMarcha }
   })
 }

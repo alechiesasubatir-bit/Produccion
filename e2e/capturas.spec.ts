@@ -19,7 +19,7 @@ const VISTAS: { nombre: string; ruta: string; ancho?: number; alto?: number; sol
   {
     nombre: 'detalle-orden',
     ruta: 'demo',
-    abrir: (p) => p.getByRole('region', { name: 'Fabricando' }).getByRole('button', { name: /^Ver detalle de / }).first().click(),
+    abrir: (p) => p.getByRole('region', { name: 'Tanques' }).getByRole('button', { name: /^Ver detalle de / }).first().click(),
   },
   {
     nombre: 'kpis-productividad',
