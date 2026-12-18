@@ -547,6 +547,7 @@ export function NuevaOrden({
                     Sí
                   </label>
                 </fieldset>
+                {env.etiquetar && <p className="ayuda">Se crea la orden de etiquetado con esta presentación y cantidad.</p>}
                 {env.etiquetar && (
                   <Campo id="o-etiqueta" etiqueta="Etiqueta" error={err('etiqueta_id')}>
                     <select
@@ -662,6 +663,7 @@ export function NuevaOrden({
                     Sí
                   </label>
                 </fieldset>
+                {frac.etiquetar && <p className="ayuda">Se crea la orden de etiquetado con esta presentación y cantidad.</p>}
                 {frac.etiquetar && (
                   <Campo id="o-f-etiqueta" etiqueta="Etiqueta" error={err('etiqueta_id')}>
                     <select

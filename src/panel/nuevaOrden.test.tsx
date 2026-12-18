@@ -328,6 +328,16 @@ describe('NuevaOrden · etiquetado Sí/No', () => {
     expect(datosIns).not.toHaveProperty('etiquetado')
   })
 
+  for (const tipo of ['envasado', 'fraccionado'] as const) {
+    it(`${tipo}: con Sí se ve el texto de ayuda; con No no`, async () => {
+      await abrir({ tipoInicial: tipo })
+      const ayuda = 'Se crea la orden de etiquetado con esta presentación y cantidad.'
+      expect(screen.queryByText(ayuda)).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('radio', { name: 'Sí' }))
+      expect(screen.getByText(ayuda)).toBeInTheDocument()
+    })
+  }
+
   it('sin etiquetado manda etiqueta_id null', async () => {
     m.crearOrden.mockResolvedValue({ error: null })
     await abrir({ tipoInicial: 'fraccionado' })

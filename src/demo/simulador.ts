@@ -1576,6 +1576,9 @@ export function crearSimulador(opts: {
           vencimiento: e.vencimiento,
           presentaciones: { litros_equiv: presentacion(e.presentacion_id).litros_equiv },
         }))
+      case 'v_etiquetados':
+        // Etapa 1: la DEMO aún no simula etiquetados (llega con su soporte completo)
+        return []
       default:
         return []
     }

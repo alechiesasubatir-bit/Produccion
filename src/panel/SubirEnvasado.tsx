@@ -527,6 +527,7 @@ export function SubirEnvasado({
                   <input type="radio" name={`${id}-etiquetar`} checked={t.etiquetar} onChange={() => actualizar(i, { etiquetar: true })} /> Sí
                 </label>
               </fieldset>
+              {t.etiquetar && <p className="ayuda">Se crea la orden de etiquetado con esta presentación y cantidad.</p>}
               {t.etiquetar && (
                 <div className="campo">
                   <label htmlFor={`${id}-etiqueta`}>Etiqueta</label>
