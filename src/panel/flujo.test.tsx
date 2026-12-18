@@ -433,6 +433,19 @@ describe('Flujo', () => {
     expect(screen.getByRole('dialog', { name: /^Detalle de / })).toBeInTheDocument()
   })
 
+  it('la fila del cajón abre el mismo detalle que la tarjeta (con Editar) y los cajones no se superponen', async () => {
+    m.filas = [fila({ id: 'env1', entidad: 'envasado', estado: 'activo', fabricacion_id: 'f9', cantidad: 4, presentacion: '5L' })]
+    m.etiquetados = [etq()]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    fireEvent.click(botonTerminadas())
+    expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByRole('button', { name: /^Etiquetas: 1 pendiente/ }))
+    expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetas: Pendientes' })).getByRole('button', { name: /Lavandina/ }))
+    const dialogo = await screen.findByRole('dialog', { name: /^Detalle de / })
+    expect(within(dialogo).getByRole('button', { name: 'Editar' })).toBeInTheDocument()
+  })
+
   it('una orden de etiquetado que ya no está en el flujo no abre nada', () => {
     m.filas = []
     m.etiquetados = [etq()]

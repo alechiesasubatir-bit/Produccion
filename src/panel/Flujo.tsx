@@ -1,5 +1,5 @@
 import { LayoutGroup, MotionConfig } from 'motion/react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Accion } from '../domain/acciones'
 import { excedidos, excesoDeFila, type ExcesoGranel } from '../domain/alertas'
@@ -19,7 +19,6 @@ import { palletsPendientes, pendientesPorOrden, type Pallet } from './datosPalle
 import { cargarEtiquetados } from './datosEtiquetados'
 import { cargarFlujo, cargarOperarias } from './datosFlujo'
 import { cargarEstandares } from './historial/datosHistorial'
-import { DetalleFlujo } from './DetalleFlujo'
 import { EditarEnvasado } from './EditarEnvasado'
 import { EsperandoFabricacion } from './EsperandoFabricacion'
 import { HoyEnPlanta } from './HoyEnPlanta'
@@ -54,8 +53,8 @@ export function Flujo() {
   const resumenEtq = useMemo(() => resumenEtiquetas(etiquetados.datos, hoyMontevideo(new Date(ahoraPlanta()))), [etiquetados.datos])
   const [etqAbierto, setEtqAbierto] = useState(false)
   const cerrarEtq = useCallback(() => setEtqAbierto(false), [])
-  const [ordenEtq, setOrdenEtq] = useState<string | null>(null)
-  const sinVolver = useRef<HTMLElement | null>(null)
+  // Contador que remonta la línea y «Terminadas» para que la tarjeta pedida se abra como con ?orden=.
+  const [remonta, setRemonta] = useState(0)
   // Una tarjeta por lote (envasados y fraccionados del mismo lote); las estaciones siguen contando órdenes.
   // La fabricación terminada va a Envasado como un tanque con sus envasados adentro (linea.ts).
   const enLinea = flujo.datos
@@ -123,7 +122,17 @@ export function Flujo() {
   const terminadas = sueltas.terminadas
   const estacionTerminadas = estaciones.find((e) => e.id === 'terminadas')
 
-  const filaEtq = ordenEtq ? flujo.datos.find((f) => `${f.entidad}:${f.id}` === ordenEtq) : undefined
+  // Tocar una fila del cajón de etiquetas abre el detalle de su tarjeta (el mismo camino que un clic en ella).
+  const abrirDesdeEtiquetas = (clave: string) => {
+    const fila = flujo.datos.find((f) => `${f.entidad}:${f.id}` === clave)
+    // una orden que ya salió del flujo no tiene detalle que abrir
+    if (!fila) return
+    setEtqAbierto(false)
+    // si la tarjeta vive en «Terminadas hoy», el cajón se abre para que se monte
+    if (estacionTerminadas?.ordenes.some((o) => o.id === fila.id)) setTerminadasAbierta(true)
+    setAbrirOrden(clave)
+    setRemonta((n) => n + 1)
+  }
   const [aviso, setAviso] = useState<string | null>(null)
   const [nuevaAbierta, setNuevaAbierta] = useState(false)
   // "Cargar envasado" de una fabricación lista: Nueva orden → Envasado con ese tanque.
@@ -279,7 +288,10 @@ export function Flujo() {
           pendientes={resumenEtq.pendientes.length}
           enCurso={resumenEtq.enCurso.some((e) => e.corriendo)}
           abierto={etqAbierto}
-          onAlternar={() => setEtqAbierto((v) => !v)}
+          onAlternar={() => {
+            setTerminadasAbierta(false)
+            setEtqAbierto((v) => !v)
+          }}
         />
         {!esEncargada && (
           <button type="button" className="boton" onClick={() => setNuevaAbierta(true)} disabled={!flujo.conectado}>
@@ -295,6 +307,7 @@ export function Flujo() {
       <EsperandoFabricacion filas={flujo.datos} habilitado={flujo.conectado} onCambio={flujo.recargar} />
       <LayoutGroup>
         <LineaProceso
+          key={`linea-${remonta}`}
           estaciones={estaciones}
           cargado={flujo.cargado}
           tarjeta={tarjeta}
@@ -302,38 +315,23 @@ export function Flujo() {
         />
         {estacionTerminadas && (
           <CajonTerminadas
+            key={`terminadas-${remonta}`}
             estacion={estacionTerminadas}
             tarjeta={tarjeta}
             abierta={terminadasAbierta}
-            onAlternar={() => setTerminadasAbierta((v) => !v)}
+            onAlternar={() => {
+              setEtqAbierto(false)
+              setTerminadasAbierta((v) => !v)
+            }}
           />
         )}
       </LayoutGroup>
       <CajonEtiquetas
         resumen={resumenEtq}
         abierta={etqAbierto}
-        onAbrirOrden={(clave) => {
-          // una orden que ya salió del flujo no tiene detalle que abrir
-          if (flujo.datos.some((f) => `${f.entidad}:${f.id}` === clave)) setOrdenEtq(clave)
-        }}
+        onAbrirOrden={abrirDesdeEtiquetas}
         onCerrar={cerrarEtq}
       />
-      {filaEtq && (
-        <DetalleFlujo
-          fila={filaEtq}
-          envasados={[]}
-          nombres={nombres}
-          habilitado={flujo.conectado}
-          cargadoEn={cargadoEn}
-          volverA={sinVolver}
-          onAccion={(a) => void accionar(filaEtq, a)}
-          onCambio={() => {
-            etiquetados.recargar()
-            flujo.recargar()
-          }}
-          onCerrar={() => setOrdenEtq(null)}
-        />
-      )}
       <HoyEnPlanta resumen={dia} terminadas={terminadas} tanques={estadosTanque} proyeccion={proyeccion} />
       {editando && (
         <EditarEnvasado
