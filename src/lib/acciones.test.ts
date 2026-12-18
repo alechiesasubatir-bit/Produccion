@@ -410,5 +410,7 @@ describe('asignaciones en espera (047)', () => {
     expect(rpc).toHaveBeenLastCalledWith('quitar_asignacion', { p_empleado: 'e1' })
     await quitarAsignacion({ empleadoId: 'e1', registra: 'E4' })
     expect(rpc).toHaveBeenLastCalledWith('quitar_asignacion', { p_empleado: 'e1', p_registra: 'E4' })
+    await quitarAsignacion({ empleadoId: 'e1', entidad: 'etiquetado' })
+    expect(rpc).toHaveBeenLastCalledWith('quitar_asignacion', { p_empleado: 'e1', p_entidad: 'etiquetado' })
   })
 })

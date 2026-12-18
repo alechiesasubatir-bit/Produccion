@@ -749,7 +749,7 @@ export type Database = {
         Returns: Json
       }
       quitar_asignacion: {
-        Args: { p_empleado: Uuid; p_registra?: Uuid }
+        Args: { p_empleado: Uuid; p_registra?: Uuid; p_entidad?: string }
         Returns: Json
       }
       set_vencimiento: {

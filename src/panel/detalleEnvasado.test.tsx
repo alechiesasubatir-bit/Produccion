@@ -163,7 +163,7 @@ describe.each([
     it('Quitar asignación quita a cada asignada', async () => {
       montar(fila({ asignadas: [ana, rosa] }), modo)
       await clic('Quitar asignación')
-      expect(m.quitarAsignacion.mock.calls.map(([p]) => p)).toEqual([{ empleadoId: 'e6', ...extra }, { empleadoId: 'e7', ...extra }])
+      expect(m.quitarAsignacion.mock.calls.map(([p]) => p)).toEqual([{ empleadoId: 'e6', entidad: 'envasado', ...extra }, { empleadoId: 'e7', entidad: 'envasado', ...extra }])
       expect(onCambio).toHaveBeenCalled()
     })
 
@@ -215,7 +215,7 @@ describe.each([
       montar(fila({ estado: 'activo', operarias: [laura], asignadas: [rosa] }), modo)
       expect(screen.getByText('Espera a: Rosa Gil (en Envasado T-03)')).toHaveClass('chip-espera')
       await clic('Quitar asignación')
-      expect(m.quitarAsignacion.mock.calls.map(([p]) => p)).toEqual([{ empleadoId: 'e7', ...extra }])
+      expect(m.quitarAsignacion.mock.calls.map(([p]) => p)).toEqual([{ empleadoId: 'e7', entidad: 'envasado', ...extra }])
       expect(onCambio).toHaveBeenCalled()
     })
 

@@ -118,7 +118,7 @@ export function useGestionOperarias({
       if (a === 'reanudar' && quienes.length > 0) return terminar(await llamar('reanudar', quienes[0].empleado_id))
       if (a === 'quitarEspera') {
         for (const x of asignadas) {
-          const r = await quitarAsignacion({ empleadoId: x.empleado_id, ...(registra && { registra }) })
+          const r = await quitarAsignacion({ empleadoId: x.empleado_id, entidad: orden.entidad, ...(registra && { registra }) })
           if (!r.ok) return terminar(r)
         }
         return terminar({ ok: true })
@@ -127,9 +127,10 @@ export function useGestionOperarias({
       // también se pueden elegir (quedan en espera), salvo en la DEMO y al reanudar
       const yaEstan = quienes.map((o) => o.empleado_id)
       // Etiquetar se puede a la vez que se envasa (o en otro etiquetado): para el etiquetado nadie está ocupada.
+      // Su espera tampoco mueve la de un envasado/fraccionado (057), que es la única que trae v_flujo.
       const candidatas = (await cargarCandidatas(orden.id))
         .filter((c) => !yaEstan.includes(c.empleado_id))
-        .map((c) => (orden.entidad === 'etiquetado' ? { ...c, ocupadaEn: null } : c))
+        .map((c) => (orden.entidad === 'etiquetado' ? { ...c, ocupadaEn: null, asignadaEn: null } : c))
       const esperan = asignadas.map((x) => x.empleado_id)
       if (a === 'asignar' && orden.estado === 'cola' && asignadas.length > 0 && !modoDemo) {
         // iniciar con las asignadas: solo ellas, las libres marcadas y las ocupadas en gris

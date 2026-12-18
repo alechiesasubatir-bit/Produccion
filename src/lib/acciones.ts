@@ -432,7 +432,8 @@ export async function guardarConsumibles(p: {
   return { ok: true, completados: Number((r as unknown as { completados?: number }).completados ?? 0) }
 }
 
-// Operarias asignadas a una orden en espera (047): una operaria espera en una sola orden; asignarla a otra la mueve.
+// Operarias asignadas a una orden en espera (047): una operaria espera en una sola orden por carril (057: envasado/
+// fraccionado por un lado, etiquetado por otro); asignarla a otra orden del mismo carril la mueve.
 export async function asignarEnEspera(p: {
   entidad: 'envasado' | 'fraccionado' | 'etiquetado'
   id: string
@@ -449,10 +450,16 @@ export async function asignarEnEspera(p: {
   return { ok: true, movidas: (r as unknown as { movidas?: { empleado_id: string; entidad: string; entidad_id: string }[] }).movidas ?? [] }
 }
 
-export async function quitarAsignacion(p: { empleadoId: string; registra?: string }): Promise<Resultado> {
+// `entidad`: la de la orden de la que se la saca; solo se quita la espera de ese carril (057). Sin ella, todas.
+export async function quitarAsignacion(p: {
+  empleadoId: string
+  entidad?: 'envasado' | 'fraccionado' | 'etiquetado'
+  registra?: string
+}): Promise<Resultado> {
   const r = await llamar('quitar_asignacion', {
     p_empleado: p.empleadoId,
     ...(p.registra && { p_registra: p.registra }),
+    ...(p.entidad && { p_entidad: p.entidad }),
   })
   if (r && 'codigo' in r) return r
   return { ok: true }

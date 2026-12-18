@@ -125,6 +125,22 @@ describe('SeccionEtiquetado', () => {
     expect(m.accionPorOperaria).not.toHaveBeenCalled()
   })
 
+  it('la espera de un envasado no se mueve al asignar al etiquetado (057): sin aviso «estaba en espera de…»', async () => {
+    m.cargarCandidatas.mockResolvedValue([{ empleado_id: 'e5', nombre: 'Inés Gil', ocupadaEn: null, asignadaEn: 'Envasado Lavandina 5 L' }])
+    montar([etq()])
+    await clic('Asignar')
+    const d = screen.getByRole('dialog', { name: 'Asignar operarias' })
+    fireEvent.click(within(d).getByRole('checkbox', { name: /Inés Gil/ }))
+    expect(within(d).queryByText(/estaba en espera de/)).not.toBeInTheDocument()
+  })
+
+  it('«Quitar asignación» quita solo la espera de etiquetado (057)', async () => {
+    m.quitarAsignacion.mockResolvedValue({ ok: true })
+    montar([etq({ asignadas: [{ empleado_id: 'e5', nombre: 'Inés Gil', ocupada_en: null }] })])
+    await clic('Quitar asignación')
+    expect(m.quitarAsignacion).toHaveBeenCalledWith({ empleadoId: 'e5', entidad: 'etiquetado' })
+  })
+
   it('activo muestra «Pausar» y «Terminar»; pausar va por una operaria', async () => {
     montar([etq({ estado: 'activo', operarias: [laura] })], encargada)
     expect(screen.getByRole('button', { name: 'Terminar' })).toBeInTheDocument()
