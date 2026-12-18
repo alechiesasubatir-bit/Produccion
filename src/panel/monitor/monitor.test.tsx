@@ -5,14 +5,14 @@ import type { FilaFlujo } from '../../domain/flujo'
 import type { EstadoTanqueFila } from '../../pages/ParedTanques'
 import { Monitor } from './Monitor'
 
-const m = vi.hoisted(() => ({ pausa: null as { id: string; inicio: string } | null, flujo: [] as unknown[], tanques: [] as unknown[], canales: {} as Record<string, string[]>, pallets: [] as unknown[] }))
+const m = vi.hoisted(() => ({ pausa: null as { id: string; inicio: string } | null, flujo: [] as unknown[], tanques: [] as unknown[], canales: {} as Record<string, string[]>, pallets: [] as unknown[], etiquetados: [] as unknown[] }))
 
 vi.mock('../datosPausaGeneral', () => ({ usePausaGeneral: () => m.pausa }))
 vi.mock('../../lib/supabase', () => ({ db: {}, fetchAll: vi.fn() }))
 vi.mock('../../lib/useRealtime', () => ({
   useRealtime: (tabla: string, _cargar: unknown, canales: string[]) => ({
     ...(m.canales[tabla] = canales, {}),
-    datos: tabla === 'v_flujo' ? m.flujo : tabla === 'v_tanque_estado' ? m.tanques : tabla === 'pallets' ? m.pallets : [{ empleado_id: 'E1', nombre: 'Laura Paz' }],
+    datos: tabla === 'v_flujo' ? m.flujo : tabla === 'v_tanque_estado' ? m.tanques : tabla === 'pallets' ? m.pallets : tabla === 'v_etiquetados' ? m.etiquetados : [{ empleado_id: 'E1', nombre: 'Laura Paz' }],
     cargado: true,
     conectado: true,
     enVivo: true,
@@ -188,3 +188,34 @@ describe('Monitor: pallets pendientes (039)', () => {
   })
 })
 
+
+const etq = (over: Record<string, unknown> = {}) => ({
+  id: 'q1', estado: 'activo', origen_entidad: 'envasado', origen_id: 'VM', etiqueta: 'Frente', producto: 'Limpiador Pino', color: null, presentacion: '5 L', lote: '135',
+  cantidad: 100, hecho: 40, inicio: null, fin: null, created_at: '2026-12-18T10:00:00Z', min_efectivos: null, corriendo: true,
+  operarias: [{ empleado_id: 'E1', nombre: 'Laura Paz', desde: '2026-12-18T10:00:00Z' }], asignadas: [], participaciones: [], ...over,
+})
+
+describe('Monitor: franja Etiquetando', () => {
+  afterEach(() => {
+    m.etiquetados = []
+  })
+  it('muestra producto, operarias y avance de cada etiquetado en curso', () => {
+    m.tanques = []
+    m.flujo = []
+    m.etiquetados = [etq(), etq({ id: 'q2', estado: 'cola', producto: 'Cloro' })]
+    montar()
+    const f = screen.getByRole('region', { name: 'Etiquetando' })
+    expect(within(f).getByText('Limpiador Pino · 5 L')).toBeInTheDocument()
+    expect(within(f).getByText('Laura Paz')).toBeInTheDocument()
+    expect(within(f).getByText('40 / 100')).toBeInTheDocument()
+    expect(within(f).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40')
+    expect(within(f).queryByText(/Cloro/)).toBeNull()
+  })
+  it('sin etiquetados en curso no hay franja', () => {
+    m.tanques = []
+    m.flujo = []
+    m.etiquetados = [etq({ estado: 'cola' })]
+    montar()
+    expect(screen.queryByRole('region', { name: 'Etiquetando' })).toBeNull()
+  })
+})

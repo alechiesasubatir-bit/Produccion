@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { accionesPosibles, type Accion, type Entidad } from '../domain/acciones'
+import { progreso, type Etiquetado } from '../domain/etiquetado'
 import { textoEventoOperaria } from '../domain/recorrido'
 import { nivelTanque } from '../domain/tanque'
 import { confirmacionPanel, etiquetaPanel } from '../domain/tareas'
@@ -17,6 +18,7 @@ import { useIniciarFabricacion } from './IniciarFabricacion'
 import { useCancelarFabricacion } from './CancelarFabricacion'
 import { useGestionOperarias } from './GestionOperarias'
 import { EditarEnvasado } from './EditarEnvasado'
+import { cargarEtiquetados } from './datosEtiquetados'
 import { cargarControles, cargarEnvasadosDeFabricacion, cargarFabricacion, cargarParticipaciones, cargarRecorrido, type DatosFabricacion, type EventoRecorrido } from './datosTanque'
 import { useModoPanel } from './modo'
 import { OperariasOrden } from './OperariasOrden'
@@ -190,6 +192,7 @@ export function DetalleTanque({
   const [controlando, setControlando] = useState(false)
   const [editandoEnv, setEditandoEnv] = useState(false)
   const [intento, setIntento] = useState(1)
+  const [etiquetados, setEtiquetados] = useState<Etiquetado[]>([])
   const cerrarControl = useCallback(() => setControlando(false), [])
   const estados = estadosDe(tanque)
   const esEncargada = useModoPanel().modo === 'encargada'
@@ -223,6 +226,28 @@ export function DetalleTanque({
     }
     // estado incluido: al cambiar el tanque por Realtime se recarga el recorrido
   }, [tanque.fabricacion_id, tanque.estado])
+
+  // Etiquetado de los envasados cargados sobre este tanque (suma de todos sus envasados).
+  useEffect(() => {
+    if (!tanque.fabricacion_id) {
+      setEtiquetados([])
+      return
+    }
+    let vigente = true
+    const fab = tanque.fabricacion_id
+    Promise.all([cargarEnvasadosDeFabricacion(fab), cargarEtiquetados()]).then(
+      ([envs, todos]) => {
+        if (!vigente) return
+        const ids = new Set(envs.map((e) => e.id))
+        setEtiquetados(todos.filter((e) => e.origen_entidad === 'envasado' && ids.has(e.origen_id)))
+      },
+      () => {},
+    )
+    return () => {
+      vigente = false
+    }
+  }, [tanque.fabricacion_id, tanque.estado])
+  const etq = progreso(etiquetados)
 
   const hecho = (error: string | null) => {
     setAviso(error)
@@ -274,6 +299,12 @@ export function DetalleTanque({
                 {tanque.litros} {unidadDeProducto(tanque.producto_tipo)}
                 {tanque.litros_restantes !== null && ` · quedan ${tanque.litros_restantes} ${unidadDeProducto(tanque.producto_tipo)}`}
               </dd>
+            </>
+          )}
+          {etq.total > 0 && (
+            <>
+              <dt>Etiquetado</dt>
+              <dd>{`Etiquetado ${etq.hecho} / ${etq.total}`}</dd>
             </>
           )}
           {tanque.inicio && (

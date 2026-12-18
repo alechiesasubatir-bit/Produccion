@@ -67,6 +67,17 @@ const abrir = async () => {
 describe('TarjetaLote', () => {
   beforeEach(() => m.ejecutar.mockReset())
 
+  it('«Etiquetado hecho / total» suma los etiquetados del lote; sin etiquetados no hay línea', () => {
+    const e = (id: string, hecho: number, cantidad: number, estado = 'activo') => ({ id, estado, hecho, cantidad }) as never
+    armar([env({}), env({})], { etiquetados: [e('a', 10, 50), e('b', 5, 20), e('c', 99, 99, 'cancelado')] })
+    expect(screen.getByText('Etiquetado 15 / 70')).toBeInTheDocument()
+  })
+
+  it('sin etiquetados no muestra la línea', () => {
+    armar([env({}), env({})])
+    expect(screen.queryByText(/^Etiquetado /)).toBeNull()
+  })
+
   it('título del lote y una línea por presentación con su estado', () => {
     armar([
       env({ estado: 'activo', operarias: [{ empleado_id: 'O1', nombre: 'Rosa' }] as never }),

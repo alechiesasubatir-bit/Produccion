@@ -45,7 +45,9 @@ vi.mock('./datosTanque', () => ({
   cargarMpPorOperaria: () => Promise.resolve(new Map()),
   cargarCantidadOrden: () => Promise.resolve(null),
   cargarControles: () => Promise.resolve(m2.controles),
+  cargarEnvasadosDeFabricacion: () => Promise.resolve([]),
 }))
+vi.mock('./datosEtiquetados', () => ({ cargarEtiquetados: () => Promise.resolve([]) }))
 vi.mock('./TablaMp', () => ({
   TablaMp: (p: { fabricacionId: string; estado?: string | null; plegable?: boolean }) => (
     <p>{`mp de ${p.fabricacionId} (${p.estado ?? '-'})${p.plegable ? ' plegable' : ''}`}</p>

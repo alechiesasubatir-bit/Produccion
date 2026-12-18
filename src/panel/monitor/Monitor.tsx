@@ -2,11 +2,15 @@ import { LayoutGroup, MotionConfig } from 'motion/react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { agruparFlujo, agruparFlujoPorLote, kpisFlujo, type FilaFlujo } from '../../domain/flujo'
+import { claveOrigen, pendiente, porOrigen, resumenEtiquetas } from '../../domain/etiquetado'
+import { hoyMontevideo } from '../../domain/historial'
 import { resumenDia } from '../../domain/flujoDia'
 import { estacionesDe, tanqueParaEnvasar } from '../../domain/linea'
 import { ahoraPlanta, horaMontevideo } from '../../lib/hora'
 import { useRealtime } from '../../lib/useRealtime'
 import { cargarFlujo, cargarOperarias } from '../datosFlujo'
+import { cargarEtiquetados } from '../datosEtiquetados'
+import { FranjaEtiquetando } from './FranjaEtiquetando'
 import { usePausaGeneral } from '../datosPausaGeneral'
 import { FranjaPausa } from '../PausaGeneral'
 import { KpisFlujo } from '../KpisFlujo'
@@ -41,8 +45,13 @@ export function Monitor({ salir }: { salir: string }) {
     for (const f of flujo.datos) if (f.entidad === 'envasado' && f.fabricacion_id) m.set(f.fabricacion_id, [...(m.get(f.fabricacion_id) ?? []), f])
     return m
   }, [flujo.datos])
-  const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(enLinea), [enLinea])
-  const sueltas = useMemo(() => agruparFlujo(enLinea), [enLinea])
+  // Etiquetados: el envasado terminado sigue en su columna mientras falte etiquetar, y la franja «Etiquetando».
+  const etiquetados = useRealtime('v_etiquetados', cargarEtiquetados, ['etiquetados', 'participaciones', 'asignaciones'])
+  const etiquetadosDe = useMemo(() => porOrigen(etiquetados.datos), [etiquetados.datos])
+  const conEtiquetadoPendiente = useMemo(() => new Set(etiquetados.datos.filter(pendiente).map(claveOrigen)), [etiquetados.datos])
+  const enCursoEtq = useMemo(() => resumenEtiquetas(etiquetados.datos, hoyMontevideo(new Date(ahoraPlanta()))).enCurso, [etiquetados.datos])
+  const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(enLinea, conEtiquetadoPendiente), [enLinea, conEtiquetadoPendiente])
+  const sueltas = useMemo(() => agruparFlujo(enLinea, conEtiquetadoPendiente), [enLinea, conEtiquetadoPendiente])
   // pallets sin retirar (039): unidades pendientes por orden
   const pallets = useRealtime<Pallet>('pallets', palletsPendientes, ['pallets'])
   const palletsPorOrden = useMemo(() => pendientesPorOrden(pallets.datos), [pallets.datos])
@@ -86,6 +95,7 @@ export function Monitor({ salir }: { salir: string }) {
           </div>
         </header>
         {pausa && <FranjaPausa pausa={pausa} />}
+        <FranjaEtiquetando etiquetados={enCursoEtq} />
 
         <LayoutGroup>
           <LineaProceso
@@ -122,6 +132,7 @@ export function Monitor({ salir }: { salir: string }) {
                     soloLectura
                     onAccion={sinAccion}
                     palletUnidades={lote.miembros.reduce((a, m) => a + (palletsPorOrden.get(m.id) ?? 0), 0)}
+                    etiquetados={lote.miembros.flatMap((m) => etiquetadosDe.get(claveOrigen({ origen_entidad: m.entidad, origen_id: m.id })) ?? [])}
                   />
                 )
               return (

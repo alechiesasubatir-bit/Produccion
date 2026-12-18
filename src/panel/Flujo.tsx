@@ -207,6 +207,7 @@ export function Flujo() {
         onEditar={esEncargada ? undefined : (m) => setEditando(m.id)}
         onBorrarExcedidos={exceso ? () => void borrarExcedidos(exceso) : undefined}
         palletUnidades={l.miembros.reduce((a, m) => a + (palletsPorOrden.get(m.id) ?? 0), 0)}
+        etiquetados={l.miembros.flatMap((m) => etiquetadosDe.get(claveOrigen({ origen_entidad: m.entidad, origen_id: m.id })) ?? [])}
         abierto={loteAbierto?.clave === l.clave ? loteAbierto : null}
         onAbierto={(a) => setLoteAbierto(a ? { clave: l.clave, ...a } : undefined)}
       />

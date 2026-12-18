@@ -3,6 +3,7 @@ import { tituloOrden } from '../domain/sobranteMerma'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Accion } from '../domain/acciones'
 import type { ExcesoGranel } from '../domain/alertas'
+import { progreso, type Etiquetado } from '../domain/etiquetado'
 import type { FilaFlujo, Lote } from '../domain/flujo'
 import { tituloTarea } from '../domain/tareas'
 import { unidadDeProducto } from '../domain/unidades'
@@ -87,6 +88,7 @@ export function TarjetaLote({
   onBorrarExcedidos,
   abierto: abiertoExterno,
   palletUnidades = 0,
+  etiquetados = [],
   onAbierto,
 }: {
   lote: Lote
@@ -113,6 +115,8 @@ export function TarjetaLote({
   onAbierto?: (a: LoteAbierto | null) => void
   /** Unidades en pallets pendientes de los miembros (039). */
   palletUnidades?: number
+  /** Etiquetados de todas las órdenes del lote: «Etiquetado hecho / total» (sin línea si no hay). */
+  etiquetados?: Etiquetado[]
 }) {
   const [propio, setPropio] = useState<LoteAbierto | null>(abrirAlMontar ? { miembro: null } : null)
   const estado = onAbierto ? (abiertoExterno ?? null) : propio
@@ -132,6 +136,7 @@ export function TarjetaLote({
   const setMiembro = (m: FilaFlujo | null) => setEstado(m ? { miembro: m.id } : { miembro: null })
   const operarias = [...new Set(miembros.flatMap((m) => (m.estado === 'finalizado' ? [] : nombresOperarias(m, nombres))))]
   const unidad = unidadDeProducto(representante.producto_tipo)
+  const etq = progreso(etiquetados)
 
   const cuerpo = (
     <>
@@ -155,6 +160,7 @@ export function TarjetaLote({
           </li>
         ))}
       </ul>
+      {etq.total > 0 && <span className="tl-etiquetado mono">{`Etiquetado ${etq.hecho} / ${etq.total}`}</span>}
       {operarias.length > 0 && (
         <span className="tf-operarias" title={operarias.join(' · ')}>
           {operarias.join(' · ')}

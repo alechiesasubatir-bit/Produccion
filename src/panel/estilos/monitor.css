@@ -213,3 +213,61 @@
   color: var(--tinta-2);
   font-size: 0.85em;
 }
+
+/* Franja «Etiquetando»: lo que se etiqueta ahora, en letra de TV */
+.monitor:has(> .monitor-etiquetando) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+.monitor:has(> .franja-pausa):has(> .monitor-etiquetando) {
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+}
+
+.monitor-etiquetando {
+  display: flex;
+  align-items: center;
+  gap: 2vw;
+  padding: 0.8vh 1vw;
+  border: 2px solid var(--tinta);
+  border-radius: var(--radio-chico);
+}
+
+.monitor-etiquetando ul {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0.8vh 2.4vw;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.me-titulo {
+  margin: 0;
+  font-size: 1.5em;
+}
+
+.me-item {
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  font-size: 1.3em;
+}
+
+.me-producto {
+  font-weight: 700;
+}
+
+.me-barra {
+  width: 12vw;
+  height: 1.2vh;
+  overflow: hidden;
+  border-radius: 1vh;
+  background: var(--apagado);
+}
+
+.me-barra i {
+  display: block;
+  height: 100%;
+  background: var(--espectro-verde);
+}

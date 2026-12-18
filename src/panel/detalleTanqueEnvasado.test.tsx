@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   cargarCandidatas: vi.fn(),
   participaciones: [] as unknown[],
   envasadosFab: [] as unknown[],
+  etiquetados: [] as unknown[],
 }))
 
 vi.mock('../lib/supabase', () => ({ db: {}, supabase: {}, fetchAll: vi.fn() }))
@@ -25,6 +26,7 @@ vi.mock('./datosTanque', () => ({
   cargarControles: () => Promise.resolve([]),
   cargarEnvasadosDeFabricacion: () => Promise.resolve(m.envasadosFab),
 }))
+vi.mock('./datosEtiquetados', () => ({ cargarEtiquetados: () => Promise.resolve(m.etiquetados) }))
 vi.mock('../lib/useRealtime', () => ({ useCambios: () => {}, useRealtime: vi.fn() }))
 vi.mock('./QrTanque', () => ({ QrTanque: () => null }))
 vi.mock('./TablaMp', () => ({ TablaMp: () => null }))
@@ -193,5 +195,26 @@ describe('DetalleTanque: cancelar una fabricación', () => {
     await clic('¿Seguro?')
     await clic('Sí, cancelar también el envasado')
     expect(screen.getByRole('alert')).toHaveTextContent('no estos envasados — Lavandina · 100 × 1 L: Ya no se puede cancelar.')
+  })
+})
+
+describe('DetalleTanque: etiquetado', () => {
+  beforeEach(() => {
+    m.participaciones = []
+    m.envasadosFab = [{ id: 'v1' }, { id: 'v2' }]
+  })
+  it('muestra «Etiquetado hecho / total» sumando los envasados del tanque', async () => {
+    m.etiquetados = [
+      { origen_entidad: 'envasado', origen_id: 'v1', estado: 'activo', hecho: 10, cantidad: 40 },
+      { origen_entidad: 'envasado', origen_id: 'v2', estado: 'cola', hecho: 0, cantidad: 20 },
+      { origen_entidad: 'envasado', origen_id: 'otro', estado: 'cola', hecho: 0, cantidad: 500 },
+    ]
+    await act(async () => void montar('envasando'))
+    expect(screen.getByText('Etiquetado 10 / 60')).toBeInTheDocument()
+  })
+  it('sin etiquetados no hay línea', async () => {
+    m.etiquetados = []
+    await act(async () => void montar('envasando'))
+    expect(screen.queryByText(/^Etiquetado \d/)).toBeNull()
   })
 })
