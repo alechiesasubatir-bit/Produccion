@@ -96,6 +96,7 @@ export type DatosControl = {
   observaciones?: string | null
   resultado: string | null
   firmante?: string | null
+  vencimiento?: string | null
 }
 // Materia prima de la fórmula (checklist de la tablet), como produccion.fabricacion_mp.
 type Mp = {
@@ -1089,6 +1090,11 @@ export function crearSimulador(opts: {
     controles.push(c)
     f.controlEn = null
     if (d.resultado === 'aprobado') {
+      // 051: la fecha cargada al liberar (el motor de la DEMO aprueba sin fecha: no replica el bloqueo)
+      if (!f.vencimiento && d.vencimiento) {
+        evento('fabricacion', f.id, 'editar', null, { vencimiento: { antes: null, despues: d.vencimiento } }, ENCARGADA.id)
+        f.vencimiento = d.vencimiento
+      }
       f.estado = 'para_envasar'
     } else {
       f.estado = 'fabricando'

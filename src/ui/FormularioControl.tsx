@@ -3,6 +3,8 @@ import { FORM_CONTROL_VACIO, hayNoOk, validarControl, type FormControl } from '.
 import type { Resultado } from '../lib/acciones'
 import './FormularioControl.css'
 
+export const FALTA_VENCIMIENTO = 'Cargá la fecha de vencimiento para aprobar.'
+
 type Accion = 'aprobar' | 'rechazar' | 'enviar'
 
 function MensajeError({ id, texto }: { id: string; texto?: string }) {
@@ -101,11 +103,13 @@ function Numero({
 // Tilde general «lleva parámetros»; con él, cada valor es opcional (para cualquier producto, 028).
 // Quien no firma (la fabricante en la tablet; en el panel, quien no tiene firma) solo envía (`onEnviar`);
 // aprueban o rechazan las personas habilitadas (037, 040).
+// `pideVencimiento`: la fabricación no tiene fecha; aprobar la exige y la pasa a `onAprobar` (051).
 export function FormularioControl({
   intento,
   producto,
   inicial,
   aviso,
+  pideVencimiento = false,
   onAprobar,
   onRechazar,
   onEnviar,
@@ -116,12 +120,14 @@ export function FormularioControl({
   /** Valores con los que arranca (lo que ya envió la fabricante). */
   inicial?: FormControl
   aviso?: string
-  onAprobar?: (f: FormControl) => Promise<Resultado>
+  pideVencimiento?: boolean
+  onAprobar?: (f: FormControl, vencimiento?: string) => Promise<Resultado>
   onRechazar?: (f: FormControl) => Promise<Resultado>
   onEnviar?: (f: FormControl) => Promise<Resultado>
   onCancelar: () => void
 }) {
   const [f, setF] = useState<FormControl>(inicial ?? FORM_CONTROL_VACIO)
+  const [vencimiento, setVencimiento] = useState('')
   // Última acción intentada: rechazar exige un motivo, aprobar no.
   const [intentado, setIntentado] = useState<Accion | null>(null)
   const [confirmando, setConfirmando] = useState<Accion | null>(null)
@@ -146,7 +152,10 @@ export function FormularioControl({
     }
   }, [confirmando])
 
-  const validar = (accion: Accion) => validarControl(f, accion === 'rechazar' ? 'rechazado' : 'aprobado')
+  const validar = (accion: Accion): Partial<Record<keyof FormControl | 'vencimiento', string>> => {
+    const e = validarControl(f, accion === 'rechazar' ? 'rechazado' : 'aprobado')
+    return accion === 'aprobar' && pideVencimiento && !vencimiento ? { ...e, vencimiento: FALTA_VENCIMIENTO } : e
+  }
   const errores = intentado ? validar(intentado) : {}
   const alertaTexto = errorServidor ?? (bloqueado && Object.keys(errores).length > 0 ? 'Revisá los campos marcados.' : null)
   const set = <K extends keyof FormControl>(k: K, v: FormControl[K]) => setF((x) => ({ ...x, [k]: v }))
@@ -169,7 +178,7 @@ export function FormularioControl({
     try {
       const hacer = confirmando === 'aprobar' ? onAprobar : confirmando === 'rechazar' ? onRechazar : onEnviar
       if (!hacer) return
-      const r = await hacer(f)
+      const r = confirmando === 'aprobar' && pideVencimiento ? await onAprobar!(f, vencimiento) : await hacer(f)
       if (!r.ok) {
         setErrorServidor(r.texto)
         setConfirmando(null)
@@ -192,6 +201,24 @@ export function FormularioControl({
 
       {confirmando === null ? (
         <>
+          {pideVencimiento && (
+            <div className="fc-campo">
+              <label className="fc-etiqueta" htmlFor="fc-vencimiento">
+                Fecha de vencimiento
+              </label>
+              <p className="fc-ayuda">Esta fabricación no tiene fecha de vencimiento: cargala para aprobar.</p>
+              <input
+                id="fc-vencimiento"
+                className="fc-input"
+                type="date"
+                value={vencimiento}
+                onChange={(e) => setVencimiento(e.target.value)}
+                {...desc('fc-vencimiento-error', errores.vencimiento)}
+              />
+              <MensajeError id="fc-vencimiento-error" texto={errores.vencimiento} />
+            </div>
+          )}
+
           <label className="fc-tilde">
             <input type="checkbox" checked={f.conParametros} onChange={(e) => set('conParametros', e.target.checked)} />
             Lleva parámetros
@@ -308,6 +335,9 @@ export function FormularioControl({
           ) : confirmando === 'aprobar' ? (
             <>
               <p className="fc-confirmar">¿Aprobar la liberación? El tanque queda listo para envasar.</p>
+              {pideVencimiento && vencimiento && (
+                <p className="fc-confirmar">Vence el {vencimiento.split('-').reverse().join('/')}.</p>
+              )}
               {f.conParametros && hayNoOk(f) && <p className="fc-confirmar">Hay puntos No OK. ¿Aprobar igual?</p>}
             </>
           ) : (

@@ -82,6 +82,7 @@ vi.mock('./datosTanque', () => ({
   cargarMpPorOperaria: () => Promise.resolve(new Map()),
   cargarCantidadOrden: () => Promise.resolve(null),
   cargarControles: () => Promise.resolve([]),
+  cargarFabricacion: () => Promise.resolve({ lote: 'L1', vencimiento: '2028-12-31' }),
 }))
 
 let n = 0

@@ -747,6 +747,7 @@ export type Database = {
           p_registra?: Uuid
           p_viscosidad?: number | null
           p_con_parametros?: boolean
+          p_vencimiento?: string
         }
         Returns: Json
       }

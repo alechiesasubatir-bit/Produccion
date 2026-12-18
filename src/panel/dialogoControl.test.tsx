@@ -3,10 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DialogoControl } from './DialogoControl'
 import { ModoPanelProvider } from './modo'
 
-const m = vi.hoisted(() => ({ registrarControl: vi.fn(), enviarParametros: vi.fn(), miFirma: vi.fn(), enviados: vi.fn() }))
+const m = vi.hoisted(() => ({ registrarControl: vi.fn(), enviarParametros: vi.fn(), miFirma: vi.fn(), enviados: vi.fn(), fab: vi.fn() }))
 vi.mock('../lib/supabase', () => ({ db: {}, supabase: {} }))
 vi.mock('../lib/acciones', () => ({ registrarControl: m.registrarControl, enviarParametros: m.enviarParametros }))
 vi.mock('./datosFirmas', () => ({ miFirma: m.miFirma, parametrosEnviadosDe: m.enviados }))
+vi.mock('./datosTanque', () => ({ cargarFabricacion: m.fab }))
 
 const enviado = {
   fabricacion_id: 'F1', con_parametros: true, ph: 7.5, densidad: 1.02, viscosidad: null, perfume_ok: true, perfume_comentario: null,
@@ -23,6 +24,7 @@ describe('DialogoControl (liberación con firma, 037)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     m.enviados.mockResolvedValue(enviado)
+    m.fab.mockResolvedValue({ lote: 'L1', vencimiento: '2028-12-31' })
     m.registrarControl.mockResolvedValue({ ok: true, intento: 1 })
     m.enviarParametros.mockResolvedValue({ ok: true })
   })
@@ -72,5 +74,48 @@ describe('DialogoControl (liberación con firma, 037)', () => {
     await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Enviar a liberación' })))
     await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Sí, enviar' })))
     expect(m.enviarParametros).toHaveBeenCalledWith(expect.objectContaining({ empleadoId: 'E4' }))
+  })
+
+  it('ya con vencimiento no lo pide ni lo manda', async () => {
+    m.miFirma.mockResolvedValue({ id: 'S1', nombre: 'Ana Admin' })
+    await act(async () => montar())
+    const d = screen.getByRole('dialog', { name: 'Parámetros de liberación' })
+    expect(within(d).queryByLabelText('Fecha de vencimiento')).toBeNull()
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Aprobar' })))
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Sí, aprobar' })))
+    expect(m.registrarControl.mock.calls[0][0]).not.toHaveProperty('vencimiento')
+  })
+
+  it('sin vencimiento no aprueba hasta cargar la fecha, y la manda con la aprobación (051)', async () => {
+    m.fab.mockResolvedValue({ lote: 'L1', vencimiento: null })
+    m.miFirma.mockResolvedValue({ id: 'S1', nombre: 'Ana Admin' })
+    await act(async () => montar())
+    const d = screen.getByRole('dialog', { name: 'Parámetros de liberación' })
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Aprobar' })))
+    expect(within(d).getByText('Cargá la fecha de vencimiento para aprobar.')).toBeInTheDocument()
+    expect(within(d).queryByRole('button', { name: 'Sí, aprobar' })).toBeNull()
+    await act(async () => fireEvent.change(within(d).getByLabelText('Fecha de vencimiento'), { target: { value: '2028-06-30' } }))
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Aprobar' })))
+    expect(within(d).getByText('Vence el 30/06/2028.')).toBeInTheDocument()
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Sí, aprobar' })))
+    expect(m.registrarControl).toHaveBeenCalledWith(expect.objectContaining({ resultado: 'aprobado', vencimiento: '2028-06-30' }))
+  })
+
+  it('sin vencimiento se puede rechazar igual', async () => {
+    m.fab.mockResolvedValue({ lote: 'L1', vencimiento: null })
+    m.miFirma.mockResolvedValue({ id: 'S1', nombre: 'Ana Admin' })
+    await act(async () => montar())
+    const d = screen.getByRole('dialog', { name: 'Parámetros de liberación' })
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Rechazar' })))
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Sí, rechazar' })))
+    expect(m.registrarControl).toHaveBeenCalledWith(expect.objectContaining({ resultado: 'rechazado' }))
+    expect(m.registrarControl.mock.calls[0][0]).not.toHaveProperty('vencimiento')
+  })
+
+  it('sin firma no pide la fecha (solo envía los parámetros)', async () => {
+    m.fab.mockResolvedValue({ lote: 'L1', vencimiento: null })
+    m.miFirma.mockResolvedValue(null)
+    await act(async () => montar())
+    expect(screen.queryByLabelText('Fecha de vencimiento')).toBeNull()
   })
 })

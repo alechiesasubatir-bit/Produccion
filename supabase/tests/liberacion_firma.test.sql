@@ -1,6 +1,6 @@
 -- Ejecutar: begin; + _fixtures.sql + este archivo (execute_sql no soporta \i).
 -- Liberación por personas habilitadas con firma (037).
-insert into _tap (l) select plan(40);
+insert into _tap (l) select plan(44);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop
     execute format('grant all on pg_temp.%I to public', r.relname);
@@ -50,9 +50,18 @@ insert into _tap (l) select is((produccion.guardar_firma('00000000-0000-0000-000
   true, 'el panel carga la firma de un administrador');
 insert into _tap (l) select is((produccion.guardar_firma(null, '00000000-0000-0000-0000-0000000000e4', 'Marta Sol', '00000000-0000-0000-0000-0000000000e4/1.png')->>'ok')::boolean,
   true, 'y la de una encargada');
-insert into _tap (l) select is((produccion.registrar_control('00000000-0000-0000-0000-0000000037b1', 7.5, 1.03, true, null, true, null, null, 'aprobado')->>'ok')::boolean,
-  true, 'con firma, el panel aprueba');
+-- 051: sin fecha de vencimiento no se aprueba; se carga en la misma liberación
+insert into _tap (l) select is(produccion.registrar_control('00000000-0000-0000-0000-0000000037b1', 7.5, 1.03, true, null, true, null, null, 'aprobado')->>'codigo',
+  'VENCIMIENTO_FALTA', 'sin vencimiento no se aprueba');
+insert into _tap (l) select is((select estado from produccion.fabricaciones where id = '00000000-0000-0000-0000-0000000037b1'), 'en_control', 'sigue en control');
+insert into _tap (l) select is((produccion.registrar_control('00000000-0000-0000-0000-0000000037b1', 7.5, 1.03, true, null, true, null, null, 'aprobado',
+  null, null, true, null, '2028-12-31')->>'ok')::boolean,
+  true, 'con firma y vencimiento, el panel aprueba');
 reset role;
+insert into _tap (l) select is((select vencimiento from produccion.fabricaciones where id = '00000000-0000-0000-0000-0000000037b1'), '2028-12-31'::date,
+  'guarda el vencimiento cargado al liberar');
+insert into _tap (l) select is((select datos->'vencimiento'->>'despues' from produccion.eventos
+  where entidad_id = '00000000-0000-0000-0000-0000000037b1' and accion = 'editar' and datos ? 'vencimiento'), '2028-12-31', 'y queda en el recorrido');
 insert into _tap (l) select is((select estado from produccion.fabricaciones where id = '00000000-0000-0000-0000-0000000037b1'), 'para_envasar', 'queda para envasar');
 insert into _tap (l) select is((select firma_archivo || ' / ' || firmado_nombre from produccion.controles where fabricacion_id = '00000000-0000-0000-0000-0000000037b1'),
   '00000000-0000-0000-0000-0000000000a1/1.png / Ana Admin', 'el control guarda la firma y el nombre');

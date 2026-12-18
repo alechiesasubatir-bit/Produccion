@@ -173,6 +173,8 @@ export async function registrarControl(p: {
   observaciones: string
   resultado: 'aprobado' | 'rechazado'
   registra?: string
+  /** YYYY-MM-DD. Aprobar sin fecha de vencimiento previa la exige (051); se guarda con la aprobación. */
+  vencimiento?: string
 }): Promise<Resultado<{ intento: number }>> {
   const r = await llamar('registrar_control', {
     p_fab_id: p.fabricacionId,
@@ -187,6 +189,7 @@ export async function registrarControl(p: {
     p_viscosidad: p.viscosidad,
     p_con_parametros: p.conParametros,
     ...(p.registra && { p_registra: p.registra }),
+    ...(p.vencimiento && { p_vencimiento: p.vencimiento }),
   })
   if (r && 'codigo' in r) return r
   return { ok: true, intento: Number((r as { intento?: number } | null)?.intento ?? 0) }
