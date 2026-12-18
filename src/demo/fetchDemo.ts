@@ -1,6 +1,6 @@
 // `fetch` falso para el cliente de Supabase en la DEMO: responde el mismo contrato HTTP de PostgREST
 // (y de rpc) a partir del simulador en memoria. Ninguna request sale del navegador.
-import type { Accion, Entidad } from '../domain/acciones'
+import type { Accion, Entidad, EntidadAccion } from '../domain/acciones'
 import type { CantidadDeclarada, Fila, Simulador } from './simulador'
 
 const JSON_H = { 'Content-Type': 'application/json' }
@@ -77,7 +77,7 @@ export function crearFetchDemo(sim: Simulador, onCambio: () => void): typeof fet
       let r: { ok: boolean } | null = null
       if (ruta === 'rpc/accion') {
         r = sim.accion(
-          args.p_entidad as Entidad,
+          args.p_entidad as EntidadAccion,
           String(args.p_id),
           args.p_accion as Accion,
           texto('p_empleado_id'),

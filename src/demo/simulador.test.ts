@@ -791,7 +791,10 @@ describe('simulador de la demo', () => {
     it('el modo autónomo no actúa mientras hay pausa', () => {
       const s = crearSimulador({ inicio: INICIO, semilla: 5 })
       type Orden = FilaFlujo & { operarias: { empleado_id: string }[] }
-      const enMarcha = (flujo(s) as Orden[]).filter((o) => ['fabricando', 'activo', 'pausada', 'pausado'].includes(o.estado))
+      // los etiquetados en marcha también piden su cantidad (vienen de v_etiquetados)
+      const etiquetados = (s.consultar('v_etiquetados') as { id: string; estado: string; operarias: { empleado_id: string }[] }[])
+        .map((e) => ({ ...e, entidad: 'etiquetado' }) as unknown as Orden)
+      const enMarcha = [...(flujo(s) as Orden[]), ...etiquetados].filter((o) => ['fabricando', 'activo', 'pausada', 'pausado'].includes(o.estado))
       const lista = enMarcha
         .filter((o) => o.entidad !== 'fabricacion')
         .flatMap((o) => o.operarias.map((op) => ({ entidad: o.entidad, entidad_id: o.id, empleado_id: op.empleado_id, cantidad: 5, unidad: 'u' })))
@@ -956,5 +959,98 @@ describe('vida útil en la demo', () => {
       s.accion('fabricacion', fab, 'pausar', 'do1', null, 'do13')
       expect((s.consultar('v_historial') as H[]).find((h) => h.id === fab)?.registro).toBe('Jimena Vega')
     })
+  })
+})
+
+describe('etiquetados en la demo', () => {
+  type Etq = {
+    id: string; estado: string; origen_entidad: string; origen_id: string; etiqueta: string; producto: string | null
+    presentacion: string | null; lote: string | null; cantidad: number; hecho: number; corriendo: boolean; fin: string | null
+    operarias: { empleado_id: string }[]; asignadas: unknown[]; participaciones: { empleado_id: string; cantidad: number | null; hasta: string | null }[]
+  }
+  const etqs = (s: ReturnType<typeof crearSimulador>) => s.consultar('v_etiquetados') as Etq[]
+  // Granel de stock en un tanque (para envasar) y un envasado de 500 mL con etiqueta.
+  function conEnvasado(etiqueta: string | null = 'det1', cantidad = 50) {
+    const s = crearSimulador({ inicio: INICIO, semilla: 5, calentar: 0, autonomo: false })
+    const r = s.crearGranelStock({ tanque_id: 'dt1', producto_id: 'dp15', litros: 500, lote: 'S-77' })
+    if (!r.ok) throw new Error('granel')
+    const env = s.insertar('envasados', { fabricacion_id: r.id, presentacion_id: 'dr1', cantidad, etiqueta_id: etiqueta })!
+    return { s, env }
+  }
+
+  it('un envasado con etiqueta genera su etiquetado en cola; sin etiqueta, no', () => {
+    const { s, env } = conEnvasado()
+    expect(etqs(s)).toHaveLength(1)
+    expect(etqs(s)[0]).toMatchObject({
+      estado: 'cola', origen_entidad: 'envasado', origen_id: env, etiqueta: 'Etiqueta Demo A', producto: 'Limpiador Prueba (Granel)',
+      presentacion: '500mL', lote: 'S-77', cantidad: 50, hecho: 0, corriendo: false, operarias: [], asignadas: [], participaciones: [],
+    })
+    expect(etqs(conEnvasado(null).s)).toEqual([])
+    // fraccionado con etiqueta: su lote y su descripción
+    const f = s.crearFraccionadoDocumento({ producto_id: null, presentacion_id: null, cantidad: 30, lote: 'FX-1', codigo: null, descripcion: 'Polvo X', etiqueta_id: 'det2' }, [])
+    expect(f.ok).toBe(true)
+    expect(etqs(s).find((e) => e.origen_entidad === 'fraccionado')).toMatchObject({ etiqueta: 'Etiqueta Demo B', lote: 'FX-1', producto: 'Polvo X', presentacion: null, cantidad: 30 })
+  })
+
+  it('accion etiquetado: iniciar lo pasa a activo; la operaria puede estar a la vez en un envasado activo; salir y finalizar suman hecho', () => {
+    const { s, env } = conEnvasado()
+    const id = etqs(s)[0].id
+    expect(s.accion('etiquetado', id, 'iniciar')).toMatchObject({ ok: false, codigo: 'OPERARIA_REQUERIDA' })
+    expect(s.accion('envasado', env, 'iniciar', 'do5').ok).toBe(true)
+    expect(s.accion('etiquetado', id, 'iniciar', 'do5')).toMatchObject({ ok: true })
+    expect(etqs(s)[0]).toMatchObject({ estado: 'activo', corriendo: true, operarias: [{ empleado_id: 'do5' }] })
+    expect(s.accion('etiquetado', id, 'sumarse', 'do6').ok).toBe(true)
+    expect(s.accion('etiquetado', id, 'salir', 'do6', [{ empleado_id: 'do6', cantidad: 5, unidad: 'L' }])).toMatchObject({ ok: false, codigo: 'CANTIDAD_REQUERIDA' })
+    expect(s.accion('etiquetado', id, 'salir', 'do6', [{ empleado_id: 'do6', cantidad: 5, unidad: 'u' }]).ok).toBe(true)
+    expect(etqs(s)[0].hecho).toBe(5)
+    expect(s.accion('etiquetado', id, 'pausar', 'do5').ok).toBe(true)
+    expect(etqs(s)[0].estado).toBe('pausado')
+    expect(s.accion('etiquetado', id, 'reanudar', 'do5').ok).toBe(true)
+    expect(s.accion('etiquetado', id, 'finalizar', 'do5', [{ empleado_id: 'do5', cantidad: 45, unidad: 'u' }]).ok).toBe(true)
+    expect(etqs(s)[0]).toMatchObject({ estado: 'finalizado', hecho: 50, operarias: [] })
+    expect(etqs(s)[0].fin).not.toBeNull()
+    expect(etqs(s)[0].participaciones).toHaveLength(2)
+    // el envasado sigue en lo suyo
+    expect(flujo(s).find((f) => f.id === env)?.estado).toBe('activo')
+    // terminado hace más de 2 días ya no está
+    s.avanzar(2 * 24 * 60 + 1)
+    expect(etqs(s)).toEqual([])
+  })
+
+  it('sigue a su orden: la cantidad cambia en cola y al cancelar el origen se cancela; en marcha no se toca', () => {
+    const { s, env } = conEnvasado()
+    expect(s.editarEnvasado(env, { cantidad: 80 })).toEqual({ ok: true })
+    expect(etqs(s)[0].cantidad).toBe(80)
+    expect(s.accion('envasado', env, 'cancelar').ok).toBe(true)
+    expect(etqs(s)).toEqual([])
+    const b = conEnvasado()
+    const id = etqs(b.s)[0].id
+    expect(b.s.accion('etiquetado', id, 'iniciar', 'do7').ok).toBe(true)
+    b.s.accion('envasado', b.env, 'cancelar')
+    expect(etqs(b.s)[0]).toMatchObject({ id, estado: 'activo' })
+  })
+
+  it('pausa general pausa el etiquetado (pide su cantidad en u) y el arranque lo reanuda', () => {
+    const { s } = conEnvasado()
+    const id = etqs(s)[0].id
+    s.accion('etiquetado', id, 'iniciar', 'do8')
+    expect(s.pausaGeneral([])).toMatchObject({ ok: false, codigo: 'CANTIDAD_REQUERIDA' })
+    const r = s.pausaGeneral([{ entidad: 'etiquetado', entidad_id: id, empleado_id: 'do8', cantidad: 12, unidad: 'u' }])
+    expect(r).toMatchObject({ ok: true, ordenes: 1 })
+    expect(etqs(s)[0]).toMatchObject({ estado: 'pausado', hecho: 12, operarias: [] })
+    expect(s.arranqueGeneral([{ entidad: 'etiquetado', entidad_id: id, empleados: ['do8'] }])).toMatchObject({ ok: true, reanudadas: 1 })
+    expect(etqs(s)[0]).toMatchObject({ estado: 'activo', operarias: [{ empleado_id: 'do8' }] })
+  })
+
+  it('sola, la planta etiqueta: con el tiempo hay etiquetados abiertos y terminados (misma semilla, mismo resultado)', () => {
+    const a = crearSimulador({ inicio: INICIO, semilla: 9 })
+    const b = crearSimulador({ inicio: INICIO, semilla: 9 })
+    a.avanzar(8 * 60)
+    b.avanzar(8 * 60)
+    const fin = etqs(a).find((e) => e.estado === 'finalizado')
+    expect(fin).toBeDefined()
+    expect(fin!.hecho).toBe(fin!.cantidad)
+    expect(etqs(a).some((e) => e.estado !== 'finalizado')).toBe(true)
+    expect(etqs(a)).toEqual(etqs(b))
   })
 })

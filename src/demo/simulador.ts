@@ -3,13 +3,14 @@
 // real las muestre sin cambios. Las transiciones son las del dominio (accionesPosibles).
 import { azarCon } from './azar'
 import { generarHistorico } from './historico'
-import { accionesPosibles, type Accion, type Entidad } from '../domain/acciones'
+import { accionesPosibles, type Accion, type Entidad, type EntidadAccion } from '../domain/acciones'
 import type { CodigoError } from '../lib/errores'
 import {
   LITROS_ENV_POR_MIN,
   LITROS_FAB_POR_MIN,
   CODIGOS_INICIALES,
   ETIQUETAS,
+  ETIQUETAS_POR_MIN,
   GRANEL_DOCUMENTO,
   OPERARIAS,
   PRESENTACIONES,
@@ -138,6 +139,16 @@ type Frac = Base & {
   etiqueta_id: string | null
   vencimiento: string | null
 }
+// Etiquetado de un envasado/fraccionado, como produccion.etiquetados (nace con el renglón que pide etiqueta).
+type Etq = Base & {
+  origen_entidad: 'envasado' | 'fraccionado'
+  origen_id: string
+  etiqueta_id: string
+  presentacion_id: string | null
+  cantidad: number
+  hechas: number
+  operaria: string | null
+}
 // Consumible (envase, tapa, etiqueta…) de un envasado o fraccionado, como produccion.consumibles.
 type Consumible = {
   id: string
@@ -153,13 +164,13 @@ type Consumible = {
 }
 // Pausa general (produccion.pausas_generales) y las órdenes que tomó (produccion.pausa_general_ordenes).
 type PausaGeneral = { id: string; inicio: number; fin: number | null; iniciada_por: string; terminada_por: string | null }
-type PausaOrden = { pausa_id: string; entidad: Entidad; entidad_id: string; estaba: 'en_curso' | 'pausada'; operarias: string[] }
-type Evento = { entidad: Entidad; entidad_id: string; accion: string; at: string; empleado_id: string | null; usuario_id: string | null; registra_empleado: string | null; datos: Fila }
+type PausaOrden = { pausa_id: string; entidad: EntidadAccion; entidad_id: string; estaba: 'en_curso' | 'pausada'; operarias: string[] }
+type Evento = { entidad: EntidadAccion; entidad_id: string; accion: string; at: string; empleado_id: string | null; usuario_id: string | null; registra_empleado: string | null; datos: Fila }
 type Unidad = 'L' | 'kg' | 'u'
 // Tramo de una operaria en una orden, como produccion.participaciones.
 type Participacion = {
   id: string
-  entidad: Entidad
+  entidad: EntidadAccion
   entidad_id: string
   empleado_id: string
   desde: string
@@ -186,7 +197,7 @@ export type Simulador = {
   avanzar(minutos: number): void
   consultar(tabla: string): Fila[]
   /** Como la RPC accion(). Sin `empleadoId` es la encargada desde el panel (no exige cantidades). */
-  accion(entidad: Entidad, id: string, accion: Accion, empleadoId?: string | null, cantidades?: CantidadDeclarada[] | null, registra?: string | null): ResultadoAccion
+  accion(entidad: EntidadAccion, id: string, accion: Accion, empleadoId?: string | null, cantidades?: CantidadDeclarada[] | null, registra?: string | null): ResultadoAccion
   /** Devuelve el id de la fila creada (las tablas con id generado). */
   insertar(tabla: string, datos: Fila): string | null
   /** Como la RPC crear_fabricacion_formula: la fabricación y su checklist de MP, todo o nada. */
@@ -236,7 +247,7 @@ const CORRIENDO = new Set(['fabricando', 'activo'])
 const PAUSA = new Set(['pausada', 'pausado'])
 const ABIERTA_TAREA = new Set(['cola', 'activo', 'pausado'])
 // Orden fijo de la RPC (envasado, fabricacion, fraccionado), para que los rechazos coincidan.
-const ORDEN_ENTIDAD: Record<Entidad, number> = { envasado: 1, fabricacion: 2, fraccionado: 3 }
+const ORDEN_ENTIDAD: Record<EntidadAccion, number> = { envasado: 1, fabricacion: 2, fraccionado: 3, etiquetado: 4 }
 // HH:MM de Montevideo, como to_char(… at time zone 'America/Montevideo', 'HH24:MI').
 const HORA_MVD = new Intl.DateTimeFormat('es-UY', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Montevideo' })
 
@@ -259,6 +270,7 @@ export function crearSimulador(opts: {
   const fabs: Fab[] = []
   const envs: Env[] = []
   const fracs: Frac[] = []
+  const etqs: Etq[] = []
   const eventos: Evento[] = []
   const mps: Mp[] = []
   const partes: Participacion[] = []
@@ -273,7 +285,7 @@ export function crearSimulador(opts: {
   const elegir = <T,>(lista: T[]): T => lista[Math.floor(azar() * lista.length)]
   const entre = (a: number, b: number) => a + Math.floor(azar() * (b - a + 1))
   const nuevoId = (p: string) => `${p}${++sec}`
-  const evento = (entidad: Entidad, id: string, accion: string, empleado: string | null = null, datos: Fila = {}, usuario: string | null = null, registra: string | null = null) =>
+  const evento = (entidad: EntidadAccion, id: string, accion: string, empleado: string | null = null, datos: Fila = {}, usuario: string | null = null, registra: string | null = null) =>
     eventos.push({ entidad, entidad_id: id, accion, at: new Date(t).toISOString(), empleado_id: empleado, usuario_id: usuario, registra_empleado: registra, datos })
 
   const producto = (id: string | null) => [...PRODUCTOS, ...PRODUCTOS_FRACCIONADO, GRANEL_DOCUMENTO].find((p) => p.id === id)
@@ -288,20 +300,22 @@ export function crearSimulador(opts: {
   // El granel de un envasado: el de su fabricación o, sin tanque, el del documento.
   const granelDe = (e: Env) => fabDeEnv(e)?.producto_id ?? e.granel_id
 
-  const abiertas = (entidad: Entidad, id: string) => partes.filter((p) => p.entidad === entidad && p.entidad_id === id && p.hasta === null)
+  const abiertas = (entidad: EntidadAccion, id: string) => partes.filter((p) => p.entidad === entidad && p.entidad_id === id && p.hasta === null)
   const nombreOperaria = (id: string) => OPERARIAS.find((o) => o.empleado_id === id)?.nombre ?? 'Operaria'
-  const abrirParte = (entidad: Entidad, id: string, empleado: string | null) => {
+  const abrirParte = (entidad: EntidadAccion, id: string, empleado: string | null) => {
     if (!empleado || abiertas(entidad, id).some((p) => p.empleado_id === empleado)) return
     partes.push({
       id: nuevoId('dq'), entidad, entidad_id: id, empleado_id: empleado, desde: new Date(t).toISOString(), hasta: null,
       cantidad: null, unidad: null, cantidad_corregida: null, corregida_por: null, corregida_at: null,
     })
   }
-  // Quien está en una orden abierta (en marcha o pausada) no está libre para otra.
-  const ocupadas = () => new Set(partes.filter((p) => p.hasta === null).map((p) => p.empleado_id))
+  // Quien está en una orden abierta (en marcha o pausada) no está libre para otra. Estar etiquetando no la
+  // ocupa para envasar o fraccionar (como la RPC); para etiquetar, cualquier orden abierta la ocupa.
+  const ocupadas = (entidad: EntidadAccion) =>
+    new Set(partes.filter((p) => p.hasta === null && (entidad === 'etiquetado' || p.entidad !== 'etiquetado')).map((p) => p.empleado_id))
   // Las fabricaciones son de las fabricantes; envasado y fraccionado, de las operarias (la encargada no opera órdenes).
-  const operariaLibre = (entidad: Entidad): string | null => {
-    const o = ocupadas()
+  const operariaLibre = (entidad: EntidadAccion): string | null => {
+    const o = ocupadas(entidad)
     const rol = entidad === 'fabricacion' ? 'fabricante' : 'operaria'
     const libres = OPERARIAS.filter((x) => x.rol === rol && !o.has(x.empleado_id))
     return libres.length ? elegir(libres).empleado_id : null
@@ -320,6 +334,28 @@ export function crearSimulador(opts: {
   const bloqueoPlanta = (empleadoId: string | null): Rechazo | null => {
     const p = empleadoId === null ? null : pausaAbierta()
     return p ? { ok: false, codigo: 'PAUSA_GENERAL', detalle: HORA_MVD.format(p.inicio) } : null
+  }
+
+  // ---------- etiquetados (triggers de la 055) ----------
+  // Nace con el renglón que pide etiqueta y cantidad > 0.
+  function crearEtiquetado(origen: 'envasado' | 'fraccionado', x: Env | Frac) {
+    if (!x.etiqueta_id || !(x.cantidad > 0)) return
+    etqs.push({
+      id: nuevoId('dl'), estado: 'cola', creado: t, inicio: null, fin: null, efectivos: 0, reanudarEn: null,
+      origen_entidad: origen, origen_id: x.id, etiqueta_id: x.etiqueta_id, presentacion_id: x.presentacion_id,
+      cantidad: x.cantidad, hechas: 0, operaria: null,
+    })
+  }
+  // Sigue a su orden mientras está en cola: la cantidad nueva o la cancelación.
+  function seguirOrden(origen: 'envasado' | 'fraccionado', id: string, cambio: { cantidad?: number; cancelada?: boolean }) {
+    for (const e of etqs) {
+      if (e.origen_entidad !== origen || e.origen_id !== id || e.estado !== 'cola') continue
+      if (cambio.cancelada) {
+        e.estado = 'cancelado'
+        e.fin = t
+        evento('etiquetado', e.id, 'cancelar')
+      } else if (cambio.cantidad !== undefined && cambio.cantidad > 0) e.cantidad = cambio.cantidad
+    }
   }
 
   // ---------- altas ----------
@@ -375,6 +411,7 @@ export function crearSimulador(opts: {
       }
       envs.push(e)
       evento('envasado', e.id, 'crear')
+      crearEtiquetado('envasado', e)
       return e.id
     } else if (tabla === 'fraccionados') {
       const x: Frac = {
@@ -393,6 +430,7 @@ export function crearSimulador(opts: {
       }
       fracs.push(x)
       evento('fraccionado', x.id, 'crear')
+      crearEtiquetado('fraccionado', x)
       return x.id
     } else if (tabla === 'etiquetas') {
       const nombre = String(d.nombre ?? '').trim()
@@ -591,6 +629,7 @@ export function crearSimulador(opts: {
       const viejo = e.fabricacion_id ? fabDe(e.fabricacion_id).producto_id : null
       if (dest.producto_id !== (granel ?? viejo)) return rech('GRANEL_DISTINTO')
     }
+    if (cantidad !== e.cantidad) seguirOrden('envasado', e.id, { cantidad })
     e.cantidad = cantidad
     e.presentacion_id = pres
     e.fabricacion_id = fabId
@@ -645,9 +684,18 @@ export function crearSimulador(opts: {
   }
 
   // ---------- pausa general ----------
-  const ordenesDe = (entidad: Entidad): Base[] => (entidad === 'fabricacion' ? fabs : entidad === 'envasado' ? envs : fracs)
+  const ordenesDe = (entidad: EntidadAccion): Base[] =>
+    entidad === 'fabricacion' ? fabs : entidad === 'envasado' ? envs : entidad === 'etiquetado' ? etqs : fracs
+  // El envasado/fraccionado de un etiquetado.
+  const origenDe = (e: Etq): Env | Frac | undefined =>
+    (e.origen_entidad === 'envasado' ? envs : fracs).find((x) => x.id === e.origen_id)
   // Nombre de la orden en los detalles de error, como los concat_ws de la RPC.
-  function nombreOrden(entidad: Entidad, x: Base): string {
+  function nombreOrden(entidad: EntidadAccion, x: Base): string {
+    if (entidad === 'etiquetado') {
+      const e = x as Etq
+      const o = origenDe(e)
+      return `Etiquetado de ${o ? nombreOrden(e.origen_entidad, o) : ''}`.trim()
+    }
     if (entidad === 'fabricacion') {
       const f = x as Fab
       return [producto(f.producto_id)?.nombre, codigoTanque(f.tanque_id)].filter(Boolean).join(' ')
@@ -663,7 +711,7 @@ export function crearSimulador(opts: {
   function pausaGeneral(cantidades: Fila[] | null): { ok: true; pausa_id: string; ordenes: number } | Rechazo {
     if (cantidades !== null && !Array.isArray(cantidades)) return rech('CANTIDAD_REQUERIDA')
     if (pausaAbierta()) return rech('PAUSA_GENERAL_ACTIVA')
-    const enAlcance = (['envasado', 'fabricacion', 'fraccionado'] as const).flatMap((entidad) =>
+    const enAlcance = (['envasado', 'fabricacion', 'fraccionado', 'etiquetado'] as const).flatMap((entidad) =>
       ordenesDe(entidad)
         .filter((x) => (entidad === 'fabricacion' ? x.estado === 'fabricando' || x.estado === 'pausada' : x.estado === 'activo' || x.estado === 'pausado'))
         .sort((a, b) => a.id.localeCompare(b.id))
@@ -724,7 +772,7 @@ export function crearSimulador(opts: {
     // normalizada en el orden fijo de la RPC, con empleados sin repetir
     const pedidas = lista
       .map((o) => ({
-        entidad: String(o?.entidad) as Entidad,
+        entidad: String(o?.entidad) as EntidadAccion,
         id: String(o?.entidad_id),
         empleados: [...new Set((Array.isArray(o?.empleados) ? (o.empleados as unknown[]) : []).filter((u): u is string => typeof u === 'string'))].sort(),
       }))
@@ -732,7 +780,7 @@ export function crearSimulador(opts: {
 
     // 1. validar cada orden
     const vistas = new Set<string>()
-    const plan: { entidad: Entidad; x: Base; empleados: string[] }[] = []
+    const plan: { entidad: EntidadAccion; x: Base; empleados: string[] }[] = []
     for (const o of pedidas) {
       const k = `${o.entidad}:${o.id}`
       if (vistas.has(k)) return rech('DATOS_INVALIDOS')
@@ -799,7 +847,7 @@ export function crearSimulador(opts: {
     return false
   }
 
-  function terminarTarea(entidad: Entidad, x: Env | Frac): boolean {
+  function terminarTarea(entidad: EntidadAccion, x: Env | Frac | Etq): boolean {
     x.estado = 'finalizado'
     x.fin = t
     x.hechas = x.cantidad
@@ -817,7 +865,7 @@ export function crearSimulador(opts: {
     p.unidad = (unidad as Unidad | null) ?? null
   }
   // Cierra los tramos abiertos de la orden (con lo declarado por cada operaria, si hay).
-  function cerrarPartes(entidad: Entidad, id: string, declarado = new Map<string, CantidadDeclarada>(), solo?: string) {
+  function cerrarPartes(entidad: EntidadAccion, id: string, declarado = new Map<string, CantidadDeclarada>(), solo?: string) {
     for (const p of abiertas(entidad, id)) {
       if (solo && p.empleado_id !== solo) continue
       const d = declarado.get(p.empleado_id)
@@ -827,17 +875,15 @@ export function crearSimulador(opts: {
 
   // Un fraccionado sin producto (PDF sin coincidencia) es de polvo: va en kg.
   const unidadDe = (productoId: string | null): Unidad => (productoId === null || producto(productoId)?.tipo === 'polvo' ? 'kg' : 'L')
-  const productoDe = (entidad: Entidad, x: Base) =>
-    entidad === 'fabricacion' ? (x as Fab).producto_id : entidad === 'envasado' ? granelDe(x as Env) : (x as Frac).producto_id
-  // Como la 032: envasado/fraccionado en unidades; la fabricante que sale, en L o kg.
-  const unidadDeclaradaDe = (entidad: Entidad, x: Base): Unidad => (entidad === 'fabricacion' ? unidadDe(productoDe(entidad, x)) : 'u')
-  const cantidadValida = (c: CantidadDeclarada | undefined, entidad: Entidad) =>
+  // Como la 032: envasado/fraccionado/etiquetado en unidades; la fabricante que sale, en L o kg.
+  const unidadDeclaradaDe = (entidad: EntidadAccion, x: Base): Unidad => (entidad === 'fabricacion' ? unidadDe((x as Fab).producto_id) : 'u')
+  const cantidadValida = (c: CantidadDeclarada | undefined, entidad: EntidadAccion) =>
     !!c && typeof c.cantidad === 'number' && c.cantidad > 0 &&
     (entidad === 'fabricacion' ? c.unidad === 'L' || c.unidad === 'kg' : c.unidad === 'u')
   const rechazo = (codigo: CodigoError, detalle = ''): ResultadoAccion => ({ ok: false, codigo, detalle })
 
-  function accion(entidad: Entidad, id: string, a: Accion, empleadoId: string | null = null, cantidades: CantidadDeclarada[] | null = null, registra: string | null = null): ResultadoAccion {
-    const lista: Base[] = entidad === 'fabricacion' ? fabs : entidad === 'envasado' ? envs : fracs
+  function accion(entidad: EntidadAccion, id: string, a: Accion, empleadoId: string | null = null, cantidades: CantidadDeclarada[] | null = null, registra: string | null = null): ResultadoAccion {
+    const lista = ordenesDe(entidad)
     const planta = empleadoId !== null
     const bloqueo = bloqueoPlanta(empleadoId)
     if (bloqueo) return rechazo(bloqueo.codigo, bloqueo.detalle ?? '')
@@ -851,10 +897,13 @@ export function crearSimulador(opts: {
     if (entidad === 'fabricacion' && a === 'iniciar' && (x as Fab).tanque_id === null) return rechazo('SIN_TANQUE')
     const fab = entidad === 'fabricacion'
     const enCurso = fab ? x.estado === 'fabricando' || x.estado === 'pausada' : x.estado === 'activo' || x.estado === 'pausado'
-    const valida = a === 'sumarse' || a === 'salir' ? enCurso : accionesPosibles(entidad, x.estado, 'panel').includes(a)
+    // el etiquetado tiene la misma máquina de estados que el envasado
+    const valida = a === 'sumarse' || a === 'salir' ? enCurso : accionesPosibles(entidad === 'etiquetado' ? 'envasado' : entidad, x.estado, 'panel').includes(a)
     if (!valida) return rechazo('TRANSICION_INVALIDA', `${x.estado} → ${a}`)
     let cerrada = false
     // como accion(): no se finaliza la fabricación con materias primas sin lote o sin pesar
+    // 5b: el etiquetado se inicia con una operaria (no la elige el panel por su cuenta)
+    if (entidad === 'etiquetado' && a === 'iniciar' && !empleadoId && !(x as Etq).operaria) return rechazo('OPERARIA_REQUERIDA')
     if (fab && a === 'finalizar' && x.estado === 'fabricando') {
       const faltan = mpFaltan(x.id)
       if (faltan > 0) return rechazo('MP_INCOMPLETA', String(faltan))
@@ -924,13 +973,14 @@ export function crearSimulador(opts: {
     } else if (a === 'iniciar') {
       x.estado = fab ? 'fabricando' : 'activo'
       x.inicio ??= t
-      const antes = fab ? (x as Fab).operaria : entidad === 'envasado' ? (x as Env).operaria_1 : (x as Frac).operaria
+      const antes = fab ? (x as Fab).operaria : entidad === 'envasado' ? (x as Env).operaria_1 : (x as Frac | Etq).operaria
       const quien = empleadoId ?? operariaLibre(entidad)
       if (fab) (x as Fab).operaria ??= quien
       else if (entidad === 'envasado') (x as Env).operaria_1 ??= quien
-      else (x as Frac).operaria ??= quien
+      else (x as Frac | Etq).operaria ??= quien
       quienInicia = empleadoId ?? antes ?? quien
-      vencimientoAlIniciar(entidad, x, empleadoId)
+      // 4a: el etiquetado no tiene vencimiento
+      if (entidad !== 'etiquetado') vencimientoAlIniciar(entidad, x, empleadoId)
       // la demo no exige la verificación, pero el comprobante la muestra: si nadie la cargó, la hace quien inicia
       if (fab && (x as Fab).tanqueLimpioAt === null) {
         ;(x as Fab).tanqueLimpioAt = t
@@ -952,11 +1002,13 @@ export function crearSimulador(opts: {
       } else {
         // las participaciones se cierran antes: terminarTarea puede cerrar también la fabricación
         cerrarPartes(entidad, id, declarado)
-        cerrada = terminarTarea(entidad, x as Env | Frac)
+        cerrada = terminarTarea(entidad, x as Env | Frac | Etq)
       }
     } else {
       x.estado = fab ? 'cancelada' : 'cancelado'
       x.fin = t
+      // el etiquetado que todavía espera en cola se cancela con su orden
+      if (entidad === 'envasado' || entidad === 'fraccionado') seguirOrden(entidad, id, { cancelada: true })
     }
 
     if (a === 'iniciar') abrirParte(entidad, id, quienInicia)
@@ -988,8 +1040,7 @@ export function crearSimulador(opts: {
     const p = partes.find((y) => y.id === participacionId)
     if (!p) return { ok: false, codigo: 'NO_ENCONTRADO', detalle: null }
     if (p.hasta === null) return { ok: false, codigo: 'TRANSICION_INVALIDA', detalle: 'la participación sigue abierta' }
-    const lista: Base[] = p.entidad === 'fabricacion' ? fabs : p.entidad === 'envasado' ? envs : fracs
-    const orden = lista.find((y) => y.id === p.entidad_id)
+    const orden = ordenesDe(p.entidad).find((y) => y.id === p.entidad_id)
     const uni = (unidad as Unidad | null) ?? p.unidad ?? (orden ? unidadDeclaradaDe(p.entidad, orden) : 'L')
     evento(p.entidad, p.entidad_id, 'corregir', null, {
       participacion_id: p.id, empleado_id: p.empleado_id, antes: p.cantidad_corregida ?? p.cantidad, despues: cantidad, unidad: uni,
@@ -1133,7 +1184,7 @@ export function crearSimulador(opts: {
 
   // ---------- un minuto de planta ----------
   // Al terminar sola, lo que falta declarar se reparte entre quienes siguen en la orden.
-  function repartirRestante(entidad: Entidad, x: Env | Frac): Map<string, CantidadDeclarada> {
+  function repartirRestante(entidad: EntidadAccion, x: Env | Frac | Etq): Map<string, CantidadDeclarada> {
     const en = abiertas(entidad, x.id)
     const yaDeclarado = partes
       .filter((p) => p.entidad === entidad && p.entidad_id === x.id && p.hasta !== null)
@@ -1200,11 +1251,24 @@ export function crearSimulador(opts: {
         evento('fraccionado', x.id, 'finalizar', x.operaria)
       }
     }
+    // el etiquetado va al ritmo de su orden: no pasa de lo que ya salió de ella (si sigue abierta)
+    for (const x of etqs) {
+      if (x.estado !== 'activo') continue
+      x.efectivos += 1
+      const o = origenDe(x)
+      const tope = o && ABIERTA_TAREA.has(o.estado) ? Math.min(x.cantidad, o.hechas) : x.cantidad
+      x.hechas = Math.max(x.hechas, Math.min(tope, x.hechas + ETIQUETAS_POR_MIN))
+      if (x.hechas >= x.cantidad) {
+        cerrarPartes('etiquetado', x.id, repartirRestante('etiquetado', x))
+        terminarTarea('etiquetado', x)
+        evento('etiquetado', x.id, 'finalizar', x.operaria)
+      }
+    }
   }
 
   function piloto() {
     // retomar pausas vencidas
-    for (const [entidad, lista] of [['fabricacion', fabs], ['envasado', envs], ['fraccionado', fracs]] as const) {
+    for (const [entidad, lista] of [['fabricacion', fabs], ['envasado', envs], ['fraccionado', fracs], ['etiquetado', etqs]] as const) {
       for (const x of lista as Base[]) {
         if (PAUSA.has(x.estado) && x.reanudarEn !== null && x.reanudarEn <= t) accion(entidad, x.id, 'reanudar')
       }
@@ -1219,6 +1283,15 @@ export function crearSimulador(opts: {
     }
     for (const e of envs) if (e.estado === 'cola' && e.fabricacion_id && azar() < 0.3 && operariaLibre('envasado')) accion('envasado', e.id, 'iniciar')
     for (const x of fracs) if (x.estado === 'cola' && azar() < 0.15 && operariaLibre('fraccionado')) accion('fraccionado', x.id, 'iniciar')
+    // el etiquetado arranca cuando su orden ya está saliendo (o terminó), con la primera operaria libre.
+    // Sin sorteos: el piloto de etiquetados no toca el azar del resto de la planta.
+    for (const x of etqs) {
+      const o = x.estado === 'cola' ? origenDe(x) : undefined
+      if (!o || (o.estado !== 'activo' && o.estado !== 'finalizado')) continue
+      const ocup = ocupadas('etiquetado')
+      const quien = OPERARIAS.find((y) => y.rol === 'operaria' && !ocup.has(y.empleado_id))
+      if (quien) accion('etiquetado', x.id, 'iniciar', quien.empleado_id)
+    }
     // la operaria va completando el checklist de MP (lote + pesado), de a una
     // (sin MP pendientes no se consume azar: las fabricaciones a mano siguen igual que antes)
     for (const f of fabs) {
@@ -1243,7 +1316,9 @@ export function crearSimulador(opts: {
       if (azar() > 0.25) continue
       const p = elegir(PRESENTACIONES.filter((x) => x.nombre !== '1kg'))
       const litros = falta > 900 && azar() < 0.5 ? Math.round(falta / 2) : falta
-      insertar('envasados', { fabricacion_id: f.id, presentacion_id: p.id, cantidad: Math.max(1, Math.ceil(litros / p.litros_equiv)) })
+      // uno de cada dos lleva etiqueta (se alterna, sin sortear): así hay etiquetados en el flujo
+      const etiqueta = envs.length % 2 === 0 ? etiquetas[(envs.length / 2) % etiquetas.length].id : null
+      insertar('envasados', { fabricacion_id: f.id, presentacion_id: p.id, cantidad: Math.max(1, Math.ceil(litros / p.litros_equiv)), etiqueta_id: etiqueta })
     }
     // tanques libres: nueva orden
     for (const tq of TANQUES) {
@@ -1272,7 +1347,7 @@ export function crearSimulador(opts: {
   const visible = (x: Base, terminado: string) => x.estado !== terminado || (x.fin ?? 0) >= t - VENTANA_TERMINADAS
 
   // jsonb `operarias` de las vistas: quienes están trabajando ahora en la orden.
-  const operariasDe = (entidad: Entidad, id: string) =>
+  const operariasDe = (entidad: EntidadAccion, id: string) =>
     abiertas(entidad, id).map((p) => ({ empleado_id: p.empleado_id, nombre: nombreOperaria(p.empleado_id), desde: p.desde }))
   const nombreEtiqueta = (id: string | null) => etiquetas.find((e) => e.id === id)?.nombre ?? null
   const controlesDe = (fabId: string) => controles.filter((c) => c.fabricacion_id === fabId)
@@ -1440,7 +1515,7 @@ export function crearSimulador(opts: {
     }
     return Math.round((Math.max(0, hasta - desde - pausas) / MIN) * 10) / 10
   }
-  const participacionesDe = (entidad: Entidad, id: string) =>
+  const participacionesDe = (entidad: EntidadAccion, id: string) =>
     partes
       .filter((p) => p.entidad === entidad && p.entidad_id === id)
       .map((p) => ({
@@ -1515,6 +1590,28 @@ export function crearSimulador(opts: {
     return filas
   }
 
+  // Como la vista v_etiquetados (056): datos de la orden de origen; las terminadas, hasta 2 días.
+  function vEtiquetados(): Fila[] {
+    const filas: Fila[] = []
+    for (const x of etqs) {
+      if (!ABIERTA_TAREA.has(x.estado) && !(x.estado === 'finalizado' && (x.fin ?? 0) >= t - 2 * 24 * 60 * MIN)) continue
+      const o = origenDe(x)
+      const env = x.origen_entidad === 'envasado' ? (o as Env | undefined) : undefined
+      const frac = x.origen_entidad === 'fraccionado' ? (o as Frac | undefined) : undefined
+      const p = producto(env ? granelDe(env) : (frac?.producto_id ?? null))
+      const ps = participacionesDe('etiquetado', x.id)
+      filas.push({
+        id: x.id, estado: x.estado, origen_entidad: x.origen_entidad, origen_id: x.origen_id, etiqueta: nombreEtiqueta(x.etiqueta_id),
+        producto: p?.nombre ?? frac?.descripcion ?? null, color: p?.color ?? null, presentacion: presOpc(x.presentacion_id)?.nombre ?? null,
+        lote: env ? (env.lote ?? fabDeEnv(env)?.lote ?? null) : (frac?.lote ?? null), cantidad: x.cantidad,
+        hecho: ps.filter((y) => y.hasta !== null).reduce((s, y) => s + (y.cantidad_corregida ?? y.cantidad ?? 0), 0),
+        inicio: iso(x.inicio), fin: iso(x.fin), created_at: iso(x.creado), min_efectivos: x.inicio === null ? null : x.efectivos,
+        corriendo: x.estado === 'activo', operarias: operariasDe('etiquetado', x.id), asignadas: [], participaciones: ps,
+      })
+    }
+    return filas
+  }
+
   function consultar(tabla: string): Fila[] {
     switch (tabla) {
       case 'v_flujo':
@@ -1537,6 +1634,11 @@ export function crearSimulador(opts: {
         return fracs.map((x) => ({
           id: x.id, lote: x.lote, codigo: x.codigo, estado: x.estado, producto_id: x.producto_id, presentacion_id: x.presentacion_id,
           cantidad: x.cantidad, etiqueta_id: x.etiqueta_id, vencimiento: x.vencimiento,
+        }))
+      case 'etiquetados':
+        return etqs.map((x) => ({
+          id: x.id, origen_entidad: x.origen_entidad, origen_id: x.origen_id, etiqueta_id: x.etiqueta_id, presentacion_id: x.presentacion_id,
+          cantidad: x.cantidad, estado: x.estado, operaria_id: x.operaria, inicio: iso(x.inicio), fin: iso(x.fin), created_at: iso(x.creado),
         }))
       case 'fabricacion_mp':
         return mps.map((m) => ({ ...m }))
@@ -1577,8 +1679,7 @@ export function crearSimulador(opts: {
           presentaciones: { litros_equiv: presentacion(e.presentacion_id).litros_equiv },
         }))
       case 'v_etiquetados':
-        // Etapa 1: la DEMO aún no simula etiquetados (llega con su soporte completo)
-        return []
+        return vEtiquetados()
       default:
         return []
     }
