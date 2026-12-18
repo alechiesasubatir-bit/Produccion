@@ -1,6 +1,6 @@
 import { db } from '../lib/supabase'
 import { listarUsuarios } from './config/datosPersonas'
-import type { Entidad } from '../domain/acciones'
+import type { Entidad, EntidadAccion } from '../domain/acciones'
 import type { Unidad } from '../domain/participaciones'
 import type { EventoRecorrido } from '../domain/recorrido'
 import type { ControlHistorial } from '../domain/control'
@@ -82,8 +82,9 @@ export type ParticipacionFila = {
 }
 
 // Tramos de las operarias en una orden, con sus nombres y el de quien corrigió.
-export async function cargarParticipaciones(entidad: Entidad, id: string): Promise<ParticipacionFila[]> {
-  const { data, error } = await db.from('participaciones').select('*').eq('entidad', entidad).eq('entidad_id', id).order('desde')
+export async function cargarParticipaciones(entidad: EntidadAccion, id: string): Promise<ParticipacionFila[]> {
+  // participaciones.entidad admite 'etiquetado' (053); el tipo de la tabla sigue con EntidadEvento.
+  const { data, error } = await db.from('participaciones').select('*').eq('entidad', entidad as Entidad).eq('entidad_id', id).order('desde')
   if (error) throw error
   const filas = data ?? []
   if (filas.length === 0) return []

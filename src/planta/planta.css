@@ -672,6 +672,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Aviso que no bloquea (lo declarado no llega a la cantidad de la orden). */
+.declarar-aviso {
+  margin: 0;
+  padding: 12px 16px;
+  border-left: 4px solid var(--aviso-linea);
+  border-radius: 6px;
+  background: var(--aviso-fondo);
+  color: var(--aviso-tinta);
+  font-size: 18px;
+}
+
 .declarar-acciones {
   display: flex;
   gap: 12px;

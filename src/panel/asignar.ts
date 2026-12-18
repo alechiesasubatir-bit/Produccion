@@ -4,7 +4,7 @@ import type { CodigoError } from '../lib/errores'
 
 export type Candidata = { empleado_id: string; nombre: string; ocupadaEn: string | null; asignadaEn: string | null }
 type PersonaFila = { empleado_id: string; nombre: string; rol?: string; activo?: boolean }
-type OrdenEnvasable = { entidad: 'envasado' | 'fraccionado'; id: string; estado: string; esperando?: string[] }
+type OrdenEnvasable = { entidad: 'envasado' | 'fraccionado' | 'etiquetado'; id: string; estado: string; esperando?: string[] }
 
 export type ResultadoAsignar = { ok: true; enEspera?: string[] } | { ok: false; texto: string; codigo?: CodigoError }
 

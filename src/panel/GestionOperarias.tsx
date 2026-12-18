@@ -16,12 +16,20 @@ import { useModoPanel } from './modo'
 import '../planta/planta.css'
 
 export type OrdenEnvasable = {
-  entidad: 'envasado' | 'fraccionado'
+  entidad: 'envasado' | 'fraccionado' | 'etiquetado'
   id: string
   estado: string
   producto_tipo: FilaFlujo['producto_tipo']
   /** Producto y lote, para la pregunta de sobrante o merma al finalizar (042). */
   titulo?: string
+  /** Etiquetado: lo pedido y lo ya declarado, para avisar (sin bloquear) si al terminar no coincide. */
+  esperado?: { cantidad: number; hecho: number }
+}
+
+// Lo que quedaría etiquetado al terminar, si no coincide con lo pedido. Avisa; no hay merma de etiquetas.
+const avisoEsperado = (e: { cantidad: number; hecho: number }) => (declarado: number) => {
+  const total = e.hecho + declarado
+  return total === e.cantidad ? null : `Quedan ${total} de ${e.cantidad} etiquetadas. Podés confirmar igual.`
 }
 
 export type AccionOperarias = 'asignar' | 'sumar' | 'sacar' | 'pausar' | 'reanudar' | 'finalizar' | 'cambiarEspera' | 'quitarEspera'
@@ -118,7 +126,10 @@ export function useGestionOperarias({
       // asignar, sumar y reanudar (sin nadie activa) eligen entre las que no están ya en la orden; las ocupadas
       // también se pueden elegir (quedan en espera), salvo en la DEMO y al reanudar
       const yaEstan = quienes.map((o) => o.empleado_id)
-      const candidatas = (await cargarCandidatas(orden.id)).filter((c) => !yaEstan.includes(c.empleado_id))
+      // Etiquetar se puede a la vez que se envasa (o en otro etiquetado): para el etiquetado nadie está ocupada.
+      const candidatas = (await cargarCandidatas(orden.id))
+        .filter((c) => !yaEstan.includes(c.empleado_id))
+        .map((c) => (orden.entidad === 'etiquetado' ? { ...c, ocupadaEn: null } : c))
       const esperan = asignadas.map((x) => x.empleado_id)
       if (a === 'asignar' && orden.estado === 'cola' && asignadas.length > 0 && !modoDemo) {
         // iniciar con las asignadas: solo ellas, las libres marcadas y las ocupadas en gris
@@ -164,7 +175,7 @@ export function useGestionOperarias({
   // finalizar: si la base pide la diferencia (045), se carga y se vuelve a finalizar con las mismas cantidades
   const finalizarCon = async (empleadoId: string, cantidades: Cantidad[]) => {
     const r = await llamar('finalizar', empleadoId, cantidades)
-    const dif = !r.ok && r.codigo === 'DIFERENCIA_SIN_DECLARAR' ? leerDiferencia(r.detalle) : null
+    const dif = !r.ok && r.codigo === 'DIFERENCIA_SIN_DECLARAR' && orden.entidad !== 'etiquetado' ? leerDiferencia(r.detalle) : null
     if (dif) return setPaso({ tipo: 'diferencia', dif, empleadoId, cantidades })
     terminar(r)
     // ya no se pregunta «¿Sobró o faltó?»: si lo declarado no coincide con el PDF, la base pide la diferencia
@@ -186,7 +197,7 @@ export function useGestionOperarias({
     <>
       {paso.tipo === 'elegir' && (
         <AsignarOperarias
-          titulo={TITULO[paso.que]}
+          titulo={paso.que === 'cambiar' && !paso.inicial?.length ? TITULO.asignar : TITULO[paso.que]}
           operarias={paso.candidatas}
           multiple={paso.que === 'asignar' || paso.que === 'iniciar' || paso.que === 'cambiar'}
           inicial={paso.inicial}
@@ -202,12 +213,13 @@ export function useGestionOperarias({
             personas={paso.personas}
             unidad="u"
             titulo={preguntaCantidad(orden.entidad, 'u', paso.que === 'sacar' ? paso.personas[0].nombre : 'cada una')}
+            aviso={paso.que === 'finalizar' && orden.esperado ? avisoEsperado(orden.esperado) : undefined}
             onConfirmar={(c) => void confirmarCantidades(paso, c)}
             onCancelar={() => setPaso(null)}
           />
         </Modal>
       )}
-      {paso.tipo === 'diferencia' && (
+      {paso.tipo === 'diferencia' && orden.entidad !== 'etiquetado' && (
         <Modal clase="modal-declarar" onCerrar={() => cerrarDiferencia(paso, false)}>
           <SobranteAlFinalizar
             key={`${paso.dif.tipo}-${paso.dif.litros}`}

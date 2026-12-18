@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Entidad } from '../domain/acciones'
+import type { EntidadAccion } from '../domain/acciones'
 import { cantidadEfectiva, totalDeclarado, type Unidad } from '../domain/participaciones'
 import { parsearCantidad } from '../domain/tareas'
 import { sufijoUnidades } from '../domain/unidades'
@@ -76,7 +76,7 @@ export function OperariasOrden({
   cantidad,
   pesoPresentacion = null,
 }: {
-  entidad: Entidad
+  entidad: EntidadAccion
   id: string
   /** Unidades de la orden (envasado/fraccionado): lo esperado. Si no viene, se lee. */
   cantidad?: number
@@ -97,7 +97,8 @@ export function OperariasOrden({
     async (vigente: () => boolean = () => true) => {
       try {
         const ps = await cargarParticipaciones(entidad, id)
-        const leg = ps.length === 0 ? await cargarOperariasLegacy(entidad, id) : []
+        // el etiquetado nació con participaciones: no tiene operarias de antes
+        const leg = ps.length === 0 && entidad !== 'etiquetado' ? await cargarOperariasLegacy(entidad, id) : []
         const mps = entidad === 'fabricacion' && ps.length > 0 ? await cargarMpPorOperaria(id) : null
         if (!vigente()) return
         setFilas(ps)
@@ -124,7 +125,7 @@ export function OperariasOrden({
 
   const esperadoDado = cantidad != null
   useEffect(() => {
-    if (entidad === 'fabricacion' || esperadoDado) return
+    if (entidad === 'fabricacion' || entidad === 'etiquetado' || esperadoDado) return
     let vigente = true
     cargarCantidadOrden(entidad, id).then(
       (n) => vigente && setEsperadoCargado(n),

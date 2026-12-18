@@ -25,6 +25,7 @@ import { useCancelarFabricacion } from './CancelarFabricacion'
 import { Modal } from './Modal'
 import { useModoPanel } from './modo'
 import { OperariasOrden } from './OperariasOrden'
+import { EtiquetadoDeOrden } from './SeccionEtiquetado'
 import { TablaMp } from './TablaMp'
 import { estadoMini, nivelMini, nombresOperarias } from './flujoMini'
 
@@ -376,6 +377,11 @@ export function DetalleFlujo({
         <h3>Operarias</h3>
         <OperariasOrden entidad={fila.entidad} id={fila.id} pesoPresentacion={fila.peso_presentacion} />
       </section>
+
+      {/* el etiquetado es una orden aparte, con sus propias operarias y botones */}
+      {(fila.entidad === 'envasado' || fila.entidad === 'fraccionado') && (
+        <EtiquetadoDeOrden entidad={fila.entidad} id={fila.id} habilitado={habilitado} onCambio={onCambio} />
+      )}
 
       {esOperaria && (
         <section className="detalle-seccion" aria-label="Consumibles">

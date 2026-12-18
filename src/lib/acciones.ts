@@ -1,4 +1,4 @@
-import type { Accion, Entidad } from '../domain/acciones'
+import type { Accion, Entidad, EntidadAccion } from '../domain/acciones'
 import type { CantidadOrden, OrdenArranque } from '../domain/pausaGeneral'
 import type { Cantidad, Unidad } from '../domain/participaciones'
 import type { Consumible, TipoSM } from '../domain/sobranteMerma'
@@ -58,7 +58,7 @@ async function llamar(
 }
 
 export async function ejecutarAccion(p: {
-  entidad: Entidad
+  entidad: EntidadAccion
   id: string
   accion: Accion
   empleadoId: string
@@ -95,10 +95,10 @@ export async function guardarMp(p: {
   return r && 'codigo' in r ? r : { ok: true }
 }
 
-// Acción sobre una orden de envasado o fraccionado hecha por una operaria; `registra` es quien la anota
+// Acción sobre una orden de envasado, fraccionado o etiquetado hecha por una operaria; `registra` es quien la anota
 // (la encargada que la carga en nombre de la operaria). El panel no manda `registra`: usa accionPanel.
 export function accionPorOperaria(p: {
-  entidad: 'envasado' | 'fraccionado'
+  entidad: 'envasado' | 'fraccionado' | 'etiquetado'
   id: string
   accion: 'iniciar' | 'sumarse' | 'salir' | 'pausar' | 'reanudar' | 'finalizar'
   empleadoId: string
@@ -434,7 +434,7 @@ export async function guardarConsumibles(p: {
 
 // Operarias asignadas a una orden en espera (047): una operaria espera en una sola orden; asignarla a otra la mueve.
 export async function asignarEnEspera(p: {
-  entidad: 'envasado' | 'fraccionado'
+  entidad: 'envasado' | 'fraccionado' | 'etiquetado'
   id: string
   empleados: string[]
   registra?: string

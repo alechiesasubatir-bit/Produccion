@@ -23,6 +23,7 @@ vi.mock('../lib/acciones', () => ({
 }))
 vi.mock('./datosFlujo', () => ({ cargarCandidatas: m.cargarCandidatas }))
 vi.mock('./OperariasOrden', () => ({ OperariasOrden: () => <p>operarias de la orden</p> }))
+vi.mock('./SeccionEtiquetado', () => ({ EtiquetadoDeOrden: () => null }))
 vi.mock('./TablaMp', () => ({ TablaMp: () => null }))
 vi.mock('./ControlesOrden', () => ({ ControlesOrden: () => null }))
 vi.mock('../planta/ListaConsumibles', () => ({

@@ -1,7 +1,7 @@
 import { compararCola } from './flujo'
 import { unidadDeProducto } from './unidades'
 import type { Database } from '../lib/database.types'
-import type { Accion, Entidad } from './acciones'
+import type { Accion, Entidad, EntidadAccion } from './acciones'
 import type { Unidad } from './participaciones'
 
 export type Tarea = Database['produccion']['Views']['v_tareas']['Row']
@@ -39,8 +39,8 @@ export function pideCantidad(entidad: Entidad, accion: Accion = 'finalizar'): bo
 }
 
 // «¿Cuántas unidades envasaste?», «¿Cuántos litros fabricaste?»… `quien`: nombre, o null para «cada una».
-export function preguntaCantidad(entidad: Entidad, unidad: Unidad, quien: 'yo' | 'cada una' | string): string {
-  const verbo = entidad === 'fabricacion' ? 'fabric' : entidad === 'envasado' ? 'envas' : 'fraccion'
+export function preguntaCantidad(entidad: EntidadAccion, unidad: Unidad, quien: 'yo' | 'cada una' | string): string {
+  const verbo = entidad === 'fabricacion' ? 'fabric' : entidad === 'envasado' ? 'envas' : entidad === 'etiquetado' ? 'etiquet' : 'fraccion'
   const que = unidad === 'u' ? 'Cuántas unidades' : unidad === 'kg' ? 'Cuántos kg' : 'Cuántos litros'
   if (quien === 'yo') return `¿${que} ${verbo}aste?`
   if (quien === 'cada una') return `¿${que} ${verbo}ó cada una?`

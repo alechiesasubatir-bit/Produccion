@@ -10,12 +10,15 @@ export function DeclararCantidad({
   personas,
   unidad,
   titulo,
+  aviso,
   onConfirmar,
   onCancelar,
 }: {
   personas: OperariaEnOrden[]
   unidad: Unidad
   titulo: string
+  /** Aviso con todo cargado (p. ej. lo declarado no llega a la cantidad): no bloquea confirmar. */
+  aviso?: (total: number) => string | null
   onConfirmar: (c: Cantidad[]) => void
   onCancelar: () => void
 }) {
@@ -23,6 +26,7 @@ export function DeclararCantidad({
 
   const valores = personas.map((p) => parsearCantidad(textos[p.empleado_id] ?? ''))
   const completo = valores.every((v) => v !== null)
+  const textoAviso = completo && aviso ? aviso(valores.reduce<number>((a, v) => a + (v ?? 0), 0)) : null
 
   function confirmar() {
     if (!completo) return
@@ -51,6 +55,11 @@ export function DeclararCantidad({
           </span>
         </label>
       ))}
+      {textoAviso && (
+        <p className="declarar-aviso" role="status">
+          {textoAviso}
+        </p>
+      )}
       <div className="declarar-acciones">
         <button type="button" className="boton" disabled={!completo} onClick={confirmar}>
           Confirmar
