@@ -16,6 +16,7 @@
 @import './flujo.css';
 @import './linea.css';
 @import './planta.css';
+@import './etiquetas.css';
 @import './encargada.css';
 /* celular: siempre al final, pisa lo anterior solo en pantallas angostas */
 @import './movil.css';

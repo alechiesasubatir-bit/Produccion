@@ -422,6 +422,26 @@ describe('Flujo', () => {
     expect(within(columna('Terminadas hoy')).getAllByRole('article')).toHaveLength(1)
   })
 
+  it('el botón Etiquetas muestra los pendientes y su cajón abre el detalle de la orden de origen', () => {
+    m.filas = [envasadoTerminado()]
+    m.etiquetados = [etq()]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const boton = screen.getByRole('button', { name: /^Etiquetas: 1 pendiente/ })
+    fireEvent.click(boton)
+    const cajon = screen.getByRole('region', { name: 'Etiquetas: Pendientes' })
+    fireEvent.click(within(cajon).getByRole('button', { name: /Lavandina/ }))
+    expect(screen.getByRole('dialog', { name: /^Detalle de / })).toBeInTheDocument()
+  })
+
+  it('una orden de etiquetado que ya no está en el flujo no abre nada', () => {
+    m.filas = []
+    m.etiquetados = [etq()]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('button', { name: /^Etiquetas: 1 pendiente/ }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetas: Pendientes' })).getByRole('button', { name: /Lavandina/ }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('KPIs con reduced motion muestran el valor final', () => {
     m.filas = [fila(), fila()]
     render(<MemoryRouter><Flujo /></MemoryRouter>)

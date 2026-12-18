@@ -1,15 +1,17 @@
 import { LayoutGroup, MotionConfig } from 'motion/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Accion } from '../domain/acciones'
 import { excedidos, excesoDeFila, type ExcesoGranel } from '../domain/alertas'
-import { claveOrigen, pendiente, porOrigen } from '../domain/etiquetado'
+import { claveOrigen, pendiente, porOrigen, resumenEtiquetas } from '../domain/etiquetado'
 import { agruparFlujo, agruparFlujoPorLote, kpisFlujo, type FilaFlujo, type Lote } from '../domain/flujo'
 import { resumenDia } from '../domain/flujoDia'
+import { hoyMontevideo } from '../domain/historial'
 import { estacionesDe, tanqueParaEnvasar } from '../domain/linea'
 import type { Estandar } from '../domain/kpis'
 import { proyeccionEnvasado, proyeccionFabricacion } from '../domain/proyecciones'
 import { accionPanel, borrarEnvasadosExcedidos, ordenarCola } from '../lib/acciones'
+import { ahoraPlanta } from '../lib/hora'
 import { useRealtime } from '../lib/useRealtime'
 import { useTanques } from '../pages/ParedTanques'
 import { cargarAlertas } from './alertas/datosAlertas'
@@ -17,10 +19,12 @@ import { palletsPendientes, pendientesPorOrden, type Pallet } from './datosPalle
 import { cargarEtiquetados } from './datosEtiquetados'
 import { cargarFlujo, cargarOperarias } from './datosFlujo'
 import { cargarEstandares } from './historial/datosHistorial'
+import { DetalleFlujo } from './DetalleFlujo'
 import { EditarEnvasado } from './EditarEnvasado'
 import { EsperandoFabricacion } from './EsperandoFabricacion'
 import { HoyEnPlanta } from './HoyEnPlanta'
 import { KpisFlujo } from './KpisFlujo'
+import { BotonEtiquetas, CajonEtiquetas } from './linea/CajonEtiquetas'
 import { CajonTerminadas } from './linea/CajonTerminadas'
 import { LineaProceso } from './linea/LineaProceso'
 import { useModoPanel } from './modo'
@@ -46,6 +50,12 @@ export function Flujo() {
   const etiquetados = useRealtime('v_etiquetados', cargarEtiquetados, ['etiquetados', 'participaciones', 'asignaciones'])
   const etiquetadosDe = useMemo(() => porOrigen(etiquetados.datos), [etiquetados.datos])
   const conEtiquetadoPendiente = useMemo(() => new Set(etiquetados.datos.filter(pendiente).map(claveOrigen)), [etiquetados.datos])
+  // Cajón «Etiquetas»: lo en curso, lo pendiente y lo terminado hoy; tocar una fila abre el detalle de su orden.
+  const resumenEtq = useMemo(() => resumenEtiquetas(etiquetados.datos, hoyMontevideo(new Date(ahoraPlanta()))), [etiquetados.datos])
+  const [etqAbierto, setEtqAbierto] = useState(false)
+  const cerrarEtq = useCallback(() => setEtqAbierto(false), [])
+  const [ordenEtq, setOrdenEtq] = useState<string | null>(null)
+  const sinVolver = useRef<HTMLElement | null>(null)
   // Una tarjeta por lote (envasados y fraccionados del mismo lote); las estaciones siguen contando órdenes.
   // La fabricación terminada va a Envasado como un tanque con sus envasados adentro (linea.ts).
   const enLinea = flujo.datos
@@ -113,6 +123,7 @@ export function Flujo() {
   const terminadas = sueltas.terminadas
   const estacionTerminadas = estaciones.find((e) => e.id === 'terminadas')
 
+  const filaEtq = ordenEtq ? flujo.datos.find((f) => `${f.entidad}:${f.id}` === ordenEtq) : undefined
   const [aviso, setAviso] = useState<string | null>(null)
   const [nuevaAbierta, setNuevaAbierta] = useState(false)
   // "Cargar envasado" de una fabricación lista: Nueva orden → Envasado con ese tanque.
@@ -264,6 +275,12 @@ export function Flujo() {
             [tanquesEnUso, `tanques en uso de ${estadosTanque.length}`],
           ]}
         />
+        <BotonEtiquetas
+          pendientes={resumenEtq.pendientes.length}
+          enCurso={resumenEtq.enCurso.some((e) => e.corriendo)}
+          abierto={etqAbierto}
+          onAlternar={() => setEtqAbierto((v) => !v)}
+        />
         {!esEncargada && (
           <button type="button" className="boton" onClick={() => setNuevaAbierta(true)} disabled={!flujo.conectado}>
             + Nueva orden
@@ -292,6 +309,31 @@ export function Flujo() {
           />
         )}
       </LayoutGroup>
+      <CajonEtiquetas
+        resumen={resumenEtq}
+        abierta={etqAbierto}
+        onAbrirOrden={(clave) => {
+          // una orden que ya salió del flujo no tiene detalle que abrir
+          if (flujo.datos.some((f) => `${f.entidad}:${f.id}` === clave)) setOrdenEtq(clave)
+        }}
+        onCerrar={cerrarEtq}
+      />
+      {filaEtq && (
+        <DetalleFlujo
+          fila={filaEtq}
+          envasados={[]}
+          nombres={nombres}
+          habilitado={flujo.conectado}
+          cargadoEn={cargadoEn}
+          volverA={sinVolver}
+          onAccion={(a) => void accionar(filaEtq, a)}
+          onCambio={() => {
+            etiquetados.recargar()
+            flujo.recargar()
+          }}
+          onCerrar={() => setOrdenEtq(null)}
+        />
+      )}
       <HoyEnPlanta resumen={dia} terminadas={terminadas} tanques={estadosTanque} proyeccion={proyeccion} />
       {editando && (
         <EditarEnvasado

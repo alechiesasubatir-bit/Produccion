@@ -3,14 +3,10 @@ import type { FilaFlujo } from '../domain/flujo'
 import { GRUPOS_TANQUE, tanquesPorGrupo, type ResumenDia } from '../domain/flujoDia'
 import type { EstadoTanque } from '../domain/tanque'
 import { tituloTarea } from '../domain/tareas'
-import { ahoraPlanta, horaMontevideo } from '../lib/hora'
+import { ahoraPlanta, duracionMin, horaMontevideo } from '../lib/hora'
 
 const num = (n: number) => n.toLocaleString('es-UY', { maximumFractionDigits: 0 })
-const duracion = (min: number) => {
-  const h = Math.floor(min / 60)
-  const m = Math.round(min % 60)
-  return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`
-}
+const duracion = duracionMin
 const VISIBLES = 8
 
 type Medida = 'litros' | 'kilos' | 'unidades'
