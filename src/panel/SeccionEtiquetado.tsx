@@ -2,28 +2,14 @@ import { claveOrigen, porOrigen, progreso, type Etiquetado } from '../domain/eti
 import { useRealtime } from '../lib/useRealtime'
 import { Chip } from '../ui/Chip'
 import { cargarEtiquetados } from './datosEtiquetados'
-import { useGestionOperarias } from './GestionOperarias'
 import { OperariasOrden } from './OperariasOrden'
+import { useGestionEtiquetado } from './useGestionEtiquetado'
 import { unirNombres } from './asignar'
 
 // Un etiquetado de la orden: estado, «hecho / cantidad», sus botones (separados de los del envasado) y sus
 // operarias. Lo acciona la encargada o el administrador, siempre por una operaria, como el envasado.
 function UnEtiquetado({ e, habilitado, onCambio }: { e: Etiquetado; habilitado: boolean; onCambio: () => void }) {
-  // Etiquetar se puede a la vez que se envasa: «ocupada en» un envasado no frena al etiquetado.
-  const asignadas = e.asignadas.map((x) => ({ ...x, ocupada_en: null }))
-  const gestion = useGestionOperarias({
-    orden: {
-      entidad: 'etiquetado',
-      id: e.id,
-      estado: e.estado,
-      producto_tipo: null,
-      titulo: e.etiqueta,
-      esperado: { cantidad: e.cantidad, hecho: e.hecho },
-    },
-    activas: e.operarias,
-    onCambio,
-    asignadas,
-  })
+  const { gestion, asignadas } = useGestionEtiquetado(e, onCambio)
   const enMarcha = e.estado === 'activo' || e.estado === 'pausado'
 
   return (

@@ -1212,3 +1212,91 @@ button.tt-env:focus-visible {
   color: var(--apagado);
   font-size: 11.5px;
 }
+
+/* ---------- Flujo: franja «🏷 Etiquetado» al pie de la tarjeta del envasado/fraccionado ---------- */
+
+.franja-etiquetado {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 9px 6px 10px;
+  border-top: 1px dashed var(--linea-2);
+  font-size: 11px;
+}
+
+.fe-titulo {
+  color: var(--tinta-2);
+  font-weight: 600;
+  font-size: 10.5px;
+}
+
+.fe-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.fe-nombre {
+  flex-basis: 100%;
+  overflow: hidden;
+  color: var(--tinta-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fe-estado {
+  color: var(--apagado);
+  font-weight: 600;
+}
+
+.fe-activo .fe-estado {
+  color: var(--etapa-envasando-tinta);
+}
+
+.fe-avatares {
+  display: flex;
+}
+
+.fe-avatar {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: -4px;
+  border: 1px solid var(--tarjeta);
+  border-radius: 50%;
+  background: var(--etapa-envasando-fondo);
+  color: var(--etapa-envasando-tinta);
+  font-size: 8.5px;
+  font-weight: 700;
+}
+
+.fe-avatar:first-child {
+  margin-left: 0;
+}
+
+.fe-avatares.asignadas .fe-avatar {
+  opacity: 0.6;
+}
+
+.fe-progreso {
+  margin-right: auto;
+  color: var(--tinta-2);
+}
+
+.fe-botones {
+  display: flex;
+  gap: 4px;
+}
+
+.fe-botones .boton-mini {
+  padding: 2px 7px;
+  font-size: 11px;
+}
+
+.fe-aviso {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--error-tinta);
+}

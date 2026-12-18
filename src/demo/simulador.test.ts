@@ -20,7 +20,7 @@ describe('simulador de la demo', () => {
     const ocupados = tanques(s).filter((t) => t.estado !== 'libre')
     expect(tanques(s)).toHaveLength(TANQUES.length)
     expect(ocupados.length).toBeGreaterThanOrEqual(TANQUES.length - 3)
-    const columnas = new Set(flujo(s).map(columnaFlujo))
+    const columnas = new Set(flujo(s).map((f) => columnaFlujo(f)))
     for (const c of ['cola', 'fabricando', 'para_envasar', 'envasando', 'fraccionado', 'terminadas']) {
       expect(columnas, c).toContain(c)
     }

@@ -176,3 +176,28 @@ describe('lotes (envasados y fraccionados del mismo lote en una tarjeta)', () =>
     expect(r2.grupos.envasando.map((f) => f.id)).toEqual([b.id])
   })
 })
+
+describe('etiquetado pendiente (la tarjeta sigue en su columna)', () => {
+  it('envasado terminado con etiquetado pendiente sigue en Envasando; sin el set, a Terminadas', () => {
+    const e = fila({ entidad: 'envasado', estado: 'finalizado', fabricacion_id: 'F9' })
+    const g = agruparFlujo([e], new Set([`envasado:${e.id}`]))
+    expect(g.envasando.map((f) => f.id)).toEqual([e.id])
+    expect(g.terminadas).toEqual([])
+    expect(agruparFlujo([e]).terminadas.map((f) => f.id)).toEqual([e.id])
+    expect(agruparFlujo([e], new Set(['envasado:otro'])).terminadas.map((f) => f.id)).toEqual([e.id])
+  })
+  it('fraccionado terminado con etiquetado pendiente sigue en Fraccionado', () => {
+    const f = fila({ entidad: 'fraccionado', estado: 'finalizado' })
+    expect(agruparFlujo([f], new Set([`fraccionado:${f.id}`])).fraccionado.map((x) => x.id)).toEqual([f.id])
+  })
+  it('una fabricación terminada no se ve afectada por el set', () => {
+    const fab = fila({ estado: 'finalizada' })
+    expect(agruparFlujo([fab], new Set([`fabricacion:${fab.id}`])).terminadas.map((x) => x.id)).toEqual([fab.id])
+  })
+  it('agruparFlujoPorLote: un lote terminado con un miembro por etiquetar sigue en Envasando', () => {
+    const a = fila({ entidad: 'envasado', estado: 'finalizado', fabricacion_id: 'F8' })
+    const b = fila({ entidad: 'envasado', estado: 'finalizado', fabricacion_id: 'F8' })
+    expect(agruparFlujoPorLote([a, b], new Set([`envasado:${b.id}`])).grupos.envasando).toHaveLength(1)
+    expect(agruparFlujoPorLote([a, b]).grupos.terminadas).toHaveLength(1)
+  })
+})

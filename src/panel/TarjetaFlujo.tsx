@@ -2,6 +2,7 @@ import { motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Accion } from '../domain/acciones'
 import type { ExcesoGranel } from '../domain/alertas'
+import type { Etiquetado } from '../domain/etiquetado'
 import type { FilaFlujo } from '../domain/flujo'
 import { tituloTarea } from '../domain/tareas'
 import { modoDemo } from '../lib/modoDemo'
@@ -18,6 +19,7 @@ import { useSalto } from '../ui/useSalto'
 import { AsignarTanque } from './AsignarTanque'
 import { DetalleFlujo } from './DetalleFlujo'
 import { DialogoControl } from './DialogoControl'
+import { FranjaEtiquetado } from './FranjaEtiquetado'
 import { estadoMini, nivelMini, nombresOperarias } from './flujoMini'
 
 function Barra({ pct, etiqueta, pasado = false }: { pct: number; etiqueta: string; pasado?: boolean }) {
@@ -66,6 +68,8 @@ export function TarjetaFlujo({
   exceso = null,
   pendientes = [],
   onBorrarExcedidos,
+  etiquetados = [],
+  onCambioEtiquetado,
 }: {
   fila: FilaFlujo
   nombres: Map<string, string>
@@ -97,6 +101,10 @@ export function TarjetaFlujo({
   /** Envasados sin iniciar de ese lote: lo que se borraría. */
   pendientes?: FilaFlujo[]
   onBorrarExcedidos?: () => void
+  /** Etiquetados del envasado/fraccionado: van en la franja «🏷 Etiquetado» al pie. */
+  etiquetados?: Etiquetado[]
+  /** Recarga tras accionar un etiquetado desde la franja (si falta, onCambio). */
+  onCambioEtiquetado?: () => void
 }) {
   const [detalle, setDetalle] = useState(abrirAlMontar)
   const [controlando, setControlando] = useState(abrirControlAlMontar)
@@ -186,6 +194,9 @@ export function TarjetaFlujo({
         >
           {cuerpo}
         </button>
+      )}
+      {!soloLectura && (
+        <FranjaEtiquetado etiquetados={etiquetados} habilitado={habilitado} onCambio={onCambioEtiquetado ?? onCambio ?? (() => {})} />
       )}
       {detalle && (
         <DetalleFlujo

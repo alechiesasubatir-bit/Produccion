@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Accion } from '../domain/acciones'
 import { excedidos, excesoDeFila, type ExcesoGranel } from '../domain/alertas'
+import { claveOrigen, pendiente, porOrigen } from '../domain/etiquetado'
 import { agruparFlujo, agruparFlujoPorLote, kpisFlujo, type FilaFlujo, type Lote } from '../domain/flujo'
 import { resumenDia } from '../domain/flujoDia'
 import { estacionesDe, tanqueParaEnvasar } from '../domain/linea'
@@ -13,6 +14,7 @@ import { useRealtime } from '../lib/useRealtime'
 import { useTanques } from '../pages/ParedTanques'
 import { cargarAlertas } from './alertas/datosAlertas'
 import { palletsPendientes, pendientesPorOrden, type Pallet } from './datosPallets'
+import { cargarEtiquetados } from './datosEtiquetados'
 import { cargarFlujo, cargarOperarias } from './datosFlujo'
 import { cargarEstandares } from './historial/datosHistorial'
 import { EditarEnvasado } from './EditarEnvasado'
@@ -40,11 +42,15 @@ export function Flujo() {
   const pallets = useRealtime<Pallet>('pallets', palletsPendientes, ['pallets'])
   const palletsPorOrden = useMemo(() => pendientesPorOrden(pallets.datos), [pallets.datos])
   const porLiberar = useMemo(() => new Set(alertas.datos.filter((a) => a.tipo === 'liberar').map((a) => a.entidad_id)), [alertas.datos])
+  // Etiquetados (053+): la franja de cada tarjeta, y el envasado terminado sigue en la línea mientras falte etiquetar.
+  const etiquetados = useRealtime('v_etiquetados', cargarEtiquetados, ['etiquetados', 'participaciones', 'asignaciones'])
+  const etiquetadosDe = useMemo(() => porOrigen(etiquetados.datos), [etiquetados.datos])
+  const conEtiquetadoPendiente = useMemo(() => new Set(etiquetados.datos.filter(pendiente).map(claveOrigen)), [etiquetados.datos])
   // Una tarjeta por lote (envasados y fraccionados del mismo lote); las estaciones siguen contando órdenes.
   // La fabricación terminada va a Envasado como un tanque con sus envasados adentro (linea.ts).
   const enLinea = flujo.datos
-  const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(enLinea), [enLinea])
-  const sueltas = useMemo(() => agruparFlujo(enLinea), [enLinea])
+  const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(enLinea, conEtiquetadoPendiente), [enLinea, conEtiquetadoPendiente])
+  const sueltas = useMemo(() => agruparFlujo(enLinea, conEtiquetadoPendiente), [enLinea, conEtiquetadoPendiente])
   const kpis = useMemo(() => kpisFlujo(flujo.datos), [flujo.datos])
   const dia = useMemo(() => resumenDia(flujo.datos), [flujo.datos])
   const estaciones = useMemo(() => estacionesDe(grupos, dia, sueltas), [grupos, dia, sueltas])
@@ -237,6 +243,11 @@ export function Flujo() {
         exceso={exceso}
         pendientes={exceso ? pendientesDe(exceso) : []}
         onBorrarExcedidos={exceso ? () => void borrarExcedidos(exceso) : undefined}
+        etiquetados={f.entidad === 'fabricacion' ? undefined : etiquetadosDe.get(claveOrigen({ origen_entidad: f.entidad, origen_id: f.id }))}
+        onCambioEtiquetado={() => {
+          etiquetados.recargar()
+          flujo.recargar()
+        }}
       />
     )
   }

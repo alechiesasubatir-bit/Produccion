@@ -21,8 +21,18 @@ export function esperandoFabricacion(f: FilaFlujo): boolean {
   return f.entidad === 'envasado' && f.fabricacion_id === null
 }
 
-export function columnaFlujo(f: FilaFlujo): Columna {
-  if (f.estado === 'finalizada' || f.estado === 'finalizado') return 'terminadas'
+/** Clave `entidad:id` de la orden, la misma que `claveOrigen` de sus etiquetados. */
+const claveOrden = (f: FilaFlujo) => `${f.entidad}:${f.id}`
+
+/**
+ * `conEtiquetadoPendiente`: claves `entidad:id` de envasados/fraccionados con etiquetado sin terminar.
+ * Terminados pero con algo por etiquetar siguen en su columna de trabajo (marcados terminados).
+ */
+export function columnaFlujo(f: FilaFlujo, conEtiquetadoPendiente?: Set<string>): Columna {
+  if (f.estado === 'finalizada' || f.estado === 'finalizado') {
+    if (f.entidad !== 'fabricacion' && conEtiquetadoPendiente?.has(claveOrden(f))) return f.entidad === 'fraccionado' ? 'fraccionado' : 'envasando'
+    return 'terminadas'
+  }
   if (f.entidad === 'fraccionado') return 'fraccionado'
   if (f.entidad === 'envasado') return f.estado === 'cola' ? 'para_envasar' : 'envasando'
   if (f.estado === 'cola') return 'cola'
@@ -41,9 +51,9 @@ export function compararCola(
   return pa !== pb ? (pa < pb ? -1 : 1) : a.created_at.localeCompare(b.created_at)
 }
 
-export function agruparFlujo(filas: FilaFlujo[]): Record<Columna, FilaFlujo[]> {
+export function agruparFlujo(filas: FilaFlujo[], conEtiquetadoPendiente?: Set<string>): Record<Columna, FilaFlujo[]> {
   const grupos = Object.fromEntries(COLUMNAS.map((c) => [c.id, [] as FilaFlujo[]])) as Record<Columna, FilaFlujo[]>
-  for (const f of filas.filter((x) => !esperandoFabricacion(x))) grupos[columnaFlujo(f)].push(f)
+  for (const f of filas.filter((x) => !esperandoFabricacion(x))) grupos[columnaFlujo(f, conEtiquetadoPendiente)].push(f)
   for (const c of COLUMNAS) {
     grupos[c.id].sort((a, b) =>
       c.id === 'terminadas'
@@ -126,7 +136,10 @@ export function lotesFlujo(filas: FilaFlujo[]): Map<string, Lote> {
 }
 
 /** Como agruparFlujo, pero cada lote aparece una sola vez (su representante) en su columna. */
-export function agruparFlujoPorLote(filas: FilaFlujo[]): {
+export function agruparFlujoPorLote(
+  filas: FilaFlujo[],
+  conEtiquetadoPendiente?: Set<string>,
+): {
   grupos: Record<Columna, FilaFlujo[]>
   lotes: Map<string, Lote>
   loteDe: Map<string, Lote>
@@ -138,7 +151,13 @@ export function agruparFlujoPorLote(filas: FilaFlujo[]): {
     const l = loteDe.get(f.id)
     return !l || l.representante.id === f.id
   })
+  // Un lote con algún miembro por etiquetar sigue en la línea: se marca su representante.
+  let pendientes = conEtiquetadoPendiente
+  if (pendientes) {
+    pendientes = new Set(pendientes)
+    for (const l of lotes.values()) if (l.miembros.some((x) => conEtiquetadoPendiente?.has(claveOrden(x)))) pendientes.add(claveOrden(l.representante))
+  }
   // El representante es el miembro que define la columna, así que agruparFlujo ya lo ubica bien.
-  const grupos = agruparFlujo(visibles)
+  const grupos = agruparFlujo(visibles, pendientes)
   return { grupos, lotes, loteDe }
 }

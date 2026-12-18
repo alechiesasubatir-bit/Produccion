@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   filas: [] as unknown[],
   alertas: [] as unknown[],
   pallets: [] as unknown[],
+  etiquetados: [] as unknown[],
   borrarEnvasadosExcedidos: vi.fn(),
   accionPanel: vi.fn(),
   registrarControl: vi.fn(),
@@ -56,7 +57,7 @@ vi.mock('../lib/useRealtime', () => ({
   useCambios: () => {},
   useRealtime: (tabla: string, _cargar: unknown, canales: string[]) => ({
     ...(m.canales[tabla] = canales, {}),
-    datos: tabla === 'v_flujo' ? m.filas : tabla === 'alertas' ? m.alertas : tabla === 'pallets' ? m.pallets : [{ empleado_id: 'E1', nombre: 'Laura Paz' }],
+    datos: tabla === 'v_flujo' ? m.filas : tabla === 'alertas' ? m.alertas : tabla === 'pallets' ? m.pallets : tabla === 'v_etiquetados' ? m.etiquetados : [{ empleado_id: 'E1', nombre: 'Laura Paz' }],
     cargado: true,
     conectado: true,
     enVivo: true,
@@ -137,6 +138,7 @@ describe('Flujo', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     m.alertas = []
+    m.etiquetados = []
   })
 
   it('la cola sigue el orden guardado y la prioritaria lleva el chip «Alta»', () => {
@@ -364,6 +366,60 @@ describe('Flujo', () => {
     rerender(<MemoryRouter><Flujo /></MemoryRouter>)
     expect(screen.getAllByRole('article')).toHaveLength(1)
     expect(within(columna('Tanques')).getByRole('article')).toHaveTextContent('Laura Paz')
+  })
+
+  const etq = (over: Record<string, unknown> = {}) => ({
+    id: 'q1',
+    estado: 'cola',
+    origen_entidad: 'envasado',
+    origen_id: 'env1',
+    etiqueta: 'Frente',
+    producto: 'Lavandina',
+    color: null,
+    presentacion: '1 L',
+    lote: 'L-1',
+    cantidad: 100,
+    hecho: 30,
+    inicio: null,
+    fin: null,
+    created_at: '2026-12-18T09:00:00Z',
+    min_efectivos: null,
+    corriendo: false,
+    operarias: [],
+    asignadas: [],
+    participaciones: [],
+    ...over,
+  })
+  const envasadoTerminado = () =>
+    fila({ id: 'env1', entidad: 'envasado', estado: 'finalizado', fabricacion_id: 'F1', tanque_codigo: null, cantidad: 100, fin: '2026-12-18T11:00:00Z' })
+
+  it('escucha los etiquetados (y sus participaciones y asignaciones)', () => {
+    m.filas = []
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(m.canales.v_etiquetados).toEqual(['etiquetados', 'participaciones', 'asignaciones'])
+  })
+
+  it('un envasado terminado con etiquetado pendiente sigue en Envasado con la franja; el detalle se abre igual', async () => {
+    m.filas = [envasadoTerminado()]
+    m.etiquetados = [etq()]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const tarjeta = within(columna('Envasado')).getByRole('article')
+    const franja = within(tarjeta).getByRole('group', { name: /^🏷 Etiquetado/ })
+    expect(within(franja).getByText('En cola')).toBeInTheDocument()
+    expect(within(franja).getByText('30 / 100')).toBeInTheDocument()
+    expect(within(tarjeta).getByRole('button', { name: /^Ver detalle de / })).toBeInTheDocument()
+    // tocar un botón de la franja no abre el detalle del envasado
+    await act(async () => fireEvent.click(within(franja).getByRole('button', { name: 'Asignar' })))
+    expect(screen.queryByRole('dialog', { name: /^Detalle de / })).toBeNull()
+  })
+
+  it('con el etiquetado terminado el envasado pasa a Terminadas hoy', () => {
+    m.filas = [envasadoTerminado()]
+    m.etiquetados = [etq({ estado: 'finalizado', hecho: 100 })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(within(columna('Envasado')).queryAllByRole('article')).toHaveLength(0)
+    fireEvent.click(botonTerminadas())
+    expect(within(columna('Terminadas hoy')).getAllByRole('article')).toHaveLength(1)
   })
 
   it('KPIs con reduced motion muestran el valor final', () => {
