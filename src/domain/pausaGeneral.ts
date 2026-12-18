@@ -1,10 +1,11 @@
-import type { Entidad, EntidadAccion } from './acciones'
+import type { EntidadAccion } from './acciones'
+import type { Etiquetado } from './etiquetado'
 import type { FilaFlujo } from './flujo'
 import type { Cantidad, Unidad } from './participaciones'
 
-export type RefOrden = { entidad: Entidad; id: string }
+export type RefOrden = { entidad: EntidadAccion; id: string }
 /** `motivo`: obligatorio cuando la cantidad es 0 (la operaria no llegó a hacer nada). */
-export type CantidadOrden = { entidad: EntidadAccion; id: string } & Cantidad & { motivo?: string }
+export type CantidadOrden = RefOrden & Cantidad & { motivo?: string }
 /** Una orden en marcha al pausar: las del flujo y los etiquetados (que no están en el flujo). */
 export type OrdenAPausar = { entidad: EntidadAccion; id: string; operarias: { empleado_id: string }[] }
 export type OrdenArranque = RefOrden & { empleados: string[] }
@@ -12,7 +13,8 @@ export type PausaAbierta = { id: string; inicio: string }
 
 export type EstadoArranque = {
   ref: RefOrden
-  orden: FilaFlujo | null
+  /** La orden de ahora: del flujo o, para un etiquetado, de v_etiquetados. */
+  orden: FilaFlujo | Etiquetado | null
   /** La orden ya no está pausada (la cerraron o la reanudaron durante la noche). */
   cerrada: boolean
   reanudar: boolean
@@ -42,7 +44,7 @@ export function unidadPorDefecto(_o?: unknown): Unidad {
 }
 
 // Órdenes que piden cantidad y donde alguna operaria todavía no la declaró.
-export function faltanCantidades(ordenes: OrdenAPausar[], cantidades: CantidadOrden[]): { entidad: EntidadAccion; id: string }[] {
+export function faltanCantidades(ordenes: OrdenAPausar[], cantidades: CantidadOrden[]): RefOrden[] {
   return ordenes
     .filter(pideCantidad)
     .filter((o) =>
@@ -56,12 +58,17 @@ export function faltanCantidades(ordenes: OrdenAPausar[], cantidades: CantidadOr
 // `activas`: ids de las operarias activas (v_operarias). Las de anoche que ya no están activas no se
 // premarcan: el Arranque las rechazaría con OPERARIA_INACTIVA.
 export function armarArranque(
-  filas: { entidad: Entidad; entidad_id: string; estaba: 'en_curso' | 'pausada'; operarias: string[] }[],
+  filas: { entidad: EntidadAccion; entidad_id: string; estaba: 'en_curso' | 'pausada'; operarias: string[] }[],
   flujo: FilaFlujo[],
   activas: ReadonlySet<string>,
+  etiquetados: Etiquetado[] = [],
 ): EstadoArranque[] {
   return filas.map((f) => {
-    const orden = flujo.find((o) => o.entidad === f.entidad && o.id === f.entidad_id) ?? null
+    // los etiquetados no están en el flujo: se buscan en v_etiquetados
+    const orden =
+      f.entidad === 'etiquetado'
+        ? (etiquetados.find((e) => e.id === f.entidad_id) ?? null)
+        : (flujo.find((o) => o.entidad === f.entidad && o.id === f.entidad_id) ?? null)
     const cerrada = !orden || (orden.estado !== 'pausada' && orden.estado !== 'pausado')
     return {
       ref: { entidad: f.entidad, id: f.entidad_id },
@@ -73,7 +80,8 @@ export function armarArranque(
   })
 }
 
-// Errores por orden (clave `${entidad}:${id}`) de las que se van a reanudar.
+// Errores por orden (clave `${entidad}:${id}`) de las que se van a reanudar. Una operaria puede volver a un
+// envasado y a un etiquetado a la vez: solo se controla que no esté en dos envasados.
 export function erroresArranque(e: EstadoArranque[], nombres: Map<string, string>): Record<string, string> {
   const errores: Record<string, string> = {}
   const marcadas = e.filter((x) => x.reanudar && !x.cerrada)

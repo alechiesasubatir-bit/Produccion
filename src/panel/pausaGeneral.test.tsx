@@ -392,6 +392,36 @@ describe('BotonPausaGeneral', () => {
       expect(within(orden('Shampoo')).getByText('Elegí al menos una operaria.')).toBeInTheDocument()
     })
 
+    it('un etiquetado congelado se ofrece y se reanuda; la misma operaria puede volver a un envasado y a un etiquetado', async () => {
+      m.flujo = [fila({ entidad: 'envasado', id: 'v1', estado: 'pausado', producto: 'Acondicionador' })]
+      m.ordenesPausa = [
+        { pausa_id: 'p1', entidad: 'envasado', entidad_id: 'v1', estaba: 'en_curso', operarias: ['e2'] },
+        { pausa_id: 'p1', entidad: 'etiquetado', entidad_id: 'q1', estaba: 'en_curso', operarias: ['e2'] },
+      ]
+      m.etiquetados = [
+        {
+          id: 'q1', estado: 'pausado', origen_entidad: 'envasado', origen_id: 'v1', etiqueta: 'Frente 1 L', producto: 'Lavandina',
+          color: null, presentacion: '1 L', lote: 'L-1', cantidad: 100, hecho: 0, inicio: null, fin: null,
+          created_at: '2026-11-16T11:00:00Z', min_efectivos: null, corriendo: false, operarias: [], asignadas: [], participaciones: [],
+        },
+      ]
+      await montar(PAUSA)
+      await abrir(/Arranque/)
+      const dialogo = screen.getByRole('dialog', { name: 'Arranque' })
+      expect(within(dialogo).getByRole('heading', { name: 'Etiquetado' })).toBeInTheDocument()
+      expect(within(orden('Lavandina')).getByText('Frente 1 L')).toBeInTheDocument()
+      expect(within(orden('Lavandina')).getByRole('checkbox', { name: 'Reanudar' })).toBeChecked()
+      expect(within(orden('Lavandina')).getByRole('checkbox', { name: 'Bea' })).toBeChecked()
+      expect(within(dialogo).queryByText(/ya está en otro/)).not.toBeInTheDocument()
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirmar arranque' }))
+      })
+      expect(m.arranqueGeneral).toHaveBeenCalledWith([
+        { entidad: 'envasado', id: 'v1', empleados: ['e2'] },
+        { entidad: 'etiquetado', id: 'q1', empleados: ['e2'] },
+      ])
+    })
+
     it('tras el arranque exitoso avisa para recargar la pausa', async () => {
       const onCambio = vi.fn()
       await act(async () => {

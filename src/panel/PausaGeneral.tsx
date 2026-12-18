@@ -61,7 +61,8 @@ const deEtiquetado = (e: Etiquetado): OrdenPausa => ({
   operarias: e.operarias,
 })
 
-const NOMBRE_ENTIDAD: Record<Entidad, string> = {
+const NOMBRE_ENTIDAD: Record<EntidadAccion, string> = {
+  etiquetado: 'etiquetado',
   fabricacion: 'fabricación',
   envasado: 'envasado',
   fraccionado: 'fraccionado',
@@ -74,6 +75,10 @@ const clave = (r: RefOrden | { entidad: EntidadAccion; id: string }) => `${r.ent
 // Fraccionado sin producto: se nombra por su descripción (como en la tarjeta del flujo).
 const nombreOrden = (o: FilaFlujo) => o.producto ?? o.descripcion ?? null
 const detalle = (o: FilaFlujo) => (o.entidad === 'fabricacion' ? o.tanque_codigo : o.presentacion ?? o.tanque_codigo)
+// En el Arranque la orden puede ser un etiquetado (de v_etiquetados): se nombra por producto y etiqueta.
+const esEtiquetado = (o: FilaFlujo | Etiquetado): o is Etiquetado => 'origen_id' in o
+const nombreDe = (o: FilaFlujo | Etiquetado) => (esEtiquetado(o) ? o.producto : nombreOrden(o))
+const detalleDe = (o: FilaFlujo | Etiquetado) => (esEtiquetado(o) ? o.etiqueta : detalle(o))
 const enCurso = (o: FilaFlujo) => o.estado === 'fabricando' || o.estado === 'activo'
 
 // Botón grande del encabezado: «Pausa General» o, con la planta en pausa, «Arranque».
@@ -303,10 +308,10 @@ function DialogoArranque({
 
   useEffect(() => {
     let vigente = true
-    Promise.all([cargarOrdenesPausa(pausa.id), cargarFlujo(), cargarOperarias()]).then(
-      ([filas, flujo, ops]) => {
+    Promise.all([cargarOrdenesPausa(pausa.id), cargarFlujo(), cargarOperarias(), cargarEtiquetados()]).then(
+      ([filas, flujo, ops, etiquetados]) => {
         if (!vigente) return
-        const e = armarArranque(filas, flujo, new Set(ops.map((o) => o.empleado_id)))
+        const e = armarArranque(filas, flujo, new Set(ops.map((o) => o.empleado_id)), etiquetados ?? [])
         setOperarias(ops)
         setCandidatas(Object.fromEntries(e.map((x) => [clave(x.ref), [...x.empleados]])))
         setEstados(e)
@@ -357,7 +362,7 @@ function DialogoArranque({
         Planta en pausa desde las {hora(pausa.inicio)}. Marcá las órdenes que se reanudan y quiénes vuelven a cada una.
       </p>
       {estados === null && !error && <p className="pg-nota">Cargando órdenes…</p>}
-      {GRUPOS.map((g) => {
+      {GRUPOS_PAUSA.map((g) => {
         const delGrupo = lista.filter((x) => x.ref.entidad === g.entidad)
         if (delGrupo.length === 0) return null
         return (
@@ -366,14 +371,14 @@ function DialogoArranque({
             <ul className="pg-ordenes">
               {delGrupo.map((x) => {
                 const k = clave(x.ref)
-                const titulo = (x.orden && nombreOrden(x.orden)) ?? `Orden de ${NOMBRE_ENTIDAD[x.ref.entidad]}`
+                const titulo = (x.orden && nombreDe(x.orden)) ?? `Orden de ${NOMBRE_ENTIDAD[x.ref.entidad]}`
                 if (x.cerrada) {
                   const cerradaDeNoche = !x.orden || CERRADAS.has(x.orden.estado)
                   return (
                     <li key={k} className="pg-orden es-cerrada" role="group" aria-label={titulo}>
                       <div className="pg-orden-titulo">
                         <strong>{titulo}</strong>
-                        {x.orden && detalle(x.orden) && <span className="pg-detalle">{detalle(x.orden)}</span>}
+                        {x.orden && detalleDe(x.orden) && <span className="pg-detalle">{detalleDe(x.orden)}</span>}
                         <span className="pg-estado">
                           {cerradaDeNoche ? 'cerrada en la noche' : 'reanudada durante la noche'}
                         </span>
@@ -386,7 +391,7 @@ function DialogoArranque({
                   <li key={k} className="pg-orden" role="group" aria-label={titulo}>
                     <div className="pg-orden-titulo">
                       <strong>{titulo}</strong>
-                      {x.orden && detalle(x.orden) && <span className="pg-detalle">{detalle(x.orden)}</span>}
+                      {x.orden && detalleDe(x.orden) && <span className="pg-detalle">{detalleDe(x.orden)}</span>}
                       <label className="pg-reanudar">
                         <input
                           type="checkbox"

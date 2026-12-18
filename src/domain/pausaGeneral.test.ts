@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FilaFlujo } from './flujo'
+import type { Etiquetado } from './etiquetado'
 import {
   armarArranque,
   erroresArranque,
@@ -104,6 +105,22 @@ describe('armarArranque', () => {
     ])
   })
 
+  it('un etiquetado se busca entre los etiquetados (no está en el flujo)', () => {
+    const etq = { id: 'q1', estado: 'pausado' } as Etiquetado
+    const fin = { id: 'q2', estado: 'finalizado' } as Etiquetado
+    const r = armarArranque(
+      [
+        { entidad: 'etiquetado', entidad_id: 'q1', estaba: 'en_curso', operarias: ['A'] },
+        { entidad: 'etiquetado', entidad_id: 'q2', estaba: 'en_curso', operarias: ['A'] },
+      ],
+      flujo,
+      activas,
+      [etq, fin],
+    )
+    expect(r[0]).toMatchObject({ ref: { entidad: 'etiquetado', id: 'q1' }, orden: etq, cerrada: false, reanudar: true, empleados: ['A'] })
+    expect(r[1]).toMatchObject({ cerrada: true, reanudar: false })
+  })
+
   it('operarias vacías dan empleados vacío', () => {
     const [x] = armarArranque([{ entidad: 'envasado', entidad_id: 'e1', estaba: 'en_curso', operarias: [] }], flujo, activas)
     expect(x.empleados).toEqual([])
@@ -121,7 +138,7 @@ describe('armarArranque', () => {
 
 describe('erroresArranque', () => {
   const nombres = new Map([['A', 'Ana']])
-  const est = (entidad: 'fabricacion' | 'envasado' | 'fraccionado', id: string, empleados: string[], extra = {}) => ({
+  const est = (entidad: 'fabricacion' | 'envasado' | 'fraccionado' | 'etiquetado', id: string, empleados: string[], extra = {}) => ({
     ref: { entidad, id },
     orden: null,
     cerrada: false,
@@ -132,6 +149,10 @@ describe('erroresArranque', () => {
 
   it('orden marcada sin operarias', () => {
     expect(erroresArranque([est('envasado', 'e1', [])], nombres)).toEqual({ 'envasado:e1': 'Elegí al menos una operaria.' })
+  })
+
+  it('la misma operaria en un envasado y un etiquetado no es error', () => {
+    expect(erroresArranque([est('envasado', 'e1', ['A']), est('etiquetado', 'q1', ['A'])], nombres)).toEqual({})
   })
 
   it('misma operaria en dos envasados', () => {
