@@ -4,6 +4,7 @@
 
 import type { ControlHistorial } from '../domain/control'
 import type { RolPersona } from '../domain/roles'
+import type { EntidadAccion } from '../domain/acciones'
 import type { OperariaEnOrden, Participacion } from '../domain/participaciones'
 
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
@@ -605,6 +606,29 @@ export type Database = {
         /** Operarias esperando en la orden (047); [] en fabricaciones. */
         asignadas: { empleado_id: Uuid; nombre: string; ocupada_en: string | null }[] | null
       }>
+      v_etiquetados: Vista<{
+        id: Uuid
+        estado: 'cola' | 'activo' | 'pausado' | 'finalizado'
+        origen_entidad: 'envasado' | 'fraccionado'
+        origen_id: Uuid
+        etiqueta: string
+        producto: string | null
+        color: string | null
+        presentacion: string | null
+        /** Lote de la orden de origen (lote_doc ?? lote). */
+        lote: string | null
+        cantidad: number
+        /** Unidades hechas: suma de la cantidad efectiva de las participaciones cerradas. */
+        hecho: number
+        inicio: Ts | null
+        fin: Ts | null
+        created_at: Ts
+        min_efectivos: number | null
+        corriendo: boolean
+        operarias: OperariaEnOrden[]
+        asignadas: { empleado_id: Uuid; nombre: string; ocupada_en: string | null }[]
+        participaciones: Participacion[]
+      }>
       v_tareas: Vista<{
         entidad: EntidadEvento
         id: Uuid
@@ -700,7 +724,7 @@ export type Database = {
     Functions: {
       accion: {
         Args: {
-          p_entidad: EntidadEvento
+          p_entidad: EntidadAccion
           p_id: Uuid
           p_accion: 'iniciar' | 'sumarse' | 'salir' | 'pausar' | 'reanudar' | 'finalizar' | 'cancelar'
           p_empleado_id?: Uuid

@@ -1,4 +1,6 @@
 export type Entidad = 'fabricacion' | 'envasado' | 'fraccionado'
+/** Entidades que acepta accion(): las de siempre más el etiquetado (no es una Entidad global). */
+export type EntidadAccion = Entidad | 'etiquetado'
 export type Accion = 'iniciar' | 'sumarse' | 'salir' | 'pausar' | 'reanudar' | 'finalizar' | 'cancelar'
 
 interface Transicion {
