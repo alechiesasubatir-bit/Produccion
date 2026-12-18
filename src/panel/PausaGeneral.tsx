@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { Entidad } from '../domain/acciones'
+import type { Entidad, EntidadAccion } from '../domain/acciones'
+import type { Etiquetado } from '../domain/etiquetado'
 import type { FilaFlujo } from '../domain/flujo'
+import type { OperariaEnOrden } from '../domain/participaciones'
 import {
   armarArranque,
   erroresArranque,
@@ -19,6 +21,7 @@ import { mensajeError } from '../lib/errores'
 import { Modal } from './Modal'
 import { horaMontevideo } from '../lib/hora'
 import { cargarFlujo, cargarOperarias, type OperariaNombre } from './datosFlujo'
+import { cargarEtiquetados } from './datosEtiquetados'
 import { cargarOrdenesPausa } from './datosPausaGeneral'
 
 const GRUPOS: { entidad: Entidad; titulo: string }[] = [
@@ -26,6 +29,37 @@ const GRUPOS: { entidad: Entidad; titulo: string }[] = [
   { entidad: 'envasado', titulo: 'Envasado' },
   { entidad: 'fraccionado', titulo: 'Fraccionado' },
 ]
+
+// La pausa también congela los etiquetados en marcha (no están en el flujo).
+const GRUPOS_PAUSA: { entidad: EntidadAccion; titulo: string }[] = [...GRUPOS, { entidad: 'etiquetado', titulo: 'Etiquetado' }]
+
+// Lo que el diálogo de pausa muestra de cada orden en marcha.
+type OrdenPausa = {
+  entidad: EntidadAccion
+  id: string
+  enCurso: boolean
+  nombre: string | null
+  detalle: string | null
+  operarias: OperariaEnOrden[]
+}
+
+const deFlujo = (o: FilaFlujo): OrdenPausa => ({
+  entidad: o.entidad,
+  id: o.id,
+  enCurso: enCurso(o),
+  nombre: nombreOrden(o),
+  detalle: detalle(o),
+  operarias: o.operarias,
+})
+
+const deEtiquetado = (e: Etiquetado): OrdenPausa => ({
+  entidad: 'etiquetado',
+  id: e.id,
+  enCurso: e.estado === 'activo',
+  nombre: e.producto,
+  detalle: e.etiqueta,
+  operarias: e.operarias,
+})
 
 const NOMBRE_ENTIDAD: Record<Entidad, string> = {
   fabricacion: 'fabricación',
@@ -36,7 +70,7 @@ const NOMBRE_ENTIDAD: Record<Entidad, string> = {
 const CERRADAS = new Set(['finalizada', 'finalizado', 'cancelada', 'cancelado'])
 
 const hora = (iso: string) => horaMontevideo(new Date(iso).getTime())
-const clave = (r: RefOrden) => `${r.entidad}:${r.id}`
+const clave = (r: RefOrden | { entidad: EntidadAccion; id: string }) => `${r.entidad}:${r.id}`
 // Fraccionado sin producto: se nombra por su descripción (como en la tarjeta del flujo).
 const nombreOrden = (o: FilaFlujo) => o.producto ?? o.descripcion ?? null
 const detalle = (o: FilaFlujo) => (o.entidad === 'fabricacion' ? o.tanque_codigo : o.presentacion ?? o.tanque_codigo)
@@ -105,7 +139,7 @@ function useCierreSeguro(sucio: boolean, onCerrar: () => void, que: string) {
 }
 
 function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: () => void }) {
-  const [ordenes, setOrdenes] = useState<FilaFlujo[] | null>(null)
+  const [ordenes, setOrdenes] = useState<OrdenPausa[] | null>(null)
   const [textos, setTextos] = useState<Record<string, string>>({})
   // Motivo de cada cantidad en 0 (misma clave que textos): sin motivo, el 0 no cuenta como declarado.
   const [motivos, setMotivos] = useState<Record<string, string>>({})
@@ -114,8 +148,13 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
 
   useEffect(() => {
     let vigente = true
-    cargarFlujo().then(
-      (flujo) => vigente && setOrdenes(ordenesEnMarcha(flujo)),
+    Promise.all([cargarFlujo(), cargarEtiquetados()]).then(
+      ([flujo, etiquetados]) =>
+        vigente &&
+        setOrdenes([
+          ...ordenesEnMarcha(flujo).map(deFlujo),
+          ...(etiquetados ?? []).filter((e) => e.estado === 'activo' || e.estado === 'pausado').map(deEtiquetado),
+        ]),
       (e: unknown) => vigente && setError(mensajeError(e).texto),
     )
     return () => {
@@ -124,15 +163,14 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
   }, [])
 
   const lista = ordenes ?? []
-  // envasado y fraccionado se declaran en unidades (032)
-  const unidad = (o: FilaFlujo) => unidadPorDefecto(o)
   const cantidades: CantidadOrden[] = lista.filter(pideCantidad).flatMap((o) =>
     o.operarias.flatMap((op) => {
       const k = `${clave(o)}:${op.empleado_id}`
       const n = parsearCantidad(textos[k] ?? '', true)
       const motivo = (motivos[k] ?? '').trim()
       if (n === null || (n === 0 && !motivo)) return []
-      return [{ entidad: o.entidad, id: o.id, empleadoId: op.empleado_id, cantidad: n, unidad: unidad(o), ...(n === 0 ? { motivo } : {}) }]
+      // envasado, fraccionado y etiquetado se declaran en unidades (032)
+      return [{ entidad: o.entidad, id: o.id, empleadoId: op.empleado_id, cantidad: n, unidad: unidadPorDefecto(), ...(n === 0 ? { motivo } : {}) }]
     }),
   )
   const puedeConfirmar = lista.length > 0 && faltanCantidades(lista, cantidades).length === 0 && !enviando
@@ -156,11 +194,11 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
       {ordenes !== null && lista.length === 0 && <p className="pg-vacio">No hay órdenes en marcha</p>}
       {lista.length > 0 && (
         <p className="pg-nota">
-          Se pausan todas las órdenes en marcha y salen las operarias. En envasado y fraccionado, cargá cuánto hizo
-          cada una.
+          Se pausan todas las órdenes en marcha y salen las operarias. En envasado, fraccionado y etiquetado, cargá
+          cuánto hizo cada una.
         </p>
       )}
-      {GRUPOS.map((g) => {
+      {GRUPOS_PAUSA.map((g) => {
         const delGrupo = lista.filter((o) => o.entidad === g.entidad)
         if (delGrupo.length === 0) return null
         return (
@@ -170,10 +208,10 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
               {delGrupo.map((o) => (
                 <li key={o.id} className="pg-orden">
                   <div className="pg-orden-titulo">
-                    <strong>{nombreOrden(o) ?? 'Sin producto'}</strong>
-                    {detalle(o) && <span className="pg-detalle">{detalle(o)}</span>}
-                    <span className={`pg-estado${enCurso(o) ? ' en-curso' : ''}`}>
-                      {enCurso(o) ? 'En curso' : 'Pausada'}
+                    <strong>{o.nombre ?? 'Sin producto'}</strong>
+                    {o.detalle && <span className="pg-detalle">{o.detalle}</span>}
+                    <span className={`pg-estado${o.enCurso ? ' en-curso' : ''}`}>
+                      {o.enCurso ? 'En curso' : 'Pausada'}
                     </span>
                   </div>
                   {!pideCantidad(o) || o.operarias.length === 0 ? (

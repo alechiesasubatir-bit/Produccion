@@ -38,6 +38,7 @@ describe('pideCantidad / unidadPorDefecto', () => {
     expect(pideCantidad(fila({ entidad: 'fabricacion', id: 'a', estado: 'fabricando' }))).toBe(false)
     expect(pideCantidad(fila({ entidad: 'envasado', id: 'a', estado: 'activo' }))).toBe(true)
     expect(pideCantidad(fila({ entidad: 'fraccionado', id: 'a', estado: 'activo' }))).toBe(true)
+    expect(pideCantidad({ entidad: 'etiquetado' })).toBe(true)
   })
 
   it('en unidades, sea polvo o líquido (032)', () => {
@@ -53,6 +54,12 @@ describe('faltanCantidades', () => {
   it('detecta la operaria sin cantidad en un envasado e ignora fabricaciones', () => {
     const r = faltanCantidades([env, fab], [{ entidad: 'envasado', id: 'e1', empleadoId: 'A', cantidad: 5, unidad: 'L' }])
     expect(r).toEqual([{ entidad: 'envasado', id: 'e1' }])
+  })
+
+  it('un etiquetado también pide la cantidad de cada operaria', () => {
+    const etq = { entidad: 'etiquetado' as const, id: 'q1', operarias: [op('A')] }
+    expect(faltanCantidades([etq], [])).toEqual([{ entidad: 'etiquetado', id: 'q1' }])
+    expect(faltanCantidades([etq], [{ entidad: 'etiquetado', id: 'q1', empleadoId: 'A', cantidad: 3, unidad: 'u' }])).toEqual([])
   })
 
   it('nada falta si están todas', () => {

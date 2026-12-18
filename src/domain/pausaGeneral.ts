@@ -1,10 +1,12 @@
-import type { Entidad } from './acciones'
+import type { Entidad, EntidadAccion } from './acciones'
 import type { FilaFlujo } from './flujo'
 import type { Cantidad, Unidad } from './participaciones'
 
 export type RefOrden = { entidad: Entidad; id: string }
 /** `motivo`: obligatorio cuando la cantidad es 0 (la operaria no llegó a hacer nada). */
-export type CantidadOrden = RefOrden & Cantidad & { motivo?: string }
+export type CantidadOrden = { entidad: EntidadAccion; id: string } & Cantidad & { motivo?: string }
+/** Una orden en marcha al pausar: las del flujo y los etiquetados (que no están en el flujo). */
+export type OrdenAPausar = { entidad: EntidadAccion; id: string; operarias: { empleado_id: string }[] }
 export type OrdenArranque = RefOrden & { empleados: string[] }
 export type PausaAbierta = { id: string; inicio: string }
 
@@ -30,17 +32,17 @@ export function ordenesEnMarcha(flujo: FilaFlujo[]): FilaFlujo[] {
     )
 }
 
-export function pideCantidad(o: FilaFlujo): boolean {
-  return o.entidad === 'envasado' || o.entidad === 'fraccionado'
+export function pideCantidad(o: { entidad: EntidadAccion }): boolean {
+  return o.entidad === 'envasado' || o.entidad === 'fraccionado' || o.entidad === 'etiquetado'
 }
 
-// Lo que se declara en la Pausa General es de envasado/fraccionado: en unidades (032).
-export function unidadPorDefecto(_o: FilaFlujo): Unidad {
+// Lo que se declara en la Pausa General es de envasado/fraccionado/etiquetado: en unidades (032).
+export function unidadPorDefecto(_o?: unknown): Unidad {
   return 'u'
 }
 
 // Órdenes que piden cantidad y donde alguna operaria todavía no la declaró.
-export function faltanCantidades(ordenes: FilaFlujo[], cantidades: CantidadOrden[]): RefOrden[] {
+export function faltanCantidades(ordenes: OrdenAPausar[], cantidades: CantidadOrden[]): { entidad: EntidadAccion; id: string }[] {
   return ordenes
     .filter(pideCantidad)
     .filter((o) =>

@@ -7,6 +7,7 @@ const m = vi.hoisted(() => ({
   flujo: [] as unknown[],
   operarias: [] as { empleado_id: string; nombre: string }[],
   ordenesPausa: [] as unknown[],
+  etiquetados: [] as unknown[],
   pausaGeneral: vi.fn(),
   arranqueGeneral: vi.fn(),
 }))
@@ -17,6 +18,7 @@ vi.mock('./datosFlujo', () => ({
   cargarOperarias: () => Promise.resolve(m.operarias),
 }))
 vi.mock('./datosPausaGeneral', () => ({ cargarOrdenesPausa: () => Promise.resolve(m.ordenesPausa) }))
+vi.mock('./datosEtiquetados', () => ({ cargarEtiquetados: () => Promise.resolve(m.etiquetados) }))
 vi.mock('../lib/acciones', () => ({ pausaGeneral: m.pausaGeneral, arranqueGeneral: m.arranqueGeneral }))
 
 const fila = (over: Partial<FilaFlujo>): FilaFlujo => ({
@@ -73,6 +75,7 @@ describe('BotonPausaGeneral', () => {
     m.flujo = []
     m.operarias = []
     m.ordenesPausa = []
+    m.etiquetados = []
     m.pausaGeneral.mockReset().mockResolvedValue({ ok: true, pausaId: 'p1' })
     m.arranqueGeneral.mockReset().mockResolvedValue({ ok: true })
   })
@@ -136,6 +139,34 @@ describe('BotonPausaGeneral', () => {
   })
 
   describe('diálogo de pausa', () => {
+    it('un etiquetado en marcha también pide lo que etiquetó cada operaria, en unidades', async () => {
+      const etq = (over: Record<string, unknown>) => ({
+        id: 'q1', estado: 'activo', origen_entidad: 'envasado', origen_id: 'v1', etiqueta: 'Frente 1 L', producto: 'Lavandina',
+        color: null, presentacion: '1 L', lote: 'L-1', cantidad: 100, hecho: 0, inicio: null, fin: null,
+        created_at: '2026-11-16T11:00:00Z', min_efectivos: null, corriendo: true, operarias: [], asignadas: [], participaciones: [], ...over,
+      })
+      m.etiquetados = [
+        etq({ operarias: [op('e2', 'Bea')] }),
+        etq({ id: 'q2', estado: 'cola', etiqueta: 'En cola', operarias: [] }),
+        etq({ id: 'q3', estado: 'finalizado', etiqueta: 'Terminado', operarias: [] }),
+      ]
+      await montar(null)
+      await abrir('Pausa General')
+      const dialogo = screen.getByRole('dialog', { name: 'Pausa General' })
+      expect(within(dialogo).getByRole('heading', { name: 'Etiquetado' })).toBeInTheDocument()
+      expect(within(dialogo).getByText('Lavandina')).toBeInTheDocument()
+      expect(within(dialogo).getByText('Frente 1 L')).toBeInTheDocument()
+      expect(within(dialogo).queryByText('En cola')).not.toBeInTheDocument()
+      const confirmar = within(dialogo).getByRole('button', { name: 'Confirmar pausa' })
+      expect(confirmar).toBeDisabled()
+      fireEvent.change(within(dialogo).getByLabelText('Cantidad de Bea'), { target: { value: '40' } })
+      expect(confirmar).toBeEnabled()
+      await act(async () => {
+        fireEvent.click(confirmar)
+      })
+      expect(m.pausaGeneral).toHaveBeenCalledWith([{ entidad: 'etiquetado', id: 'q1', empleadoId: 'e2', cantidad: 40, unidad: 'u' }])
+    })
+
     it('lista las órdenes agrupadas, exige las cantidades y llama pausaGeneral con lo tipeado', async () => {
       m.flujo = [
         fila({ entidad: 'fabricacion', id: 'f1', producto: 'Shampoo', operarias: [op('e1', 'Ana')] }),
