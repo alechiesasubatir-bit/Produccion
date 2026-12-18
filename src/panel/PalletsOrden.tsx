@@ -35,7 +35,8 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
   }, [entidad, fila.id])
   useEffect(cargar, [cargar])
 
-  // la etiqueta se guarda como archivo PDF (sin abrir la vista de impresión)
+  // «Etiqueta»: la reimprime como archivo PDF (sin abrir la vista de impresión). Al declarar no se baja:
+  // va sola a Drive, a ETIQUETAS/<día> (052).
   const etiqueta = (p: { numero: number; unidades: number; declarado_at: string }) =>
     void guardarEtiquetaPallet(datosEtiqueta(fila, p)).catch((e: unknown) => setError(mensajeError(e).texto))
 
@@ -57,7 +58,6 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
     setExceso(null)
     setDeclarando(false)
     setUnidades('')
-    etiqueta({ numero: r.numero, unidades: n, declarado_at: r.declaradoAt })
     cargar()
   }
 

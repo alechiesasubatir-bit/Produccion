@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CARPETAS, validarPedido } from './carpetas'
+import { CARPETAS, RAIZ, destino, validarPedido } from './carpetas'
 
 const valido = { envio: '0a1b2c3d-0000-4000-8000-00000000abcd', carpeta: 'FABRICACION', nombre: 'Orden 12.pdf', drive_id: null, pdf: 'JVBERi0=' }
 
@@ -7,7 +7,7 @@ describe('validarPedido', () => {
   it('acepta un pedido válido', () => {
     const r = validarPedido(valido)
     expect(r.ok).toBe(true)
-    if (r.ok) expect(r.pedido).toEqual(valido)
+    if (r.ok) expect(r.pedido).toEqual({ ...valido, subcarpeta: null })
   })
   it('acepta drive_id string', () => {
     expect(validarPedido({ ...valido, drive_id: 'abc' }).ok).toBe(true)
@@ -28,6 +28,19 @@ describe('validarPedido', () => {
     expect(validarPedido({ ...valido, envio: undefined }).ok).toBe(false)
     expect(validarPedido({ ...valido, envio: '' }).ok).toBe(false)
     expect(validarPedido({ ...valido, envio: "x' or name contains '" }).ok).toBe(false)
+  })
+  it('etiquetas (052): exige el día y lo manda a ETIQUETAS/<día> dentro de la raíz', () => {
+    const etiqueta = { ...valido, carpeta: 'ETIQUETAS', subcarpeta: '2026-12-18' }
+    const r = validarPedido(etiqueta)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(destino(r.pedido)).toEqual({ carpeta: RAIZ, ruta: ['ETIQUETAS', '2026-12-18'] })
+    expect(validarPedido({ ...etiqueta, subcarpeta: undefined }).ok).toBe(false)
+    expect(validarPedido({ ...etiqueta, subcarpeta: '../otra' }).ok).toBe(false)
+  })
+  it('las demás carpetas ignoran la subcarpeta y van a su id', () => {
+    const r = validarPedido({ ...valido, subcarpeta: '2026-12-18' })
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(destino(r.pedido)).toEqual({ carpeta: CARPETAS.FABRICACION, ruta: null })
   })
   it('rechaza lo que no es objeto', () => {
     expect(validarPedido(null).ok).toBe(false)

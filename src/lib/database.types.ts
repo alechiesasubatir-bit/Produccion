@@ -491,11 +491,13 @@ export type Database = {
         {
           id: Uuid
           clave: string
-          clase: 'original' | 'final'
-          carpeta: 'FABRICACION' | 'ENVASADO' | 'FRACCIONADO' | 'TERMINADAS'
+          clase: 'original' | 'final' | 'etiqueta'
+          carpeta: 'FABRICACION' | 'ENVASADO' | 'FRACCIONADO' | 'TERMINADAS' | 'ETIQUETAS'
           documento_id: Uuid | null
           entidad: EntidadEvento | null
           entidad_id: Uuid | null
+          pallet_id: Uuid | null
+          subcarpeta: string | null
           nombre: string
           pendiente: boolean
           version: number
@@ -512,6 +514,8 @@ export type Database = {
         | 'documento_id'
         | 'entidad'
         | 'entidad_id'
+        | 'pallet_id'
+        | 'subcarpeta'
         | 'pendiente'
         | 'version'
         | 'tomado_hasta'

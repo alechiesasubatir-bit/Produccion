@@ -4,11 +4,14 @@ import { descargar, type RefComprobante } from '../comprobante/datosComprobante'
 
 export type Envio = {
   id: string
-  clase: 'original' | 'final'
+  clase: 'original' | 'final' | 'etiqueta'
   carpeta: string
   documento_id: string | null
   entidad: 'fabricacion' | 'envasado' | 'fraccionado' | null
   entidad_id: string | null
+  /** Etiqueta de pallet (052): el pallet y el día (AAAA-MM-DD) de su carpeta en ETIQUETAS. */
+  pallet_id?: string | null
+  subcarpeta?: string | null
   nombre: string
   drive_id: string | null
   version: number
@@ -53,7 +56,7 @@ function aBase64(bytes: Uint8Array): string {
 
 export async function subir(e: Envio, pdf: Uint8Array): Promise<{ drive_id: string; url: string }> {
   const { data, error } = await supabase.functions.invoke('subir-drive', {
-    body: { envio: e.id, carpeta: e.carpeta, nombre: e.nombre, drive_id: e.drive_id, pdf: aBase64(pdf) },
+    body: { envio: e.id, carpeta: e.carpeta, subcarpeta: e.subcarpeta ?? null, nombre: e.nombre, drive_id: e.drive_id, pdf: aBase64(pdf) },
   })
   if (error) {
     let texto = error.message
@@ -73,7 +76,29 @@ export async function subir(e: Envio, pdf: Uint8Array): Promise<{ drive_id: stri
   return { drive_id: r.drive_id, url: r.url }
 }
 
+// La etiqueta del pallet con los datos de hoy de su orden (como la que se reimprime desde el Historial).
+async function bytesEtiqueta(e: Envio): Promise<Uint8Array> {
+  const p = await db.from('pallets').select('*').eq('id', e.pallet_id!).maybeSingle()
+  if (p.error) throw new Error(p.error.message)
+  if (!p.data) throw new Error('No se encontró el pallet')
+  const pallet = p.data as { entidad: 'envasado' | 'fraccionado'; entidad_id: string; numero: number; unidades: number; declarado_at: string }
+  const o = await db
+    .from('v_historial')
+    .select('entidad, producto, presentacion, descripcion, lote, lote_doc')
+    .eq('entidad', pallet.entidad)
+    .eq('id', pallet.entidad_id)
+    .maybeSingle()
+  if (o.error) throw new Error(o.error.message)
+  if (!o.data) throw new Error('No se encontró la orden del pallet')
+  const [{ datosEtiqueta }, { generarEtiquetaPallet }] = await Promise.all([
+    import('../../domain/etiquetaPallet'),
+    import('../etiquetaPallet'),
+  ])
+  return generarEtiquetaPallet(datosEtiqueta(o.data as Parameters<typeof datosEtiqueta>[0], pallet))
+}
+
 export async function bytesDe(e: Envio): Promise<Uint8Array> {
+  if (e.clase === 'etiqueta') return bytesEtiqueta(e)
   if (e.clase === 'original') {
     const { data, error } = await db.from('documentos').select('ruta').eq('id', e.documento_id!)
     if (error) throw new Error(error.message)

@@ -34,13 +34,13 @@ describe('PalletsOrden (039)', () => {
     m.guardar.mockResolvedValue(undefined)
   })
 
-  it('declara un pallet y guarda su etiqueta (sin abrir el navegador)', async () => {
+  it('declara un pallet; la etiqueta no se baja: va sola a Drive (052)', async () => {
     await montar()
     fireEvent.click(screen.getByRole('button', { name: /Pallet disponible/ }))
     fireEvent.change(screen.getByLabelText('Unidades del pallet'), { target: { value: '120' } })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Declarar' })))
     expect(m.declarar).toHaveBeenCalledWith({ entidad: 'envasado', id: 'V1', unidades: 120 })
-    expect(m.guardar).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'Lavandina 5 L', lote: '18015', unidades: 120, numero: 1, tipo: 'Envasado', fecha: '09/12/2026 10:05' }))
+    expect(m.guardar).not.toHaveBeenCalled()
   })
 
   it('si se pasa de la orden avisa y deja declarar igual', async () => {

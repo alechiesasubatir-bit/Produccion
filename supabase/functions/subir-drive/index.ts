@@ -5,7 +5,7 @@
 // (la misma clave que la propiedad CLAVE del script). Nunca van al repo ni al front.
 // Se despliega con verify_jwt = true.
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { CARPETAS, validarPedido } from './carpetas.ts'
+import { destino, validarPedido } from './carpetas.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -31,7 +31,8 @@ Deno.serve(async (req) => {
 
   const v = validarPedido(await req.json().catch(() => null))
   if (!v.ok) return responder({ ok: false, error: v.error }, 400)
-  const { envio, carpeta, nombre, drive_id, pdf } = v.pedido
+  const { envio, nombre, drive_id, pdf } = v.pedido
+  const { carpeta, ruta } = destino(v.pedido)
 
   const url = Deno.env.get('DRIVE_SCRIPT_URL')
   if (!url) return responder({ ok: false, error: 'falta DRIVE_SCRIPT_URL' }, 500)
@@ -43,7 +44,7 @@ Deno.serve(async (req) => {
     const r = await fetch(url, {
       method: 'POST',
       redirect: 'follow',
-      body: JSON.stringify({ clave, envio, carpeta: CARPETAS[carpeta], nombre, drive_id, pdf }),
+      body: JSON.stringify({ clave, envio, carpeta, ruta, nombre, drive_id, pdf }),
     })
     const j = await r.json().catch(() => null)
     if (j && j.ok === true && typeof j.id === 'string') return responder({ ok: true, drive_id: j.id, url: j.url })
