@@ -4,6 +4,7 @@ import { VistaComprobante } from './VistaComprobante'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import type { ControlHistorial } from '../../domain/control'
+import { estadoChip } from '../../domain/etiquetado'
 import { cintaDeOrden, rendimiento, type Cinta } from '../../domain/ficha'
 import { controlTexto, okTexto, type FilaHistorial } from '../../domain/historial'
 import type { LoteHistorial } from '../../domain/loteHistorial'
@@ -209,7 +210,7 @@ function ContenidoLote({ l, onElegir }: { l: LoteHistorial; onElegir: (f: FilaHi
           {l.producto ?? 'Sin producto'}
         </h2>
         <div className="ficha-marcas">
-          <Chip estado={l.estado} />
+          <Chip estado={l.estadoChip} />
           <span className="ficha-lote">Lote {l.lote}</span>
           {l.tanque && <span className="ficha-lote">{l.tanque}</span>}
         </div>
@@ -259,7 +260,7 @@ function ContenidoLote({ l, onElegir }: { l: LoteHistorial; onElegir: (f: FilaHi
                     <span className="ficha-parte-dato">
                       {hecho(m) === null ? '—' : `${nf.format(hecho(m)!)} ${unidadDe(m)}`}
                     </span>
-                    <Chip estado={m.estado} />
+                    <Chip estado={estadoChip(m.entidad, m.estado)} />
                     <span className="ficha-parte-dato apagado">
                       {fechaHora(m.inicio)}
                       {m.fin ? ` → ${fechaHora(m.fin)}` : ''}
@@ -328,7 +329,7 @@ function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: bool
           {f.producto ?? 'Sin producto'}
         </h2>
         <div className="ficha-marcas">
-          <Chip estado={f.estado} />
+          <Chip estado={estadoChip(f.entidad, f.estado)} />
           {f.presentacion && <span className="ficha-presentacion">{f.presentacion}</span>}
           {f.lote && <span className="ficha-lote">Lote {f.lote}</span>}
           {f.tanque_codigo && <span className="ficha-lote">{f.tanque_codigo}</span>}

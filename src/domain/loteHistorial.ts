@@ -1,4 +1,6 @@
 import { filtrarHistorial, type FilaHistorial, type TipoHistorial } from './historial'
+import { estadoChip } from './etiquetado'
+import { unidadesDeclaradas } from './participaciones'
 import { unidadDeProducto } from './unidades'
 
 // Historial por lote: la fabricación y sus envasados (o los fraccionados del mismo lote) en una sola línea.
@@ -23,13 +25,15 @@ export type LoteHistorial = {
   minPausa: number
   /** El de la parte más atrasada (las canceladas solo cuentan si todas lo están). */
   estado: FilaHistorial['estado']
+  /** `estado` para el chip («Etiquetando» si la más atrasada es un etiquetado activo). */
+  estadoChip: string
   /** Fabricación primero, después por inicio. */
   miembros: FilaHistorial[]
   /** La fabricación del lote, o la primera parte si no hay. */
   principal: FilaHistorial
 }
 
-export type ClaveLote = Exclude<keyof LoteHistorial, 'clave' | 'miembros' | 'principal' | 'color'>
+export type ClaveLote = Exclude<keyof LoteHistorial, 'clave' | 'miembros' | 'principal' | 'color' | 'estadoChip'>
 
 const AVANCE: Record<string, number> = {
   cola: 0, fabricando: 1, activo: 1, pausada: 2, pausado: 2, en_control: 3, para_envasar: 4, finalizada: 5, finalizado: 5, cancelada: 9, cancelado: 9,
@@ -57,14 +61,18 @@ function resumir(clave: string, miembros: FilaHistorial[]): LoteHistorial {
   const etiquetados = ms.filter((m) => m.entidad === 'etiquetado')
   const litros = fabs.reduce((a, m) => a + (m.litros ?? 0), 0)
   const unidades = otras.reduce((a, m) => a + (m.cantidad ?? 0), 0)
-  const etiquetadas = etiquetados.reduce((a, m) => a + (m.cantidad ?? 0), 0)
+  // lo que declararon las operarias, no lo pedido
+  const etiquetadas = etiquetados.reduce((a, m) => a + unidadesDeclaradas(m.participaciones ?? []), 0)
+  // El etiquetado corre en paralelo al envasado: sus minutos no se suman a los del lote (salvo que sea lo único).
+  const conTiempo = etiquetados.length < ms.length ? ms.filter((m) => m.entidad !== 'etiquetado') : ms
   const partes = [
     ...(fabs.length > 0 ? [`${miles(litros)} ${unidadDeProducto(base.producto_tipo)}`] : []),
     ...(otras.length > 0 ? [`${miles(unidades)} u`] : []),
     ...(etiquetados.length > 0 ? [`${miles(etiquetadas)} u etiquetadas`] : []),
   ]
   const vivas = ms.filter((m) => avance(m.estado) < 9)
-  const estado = (vivas.length > 0 ? vivas : ms).reduce((a, m) => (avance(m.estado) < avance(a.estado) ? m : a)).estado
+  const atrasada = (vivas.length > 0 ? vivas : ms).reduce((a, m) => (avance(m.estado) < avance(a.estado) ? m : a))
+  const estado = atrasada.estado
   const inicios = ms.map((m) => m.inicio).filter((x): x is string => !!x).sort()
   const abierta = vivas.some((m) => !m.fin)
   const fines = ms.map((m) => m.fin).filter((x): x is string => !!x).sort()
@@ -82,9 +90,10 @@ function resumir(clave: string, miembros: FilaHistorial[]): LoteHistorial {
     operarias: unicos(ms.flatMap(nombresDe)).join(', '),
     inicio: inicios[0] ?? null,
     fin: abierta ? null : (fines[fines.length - 1] ?? null),
-    minEfectivos: ms.reduce((a, m) => a + (m.min_efectivos ?? 0), 0),
-    minPausa: ms.reduce((a, m) => a + (m.min_pausa ?? 0), 0),
+    minEfectivos: conTiempo.reduce((a, m) => a + (m.min_efectivos ?? 0), 0),
+    minPausa: conTiempo.reduce((a, m) => a + (m.min_pausa ?? 0), 0),
     estado,
+    estadoChip: estadoChip(atrasada.entidad, estado),
     miembros: ms,
     principal: base,
   }

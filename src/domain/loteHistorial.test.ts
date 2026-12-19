@@ -39,6 +39,25 @@ describe('agruparPorLote', () => {
     expect(agruparPorLote([fab, ajeno])).toHaveLength(2)
   })
 
+  it('etiquetado: cuenta lo declarado en u, no suma sus minutos a los del lote y el chip dice «Etiquetando»', () => {
+    const tramo = (cantidad: number, unidad: 'u' | 'kg' | null, cantidad_corregida: number | null = null) => ({
+      empleado_id: 'E9', nombre: 'Ana Gil', desde: '2026-10-21T12:00:00Z', hasta: '2026-10-21T13:00:00Z', cantidad, unidad, cantidad_corregida, minutos: 60,
+    })
+    const etq = filaH({ entidad: 'etiquetado', id: 'T1', lote: '18015', producto: 'Pino', presentacion: '5 L', cantidad: 80, litros: null,
+      estado: 'activo', inicio: '2026-10-21T12:00:00Z', fin: null, min_efectivos: 30, min_pausa: 4, dia: '2026-10-21',
+      participaciones: [tramo(50, null), tramo(10, 'u', 12), tramo(5, 'kg')] })
+    const [l] = agruparPorLote([fab, env1, etq])
+    expect(l.cantidadTexto).toBe('500 L · 80 u · 62 u etiquetadas')
+    // el etiquetado corre en paralelo al envasado: sumarlo contaría dos veces el tiempo del lote
+    expect(l.minEfectivos).toBe(150)
+    expect(l.minPausa).toBe(5)
+    expect(l.estado).toBe('activo')
+    expect(l.estadoChip).toBe('etiquetando')
+    expect(agruparPorLote([fab, env2])[0].estadoChip).toBe('activo')
+    // solo el etiquetado (su orden quedó fuera del rango): sus minutos
+    expect(agruparPorLote([etq])[0].minEfectivos).toBe(30)
+  })
+
   it('las canceladas no cuentan para el estado si hay otras', () => {
     const cancelado = filaH({ ...env1, id: 'V3', estado: 'cancelado' })
     expect(agruparPorLote([fab, cancelado])[0].estado).toBe('finalizada')

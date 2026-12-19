@@ -1,3 +1,4 @@
+import { estadoChip } from '../../domain/etiquetado'
 import { diasDelMes, porDia, type FilaHistorial, type Rango } from '../../domain/historial'
 import { terminada } from '../../domain/kpis'
 import { unidadDeProducto } from '../../domain/unidades'
@@ -84,7 +85,7 @@ export function Calendario({
               <span className="cal-lista">
                 {lista.map((f) => (
                   <span key={f.id} className="cal-tarea">
-                    <Chip estado={f.estado} /> {tituloTarea(f)}
+                    <Chip estado={estadoChip(f.entidad, f.estado)} /> {tituloTarea(f)}
                   </span>
                 ))}
               </span>

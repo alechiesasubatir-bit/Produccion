@@ -1,6 +1,6 @@
 import type { Database } from '../lib/database.types'
 import type { FilaHistorial } from './historial'
-import { totalDeclarado } from './participaciones'
+import { totalDeclarado, unidadesDeclaradas } from './participaciones'
 import { unidadDeProducto, type UnidadMedida } from './unidades'
 
 export type Estandar = Database['produccion']['Views']['v_tiempos_estandar']['Row']
@@ -91,7 +91,8 @@ export function resumenOperaciones(filas: FilaHistorial[]) {
     // El etiquetado (058) se mide aparte: no es producción ni suma a las horas efectivas de arriba.
     if (f.entidad === 'etiquetado') {
       r.etiquetados += 1
-      r.unidadesEtiquetadas += f.cantidad ?? totalDeclarado(f.participaciones ?? []).porUnidad.u ?? 0
+      // lo declarado por las operarias (cantidad efectiva en u), no lo pedido: pueden diferir (aviso, no bloqueo)
+      r.unidadesEtiquetadas += unidadesDeclaradas(f.participaciones ?? [])
       r.minutosEtiquetado += f.min_efectivos ?? 0
       continue
     }

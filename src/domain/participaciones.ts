@@ -55,6 +55,14 @@ export function totalDeclarado(ps: (ConCantidad & Pick<Participacion, 'hasta' | 
   return { total, unidad: unidades.length === 1 ? unidades[0] : null, porUnidad, faltan }
 }
 
+/** Unidades declaradas en 'u' (la corregida manda); sin unidad cuenta como 'u', como en kpiEtiquetado. */
+export function unidadesDeclaradas(ps: (ConCantidad & Pick<Participacion, 'unidad'>)[]): number {
+  return ps.reduce((a, p) => {
+    const c = cantidadEfectiva(p)
+    return c !== null && (p.unidad ?? 'u') === 'u' ? a + c : a
+  }, 0)
+}
+
 // Litros que deberían salir de un envasado: cantidad de unidades × litros de la presentación.
 export function esperadoEnvasado(cantidad: number, litrosPresentacion: number): number {
   return cantidad * litrosPresentacion

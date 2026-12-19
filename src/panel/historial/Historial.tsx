@@ -103,7 +103,7 @@ const COLUMNAS: Columna[] = [
   { clave: 'fin', titulo: 'Fin', celda: (l) => fechaHora(l.fin) },
   { clave: 'minEfectivos', titulo: 'Efectivo', celda: (l) => minutos(l.minEfectivos) },
   { clave: 'minPausa', titulo: 'Pausas', celda: (l) => minutos(l.minPausa) },
-  { clave: 'estado', titulo: 'Estado', celda: (l) => <Chip estado={l.estado} /> },
+  { clave: 'estado', titulo: 'Estado', celda: (l) => <Chip estado={l.estadoChip} /> },
   { clave: null, titulo: 'Parámetros de liberación', celda: (l) => controlTexto(l.principal) },
 ]
 
@@ -141,7 +141,7 @@ const CSV: ColumnaCSV<FilaCSV>[] = [
   { titulo: 'Fecha liberación', valor: ({ fila, repetida }) => (repetida ? null : fechaHoraP(controlAprobado(fila)?.created_at)) },
   { titulo: 'Lote documento', valor: ({ fila, repetida }) => (repetida ? null : fila.lote_doc) },
   { titulo: 'Consumibles', valor: ({ fila, repetida }) => (repetida ? null : consumiblesTexto(fila)) },
-  { titulo: 'Etiqueta', valor: ({ fila }) => fila.etiqueta },
+  { titulo: 'Etiqueta', valor: ({ fila, repetida }) => (repetida ? null : fila.etiqueta) },
   { titulo: 'Pausas', valor: ({ fila, repetida }) => (repetida ? null : pausasTexto(fila) || null) },
 ]
 

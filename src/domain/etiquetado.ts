@@ -39,3 +39,7 @@ export function resumenEtiquetas(lista: Etiquetado[], hoy: string) {
   const terminadasHoy = lista.filter((e) => e.estado === 'finalizado' && e.fin !== null && hoyMontevideo(new Date(e.fin)) === hoy)
   return { enCurso, pendientes, terminadasHoy }
 }
+
+/** Estado para el chip: un etiquetado activo dice «Etiquetando», no «Envasando». */
+export const estadoChip = (entidad: string, estado: string): string =>
+  entidad === 'etiquetado' && estado === 'activo' ? 'etiquetando' : estado

@@ -146,6 +146,10 @@ describe('fabricación terminada', () => {
   })
 })
 
+const tramo = (cantidad: number, unidad: 'u' | 'kg' | null, cantidad_corregida: number | null = null) => ({
+  empleado_id: 'E1', nombre: 'Laura', desde: '2026-12-18T10:00:00Z', hasta: '2026-12-18T11:00:00Z', cantidad, unidad, cantidad_corregida, minutos: 60,
+})
+
 describe('etiquetado (058)', () => {
   it('se mide aparte: no cuenta como fraccionado ni suma tiempos, ranking ni productos', () => {
     const etiq = filaH({ entidad: 'etiquetado', estado: 'finalizado', litros: null, cantidad: 80, min_efectivos: 40, min_pausa: 5 })
@@ -156,14 +160,17 @@ describe('etiquetado (058)', () => {
   })
   it('el resumen suma etiquetados terminados, unidades etiquetadas y minutos de etiquetado', () => {
     const r = resumenOperaciones([
-      filaH({ entidad: 'etiquetado', estado: 'finalizado', litros: null, cantidad: 80, min_efectivos: 40.4 }),
-      filaH({ entidad: 'etiquetado', estado: 'finalizado', litros: null, cantidad: 120, min_efectivos: 60 }),
+      // se pidieron 80 y se declararon 70 + 8 (corregida) + 2 kg viejos que no son unidades
+      filaH({ entidad: 'etiquetado', estado: 'finalizado', litros: null, cantidad: 80, min_efectivos: 40.4,
+        participaciones: [tramo(70, 'u'), tramo(10, 'u', 8), tramo(2, 'kg')] }),
+      filaH({ entidad: 'etiquetado', estado: 'finalizado', litros: null, cantidad: 120, min_efectivos: 60, participaciones: [tramo(120, null)] }),
       filaH({ entidad: 'etiquetado', estado: 'activo', litros: null, cantidad: null, min_efectivos: 30 }),
       filaH({ entidad: 'etiquetado', estado: 'cancelado', litros: null, cantidad: 50, min_efectivos: 10 }),
       filaH({ entidad: 'fraccionado', estado: 'finalizado', litros: null, min_efectivos: 20 }),
     ])
     expect(r.etiquetados).toBe(2)
-    expect(r.unidadesEtiquetadas).toBe(200)
+    // lo declarado (cantidad efectiva en u), no lo pedido
+    expect(r.unidadesEtiquetadas).toBe(198)
     expect(r.minutosEtiquetado).toBe(100)
     expect(r.fraccionados).toBe(1)
     expect(r.minutosEfectivos).toBe(20)

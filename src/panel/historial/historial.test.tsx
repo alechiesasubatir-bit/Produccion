@@ -579,6 +579,18 @@ describe('Historial por lote', () => {
       expect(resto[0][cab.indexOf('Operaria')]).toBe('Inés Gil')
       expect(resto[0][cab.indexOf('Pausas')]).toMatch(/^22\/10,? 10:20 → 22\/10,? 10:30$/)
     })
+
+    it('la Etiqueta va solo en la primera fila de la orden, como las demás columnas de la orden', async () => {
+      const otra = { ...etiq.participaciones[0], empleado_id: 'E2', nombre: 'Rosa Díaz', cantidad: 20 }
+      m.cargar.mockResolvedValue([filaH({ ...etiq, lote: null, participaciones: [...etiq.participaciones, otra] })])
+      await montar()
+      fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+      const [cab, ...resto] = hoja()
+      expect(resto).toHaveLength(2)
+      expect(resto[0][cab.indexOf('Etiqueta')]).toBe('Pino 5 L')
+      expect(resto[1][cab.indexOf('Etiqueta')] ?? '').toBe('')
+      expect(resto[1][cab.indexOf('Operaria')]).toBe('Rosa Díaz')
+    })
   })
 })
 
