@@ -70,6 +70,8 @@ describe('categoriasPorTiempo', () => {
   })
 
   it('fraccionado con etiquetado, y envasado manda cuando se tocan las tres', () => {
+    // A propósito (spec §3.1/3.2): si se tocan las tres, el minuto cuenta en «envasado + etiquetado» y las unidades
+    // del fraccionado en ese tramo van ahí también.
     const r = categoriasPorTiempo([
       fila('fraccionado', [tramo('A', H(8), H(10), 120)]),
       fila('etiquetado', [tramo('A', H(9), H(10), 60)]),
@@ -87,6 +89,27 @@ describe('categoriasPorTiempo', () => {
     )
     expect(r.etiquetado.minutos).toBe(30 + 60)
     expect(r.etiquetado.unidades).toBe(50)
+  })
+
+  it('lo declarado en L suma minutos pero no unidades', () => {
+    const r = categoriasPorTiempo([fila('envasado', [tramo('A', H(8), H(9), 300, { unidad: 'L' })])])
+    expect(r.envasado).toEqual({ minutos: 60, unidades: 0, porHora: null })
+  })
+
+  it('un tramo abierto suma minutos pero la u/h sale solo de lo declarado', () => {
+    const r = categoriasPorTiempo(
+      [fila('envasado', [tramo('A', H(8), H(9), 120), tramo('A', H(9), null, null)])],
+      new Date(H(10)),
+    )
+    expect(r.envasado).toEqual({ minutos: 120, unidades: 120, porHora: 120 })
+  })
+
+  it('una pausa abierta corta el tramo hasta «ahora»', () => {
+    const r = categoriasPorTiempo(
+      [fila('etiquetado', [tramo('A', H(8), null, null)], [{ desde: H(9), hasta: null }])],
+      new Date(H(10)),
+    )
+    expect(r.etiquetado.minutos).toBe(60)
   })
 
   it('porHora es null con menos de MINUTOS_MINIMOS', () => {
