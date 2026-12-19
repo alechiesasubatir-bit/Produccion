@@ -139,12 +139,12 @@ export async function simularSupabase(
       presentacion: null, cantidad: null, litros: 1200, litros_equiv: null, lote: 'L-1', descripcion: null,
       operaria_1: 'E1', operaria_1_nombre: 'Laura Paz', operaria_2: null, operaria_2_nombre: null,
       inicio: `${hoy}T11:00:00Z`, fin: `${hoy}T13:00:00Z`, created_at: `${hoy}T10:00:00Z`,
-      min_brutos: 120, min_pausa: 10, min_efectivos: 110, dia: hoy, participaciones: [], etiqueta: null, controles: [] },
+      min_brutos: 120, min_pausa: 10, min_efectivos: 110, dia: hoy, participaciones: [], pausas: [], etiqueta: null, controles: [] },
     { entidad: 'envasado', id: 'H2', estado: 'finalizado', producto: 'Lavandina', color: '#0284c7', tanque_codigo: 'T-01',
       presentacion: '5L', cantidad: 200, litros: 1000, litros_equiv: 5, lote: 'L-1', descripcion: null,
       operaria_1: 'E2', operaria_1_nombre: 'Rosa Díaz', operaria_2: null, operaria_2_nombre: null,
       inicio: `${hoy}T14:00:00Z`, fin: `${hoy}T15:00:00Z`, created_at: `${hoy}T13:30:00Z`,
-      min_brutos: 60, min_pausa: 0, min_efectivos: 60, dia: hoy, participaciones: [], etiqueta: null, controles: [] },
+      min_brutos: 60, min_pausa: 0, min_efectivos: 60, dia: hoy, participaciones: [], pausas: [], etiqueta: null, controles: [] },
   ]
   // Comprobantes (034): originales subidos al storage y su registro en `documentos`.
   const archivos = new Map<string, Buffer>()
