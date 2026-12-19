@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { accionesPosibles, type Accion, type Entidad } from '../domain/acciones'
-import { progreso, type Etiquetado } from '../domain/etiquetado'
+import { progreso } from '../domain/etiquetado'
 import { textoEventoOperaria } from '../domain/recorrido'
 import { nivelTanque } from '../domain/tanque'
 import { confirmacionPanel, etiquetaPanel } from '../domain/tareas'
 import { unidadDeProducto } from '../domain/unidades'
 import { accionPanel } from '../lib/acciones'
+import { useRealtime } from '../lib/useRealtime'
 import type { OperariaEnOrden } from '../domain/participaciones'
 import { mensajeError } from '../lib/errores'
 import type { EstadoTanqueFila } from '../pages/ParedTanques'
@@ -192,7 +193,9 @@ export function DetalleTanque({
   const [controlando, setControlando] = useState(false)
   const [editandoEnv, setEditandoEnv] = useState(false)
   const [intento, setIntento] = useState(1)
-  const [etiquetados, setEtiquetados] = useState<Etiquetado[]>([])
+  // Etiquetados en vivo (el indicador no se queda viejo mientras se mira el detalle).
+  const etqVivos = useRealtime('v_etiquetados', cargarEtiquetados, ['etiquetados', 'participaciones', 'asignaciones'])
+  const [envasadosTanque, setEnvasadosTanque] = useState<Set<string>>(() => new Set())
   const cerrarControl = useCallback(() => setControlando(false), [])
   const estados = estadosDe(tanque)
   const esEncargada = useModoPanel().modo === 'encargada'
@@ -230,23 +233,22 @@ export function DetalleTanque({
   // Etiquetado de los envasados cargados sobre este tanque (suma de todos sus envasados).
   useEffect(() => {
     if (!tanque.fabricacion_id) {
-      setEtiquetados([])
+      setEnvasadosTanque(new Set())
       return
     }
     let vigente = true
-    const fab = tanque.fabricacion_id
-    Promise.all([cargarEnvasadosDeFabricacion(fab), cargarEtiquetados()]).then(
-      ([envs, todos]) => {
-        if (!vigente) return
-        const ids = new Set(envs.map((e) => e.id))
-        setEtiquetados(todos.filter((e) => e.origen_entidad === 'envasado' && ids.has(e.origen_id)))
-      },
+    cargarEnvasadosDeFabricacion(tanque.fabricacion_id).then(
+      (envs) => vigente && setEnvasadosTanque(new Set(envs.map((e) => e.id))),
       () => {},
     )
     return () => {
       vigente = false
     }
   }, [tanque.fabricacion_id, tanque.estado])
+  const etiquetados = useMemo(
+    () => etqVivos.datos.filter((e) => e.origen_entidad === 'envasado' && envasadosTanque.has(e.origen_id)),
+    [etqVivos.datos, envasadosTanque],
+  )
   const etq = progreso(etiquetados)
 
   const hecho = (error: string | null) => {

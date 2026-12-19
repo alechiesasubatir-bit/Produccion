@@ -49,7 +49,11 @@ export function Monitor({ salir }: { salir: string }) {
   const etiquetados = useRealtime('v_etiquetados', cargarEtiquetados, ['etiquetados', 'participaciones', 'asignaciones'])
   const etiquetadosDe = useMemo(() => porOrigen(etiquetados.datos), [etiquetados.datos])
   const conEtiquetadoPendiente = useMemo(() => new Set(etiquetados.datos.filter(pendiente).map(claveOrigen)), [etiquetados.datos])
-  const enCursoEtq = useMemo(() => resumenEtiquetas(etiquetados.datos, hoyMontevideo(new Date(ahoraPlanta()))).enCurso, [etiquetados.datos])
+  // la franja dice «Etiquetando»: los pausados no van (siguen en el cajón del panel)
+  const enCursoEtq = useMemo(
+    () => resumenEtiquetas(etiquetados.datos, hoyMontevideo(new Date(ahoraPlanta()))).enCurso.filter((e) => e.corriendo),
+    [etiquetados.datos],
+  )
   const { grupos, loteDe } = useMemo(() => agruparFlujoPorLote(enLinea, conEtiquetadoPendiente), [enLinea, conEtiquetadoPendiente])
   const sueltas = useMemo(() => agruparFlujo(enLinea, conEtiquetadoPendiente), [enLinea, conEtiquetadoPendiente])
   // pallets sin retirar (039): unidades pendientes por orden

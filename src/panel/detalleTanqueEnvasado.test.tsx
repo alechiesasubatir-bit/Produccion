@@ -27,7 +27,10 @@ vi.mock('./datosTanque', () => ({
   cargarEnvasadosDeFabricacion: () => Promise.resolve(m.envasadosFab),
 }))
 vi.mock('./datosEtiquetados', () => ({ cargarEtiquetados: () => Promise.resolve(m.etiquetados) }))
-vi.mock('../lib/useRealtime', () => ({ useCambios: () => {}, useRealtime: vi.fn() }))
+vi.mock('../lib/useRealtime', () => ({
+  useCambios: () => {},
+  useRealtime: (tabla: string) => ({ datos: tabla === 'v_etiquetados' ? m.etiquetados : [], conectado: true, recargar: vi.fn() }),
+}))
 vi.mock('./QrTanque', () => ({ QrTanque: () => null }))
 vi.mock('./TablaMp', () => ({ TablaMp: () => null }))
 vi.mock('./ControlesOrden', () => ({ ControlesOrden: () => null }))
@@ -211,6 +214,19 @@ describe('DetalleTanque: etiquetado', () => {
     ]
     await act(async () => void montar('envasando'))
     expect(screen.getByText('Etiquetado 10 / 60')).toBeInTheDocument()
+  })
+  it('se actualiza en vivo cuando cambian los etiquetados', async () => {
+    m.etiquetados = [{ origen_entidad: 'envasado', origen_id: 'v1', estado: 'activo', hecho: 10, cantidad: 40 }]
+    let r!: ReturnType<typeof montar>
+    await act(async () => void (r = montar('envasando')))
+    expect(screen.getByText('Etiquetado 10 / 40')).toBeInTheDocument()
+    m.etiquetados = [{ origen_entidad: 'envasado', origen_id: 'v1', estado: 'activo', hecho: 25, cantidad: 40 }]
+    r.rerender(
+      <ModoPanelProvider valor={encargada}>
+        <DetalleTanque tanque={tanque('envasando')} onCerrar={() => {}} onCambio={() => {}} />
+      </ModoPanelProvider>,
+    )
+    expect(screen.getByText('Etiquetado 25 / 40')).toBeInTheDocument()
   })
   it('sin etiquetados no hay línea', async () => {
     m.etiquetados = []

@@ -202,7 +202,7 @@ describe('Monitor: franja Etiquetando', () => {
   it('muestra producto, operarias y avance de cada etiquetado en curso', () => {
     m.tanques = []
     m.flujo = []
-    m.etiquetados = [etq(), etq({ id: 'q2', estado: 'cola', producto: 'Cloro' })]
+    m.etiquetados = [etq(), etq({ id: 'q2', estado: 'cola', producto: 'Cloro' }), etq({ id: 'q3', estado: 'pausado', corriendo: false, producto: 'Soda' })]
     montar()
     const f = screen.getByRole('region', { name: 'Etiquetando' })
     expect(within(f).getByText('Limpiador Pino · 5 L')).toBeInTheDocument()
@@ -210,11 +210,13 @@ describe('Monitor: franja Etiquetando', () => {
     expect(within(f).getByText('40 / 100')).toBeInTheDocument()
     expect(within(f).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40')
     expect(within(f).queryByText(/Cloro/)).toBeNull()
+    // pausado no se está etiquetando: la TV no lo muestra en la franja
+    expect(within(f).queryByText(/Soda/)).toBeNull()
   })
   it('sin etiquetados en curso no hay franja', () => {
     m.tanques = []
     m.flujo = []
-    m.etiquetados = [etq({ estado: 'cola' })]
+    m.etiquetados = [etq({ estado: 'cola' }), etq({ id: 'q3', estado: 'pausado', corriendo: false })]
     montar()
     expect(screen.queryByRole('region', { name: 'Etiquetando' })).toBeNull()
   })
