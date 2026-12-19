@@ -1,10 +1,10 @@
 import { LayoutGroup, MotionConfig } from 'motion/react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { Accion } from '../domain/acciones'
 import { excedidos, excesoDeFila, type ExcesoGranel } from '../domain/alertas'
-import { claveOrigen, pendiente, porOrigen, resumenEtiquetas } from '../domain/etiquetado'
-import { agruparFlujo, agruparFlujoPorLote, kpisFlujo, type FilaFlujo, type Lote } from '../domain/flujo'
+import { claveOrigen, pendiente, porOrigen, resumenEtiquetas, type Etiquetado } from '../domain/etiquetado'
+import { agruparFlujo, agruparFlujoPorLote, esperandoFabricacion, kpisFlujo, type FilaFlujo, type Lote } from '../domain/flujo'
 import { resumenDia } from '../domain/flujoDia'
 import { hoyMontevideo } from '../domain/historial'
 import { estacionesDe, tanqueParaEnvasar } from '../domain/linea'
@@ -28,6 +28,7 @@ import { CajonTerminadas } from './linea/CajonTerminadas'
 import { LineaProceso } from './linea/LineaProceso'
 import { useModoPanel } from './modo'
 import { NuevaOrden } from './NuevaOrden'
+import { DialogoEtiquetado } from './SeccionEtiquetado'
 import { TarjetaFlujo } from './TarjetaFlujo'
 import { TarjetaLote, type LoteAbierto } from './TarjetaLote'
 import { TarjetaTanque } from './TarjetaTanque'
@@ -70,7 +71,8 @@ export function Flujo() {
   const [abrirLiberar] = useState(() => params.get('liberar') === '1')
   useEffect(() => {
     // Tras la primera carga la tarjeta ya se montó (o no existe): el parámetro se descarta en los dos casos.
-    if (!abrirOrden || !flujo.cargado) return
+    // Un etiquetado (etiquetado:<id>, de un aviso) lo resuelve el efecto de abajo, cuando cargan los etiquetados.
+    if (!abrirOrden || !flujo.cargado || abrirOrden.startsWith('etiquetado:')) return
     setAbrirOrden(null)
     setParams((p) => (p.delete('orden'), p.delete('liberar'), p), { replace: true })
   }, [abrirOrden, flujo.cargado, setParams])
@@ -123,16 +125,36 @@ export function Flujo() {
   const estacionTerminadas = estaciones.find((e) => e.id === 'terminadas')
 
   // Tocar una fila del cajón de etiquetas abre el detalle de su tarjeta (el mismo camino que un clic en ella).
-  const abrirDesdeEtiquetas = (clave: string) => {
-    const fila = flujo.datos.find((f) => `${f.entidad}:${f.id}` === clave)
-    // una orden que ya salió del flujo no tiene detalle que abrir
-    if (!fila) return
+  // Si su orden ya no está en la línea (terminó otro día, se canceló o se borró, o espera fabricación), se abre
+  // el etiquetado solo, con los mismos botones: si no, quedaría sin poder pausarse ni terminarse.
+  const [etqDialogo, setEtqDialogo] = useState<string | null>(null)
+  const etqEnDialogo = etqDialogo ? (etiquetados.datos.find((e) => e.id === etqDialogo) ?? null) : null
+  const abrirEtiquetado = (e: Etiquetado) => {
     setEtqAbierto(false)
+    const clave = claveOrigen(e)
+    const fila = flujo.datos.find((f) => `${f.entidad}:${f.id}` === clave && !esperandoFabricacion(f))
+    if (!fila) {
+      setAbrirOrden(null)
+      setEtqDialogo(e.id)
+      return
+    }
     // si la tarjeta vive en «Terminadas hoy», el cajón se abre para que se monte
     if (estacionTerminadas?.ordenes.some((o) => o.id === fila.id)) setTerminadasAbierta(true)
     setAbrirOrden(clave)
     setRemonta((n) => n + 1)
   }
+  // Un aviso sobre un etiquetado (?orden=etiquetado:<id>): su orden en la línea, o el etiquetado solo.
+  const abrirEtiquetadoRef = useRef(abrirEtiquetado)
+  useEffect(() => {
+    abrirEtiquetadoRef.current = abrirEtiquetado
+  })
+  useEffect(() => {
+    if (!abrirOrden?.startsWith('etiquetado:') || !flujo.cargado || !etiquetados.cargado) return
+    const e = etiquetados.datos.find((x) => `etiquetado:${x.id}` === abrirOrden)
+    if (e) abrirEtiquetadoRef.current(e)
+    else setAbrirOrden(null)
+    setParams((p) => (p.delete('orden'), p.delete('liberar'), p), { replace: true })
+  }, [abrirOrden, flujo.cargado, etiquetados.cargado, etiquetados.datos, setParams])
   const [aviso, setAviso] = useState<string | null>(null)
   const [nuevaAbierta, setNuevaAbierta] = useState(false)
   // "Cargar envasado" de una fabricación lista: Nueva orden → Envasado con ese tanque.
@@ -330,9 +352,20 @@ export function Flujo() {
       <CajonEtiquetas
         resumen={resumenEtq}
         abierta={etqAbierto}
-        onAbrirOrden={abrirDesdeEtiquetas}
+        onAbrir={abrirEtiquetado}
         onCerrar={cerrarEtq}
       />
+      {etqEnDialogo && (
+        <DialogoEtiquetado
+          e={etqEnDialogo}
+          habilitado={flujo.conectado}
+          onCambio={() => {
+            etiquetados.recargar()
+            flujo.recargar()
+          }}
+          onCerrar={() => setEtqDialogo(null)}
+        />
+      )}
       <HoyEnPlanta resumen={dia} terminadas={terminadas} tanques={estadosTanque} proyeccion={proyeccion} />
       {editando && (
         <EditarEnvasado

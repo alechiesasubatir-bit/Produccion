@@ -1030,6 +1030,18 @@ describe('etiquetados en la demo', () => {
     expect(etqs(b.s)[0]).toMatchObject({ id, estado: 'activo' })
   })
 
+  it('059: la presentación nueva pasa al etiquetado en cola; el panel cancela un etiquetado en marcha', () => {
+    const { s, env } = conEnvasado()
+    const antes = etqs(s)[0].presentacion
+    expect(s.editarEnvasado(env, { presentacion_id: 'dr2' })).toEqual({ ok: true })
+    expect(etqs(s)[0].presentacion).not.toBe(antes)
+    const id = etqs(s)[0].id
+    expect(s.accion('etiquetado', id, 'iniciar', 'do5').ok).toBe(true)
+    expect(s.accion('etiquetado', id, 'cancelar')).toMatchObject({ ok: true })
+    expect(etqs(s)).toEqual([])
+    expect(s.accion('etiquetado', id, 'cancelar')).toMatchObject({ ok: false, codigo: 'TRANSICION_INVALIDA' })
+  })
+
   it('pausa general pausa el etiquetado (pide su cantidad en u) y el arranque lo reanuda', () => {
     const { s } = conEnvasado()
     const id = etqs(s)[0].id

@@ -346,15 +346,19 @@ export function crearSimulador(opts: {
       cantidad: x.cantidad, hechas: 0, operaria: null,
     })
   }
-  // Sigue a su orden mientras está en cola: la cantidad nueva o la cancelación.
-  function seguirOrden(origen: 'envasado' | 'fraccionado', id: string, cambio: { cantidad?: number; cancelada?: boolean }) {
+  // Sigue a su orden mientras está en cola: la cantidad o la presentación nueva, o la cancelación (059: también
+  // cuando la orden se borra).
+  function seguirOrden(origen: 'envasado' | 'fraccionado', id: string, cambio: { cantidad?: number; presentacion_id?: string; cancelada?: boolean }) {
     for (const e of etqs) {
       if (e.origen_entidad !== origen || e.origen_id !== id || e.estado !== 'cola') continue
       if (cambio.cancelada) {
         e.estado = 'cancelado'
         e.fin = t
         evento('etiquetado', e.id, 'cancelar')
-      } else if (cambio.cantidad !== undefined && cambio.cantidad > 0) e.cantidad = cambio.cantidad
+        continue
+      }
+      if (cambio.cantidad !== undefined && cambio.cantidad > 0) e.cantidad = cambio.cantidad
+      if (cambio.presentacion_id !== undefined) e.presentacion_id = cambio.presentacion_id
     }
   }
 
@@ -630,6 +634,7 @@ export function crearSimulador(opts: {
       if (dest.producto_id !== (granel ?? viejo)) return rech('GRANEL_DISTINTO')
     }
     if (cantidad !== e.cantidad) seguirOrden('envasado', e.id, { cantidad })
+    if (pres !== e.presentacion_id) seguirOrden('envasado', e.id, { presentacion_id: pres })
     e.cantidad = cantidad
     e.presentacion_id = pres
     e.fabricacion_id = fabId

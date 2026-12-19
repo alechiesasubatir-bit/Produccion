@@ -111,7 +111,7 @@ export function accionPorOperaria(p: {
 // Acción del panel: acciona sin operaria (accion() lo permite a es_panel()). `registra` es la encargada
 // que firma cuando el panel está en modo encargada.
 export async function accionPanel(p: {
-  entidad: Entidad
+  entidad: EntidadAccion
   id: string
   accion: Accion
   registra?: string

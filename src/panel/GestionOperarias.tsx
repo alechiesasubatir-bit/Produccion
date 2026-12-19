@@ -29,7 +29,8 @@ export type OrdenEnvasable = {
 // Lo que quedaría etiquetado al terminar, si no coincide con lo pedido. Avisa; no hay merma de etiquetas.
 const avisoEsperado = (e: { cantidad: number; hecho: number }) => (declarado: number) => {
   const total = e.hecho + declarado
-  return total === e.cantidad ? null : `Quedan ${total} de ${e.cantidad} etiquetadas. Podés confirmar igual.`
+  if (total === e.cantidad) return null
+  return `${total > e.cantidad ? 'Serían' : 'Quedan'} ${total} de ${e.cantidad} etiquetadas. Podés confirmar igual.`
 }
 
 export type AccionOperarias = 'asignar' | 'sumar' | 'sacar' | 'pausar' | 'reanudar' | 'finalizar' | 'cambiarEspera' | 'quitarEspera'

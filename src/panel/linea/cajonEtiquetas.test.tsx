@@ -38,7 +38,7 @@ test('el botón alterna el cajón', () => {
 })
 
 test('muestra los tres bloques con sus filas y columnas', () => {
-  render(<CajonEtiquetas resumen={resumen} abierta onAbrirOrden={() => {}} onCerrar={() => {}} />)
+  render(<CajonEtiquetas resumen={resumen} abierta onAbrir={() => {}} onCerrar={() => {}} />)
   const curso = screen.getByRole('region', { name: 'Etiquetas: En curso' })
   expect(within(curso).getByText('Lavandina')).toBeInTheDocument()
   expect(within(curso).getByText('Laura Paz')).toBeInTheDocument()
@@ -54,23 +54,23 @@ test('muestra los tres bloques con sus filas y columnas', () => {
 })
 
 test('un bloque vacío dice que no hay nada', () => {
-  render(<CajonEtiquetas resumen={resumenEtiquetas([], '2026-12-18')} abierta onAbrirOrden={() => {}} onCerrar={() => {}} />)
+  render(<CajonEtiquetas resumen={resumenEtiquetas([], '2026-12-18')} abierta onAbrir={() => {}} onCerrar={() => {}} />)
   expect(screen.getAllByText(/^Nada/).length).toBe(3)
 })
 
-test('tocar una fila abre la orden de origen', () => {
-  const onAbrirOrden = vi.fn()
-  render(<CajonEtiquetas resumen={resumen} abierta onAbrirOrden={onAbrirOrden} onCerrar={() => {}} />)
+test('tocar una fila abre ese etiquetado', () => {
+  const onAbrir = vi.fn()
+  render(<CajonEtiquetas resumen={resumen} abierta onAbrir={onAbrir} onCerrar={() => {}} />)
   fireEvent.click(screen.getByRole('button', { name: /Detergente/ }))
-  expect(onAbrirOrden).toHaveBeenCalledWith('envasado:ob')
+  expect(onAbrir).toHaveBeenCalledWith(expect.objectContaining({ id: 'b', origen_id: 'ob' }))
 })
 
 test('Escape y el clic afuera cierran; cerrado no escucha', () => {
   const onCerrar = vi.fn()
-  const { rerender } = render(<CajonEtiquetas resumen={resumen} abierta={false} onAbrirOrden={() => {}} onCerrar={onCerrar} />)
+  const { rerender } = render(<CajonEtiquetas resumen={resumen} abierta={false} onAbrir={() => {}} onCerrar={onCerrar} />)
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(onCerrar).not.toHaveBeenCalled()
-  rerender(<CajonEtiquetas resumen={resumen} abierta onAbrirOrden={() => {}} onCerrar={onCerrar} />)
+  rerender(<CajonEtiquetas resumen={resumen} abierta onAbrir={() => {}} onCerrar={onCerrar} />)
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(onCerrar).toHaveBeenCalledTimes(1)
   fireEvent.pointerDown(document.body)

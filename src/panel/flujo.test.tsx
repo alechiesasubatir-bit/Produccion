@@ -446,13 +446,27 @@ describe('Flujo', () => {
     expect(within(dialogo).getByRole('button', { name: 'Editar' })).toBeInTheDocument()
   })
 
-  it('una orden de etiquetado que ya no está en el flujo no abre nada', () => {
+  it('un etiquetado cuya orden ya no está en el flujo se abre solo, con sus botones y «Cancelar etiquetado»', () => {
     m.filas = []
+    m.etiquetados = [etq({ estado: 'activo', corriendo: true, operarias: [{ empleado_id: 'E1', nombre: 'Laura Paz', desde: '2026-12-18T09:00:00Z' }] })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    fireEvent.click(screen.getByRole('button', { name: /^Etiquetas: 0 pendientes/ }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetas: En curso' })).getByRole('button', { name: /Lavandina/ }))
+    const d = screen.getByRole('dialog', { name: 'Etiquetado de Lavandina' })
+    expect(within(d).getByRole('button', { name: 'Pausar' })).toBeInTheDocument()
+    expect(within(d).getByRole('button', { name: 'Terminar' })).toBeInTheDocument()
+    expect(within(d).getByRole('button', { name: 'Cancelar etiquetado' })).toBeInTheDocument()
+    fireEvent.click(within(d).getByRole('button', { name: 'Cerrar' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('un envasado que espera fabricación no está en la línea: su etiquetado se abre solo', () => {
+    m.filas = [fila({ id: 'env1', entidad: 'envasado', estado: 'cola', fabricacion_id: null, tanque_codigo: null, cantidad: 100 })]
     m.etiquetados = [etq()]
     render(<MemoryRouter><Flujo /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: /^Etiquetas: 1 pendiente/ }))
     fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetas: Pendientes' })).getByRole('button', { name: /Lavandina/ }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Etiquetado de Lavandina' })).toBeInTheDocument()
   })
 
   it('KPIs con reduced motion muestran el valor final', () => {
@@ -673,6 +687,36 @@ describe('Flujo', () => {
     it('si la orden no está en el tablero no abre nada ni rompe', async () => {
       m.filas = [fila({ entidad: 'envasado', id: 'x', estado: 'cola', fabricacion_id: 'fab', presentacion: '1 L', cantidad: 10, tanque_codigo: null })]
       montarEn('/panel?orden=envasado:otra')
+      await act(async () => {})
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('un aviso de etiquetado (etiquetado:<id>) abre el detalle de su orden si está en la línea', async () => {
+      m.filas = [envasadoTerminado()]
+      m.etiquetados = [etq()]
+      montarEn('/panel?orden=etiquetado:q1')
+      await act(async () => {})
+      expect(screen.getByRole('dialog', { name: /^Detalle de / })).toBeInTheDocument()
+    })
+
+    it('un aviso de etiquetado cuya orden ya no está abre el etiquetado solo y limpia la URL', async () => {
+      m.filas = []
+      m.etiquetados = [etq()]
+      render(
+        <MemoryRouter initialEntries={['/panel?orden=etiquetado:q1']}>
+          <Flujo />
+          <Ubicacion />
+        </MemoryRouter>,
+      )
+      await act(async () => {})
+      expect(screen.getByRole('dialog', { name: 'Etiquetado de Lavandina' })).toBeInTheDocument()
+      expect(screen.getByTestId('url')).not.toHaveTextContent('orden=')
+    })
+
+    it('un aviso de un etiquetado que ya no existe no abre nada', async () => {
+      m.filas = []
+      m.etiquetados = []
+      montarEn('/panel?orden=etiquetado:q1')
       await act(async () => {})
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })

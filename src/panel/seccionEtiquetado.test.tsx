@@ -1,11 +1,12 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Etiquetado } from '../domain/etiquetado'
 import { ModoPanelProvider, type ModoPanel } from './modo'
-import { SeccionEtiquetado } from './SeccionEtiquetado'
+import { DialogoEtiquetado, SeccionEtiquetado } from './SeccionEtiquetado'
 
 const m = vi.hoisted(() => ({
   accionPorOperaria: vi.fn(),
+  accionPanel: vi.fn(),
   asignarEnEspera: vi.fn(),
   quitarAsignacion: vi.fn(),
   cargarCandidatas: vi.fn(),
@@ -15,6 +16,7 @@ const m = vi.hoisted(() => ({
 vi.mock('../lib/supabase', () => ({ db: {}, fetchAll: vi.fn() }))
 vi.mock('../lib/acciones', () => ({
   accionPorOperaria: m.accionPorOperaria,
+  accionPanel: m.accionPanel,
   asignarEnEspera: m.asignarEnEspera,
   quitarAsignacion: m.quitarAsignacion,
 }))
@@ -70,7 +72,7 @@ const clic = async (nombre: string | RegExp, dentro: HTMLElement = document.body
 
 describe('SeccionEtiquetado', () => {
   beforeEach(() => {
-    for (const f of [m.accionPorOperaria, m.asignarEnEspera, m.quitarAsignacion, m.cargarCandidatas, m.operariasOrden, onCambio]) f.mockReset()
+    for (const f of [m.accionPorOperaria, m.accionPanel, m.asignarEnEspera, m.quitarAsignacion, m.cargarCandidatas, m.operariasOrden, onCambio]) f.mockReset()
     m.accionPorOperaria.mockResolvedValue(OK)
     m.asignarEnEspera.mockResolvedValue({ ok: true, movidas: [] })
     m.cargarCandidatas.mockResolvedValue([
@@ -187,9 +189,70 @@ describe('SeccionEtiquetado', () => {
     expect(m.accionPorOperaria).toHaveBeenCalledWith(expect.objectContaining({ accion: 'finalizar', cantidades: [{ empleadoId: 'e2', cantidad: 50, unidad: 'u' }] }))
   })
 
+  it('si lo declarado pasa la cantidad dice «Serían», no «Quedan»', async () => {
+    montar([etq({ estado: 'activo', hecho: 30, operarias: [laura] })])
+    await clic('Terminar')
+    const d = screen.getByRole('dialog', { name: '¿Cuántas unidades etiquetó cada una?' })
+    fireEvent.change(within(d).getByLabelText('Laura Paz'), { target: { value: '90' } })
+    expect(within(d).getByRole('status')).toHaveTextContent('Serían 120 de 100 etiquetadas')
+  })
+
+  it('el chip de un etiquetado activo dice «Etiquetando»', () => {
+    montar([etq({ estado: 'activo', operarias: [laura] })])
+    expect(screen.getByText('Etiquetando')).toBeInTheDocument()
+    expect(screen.queryByText('Envasando')).not.toBeInTheDocument()
+  })
+
+  it('el administrador cancela el etiquetado con confirmación; la encargada no ve el botón', async () => {
+    m.accionPanel.mockResolvedValue(OK)
+    montar([etq({ estado: 'activo', operarias: [laura] })])
+    await clic('Cancelar etiquetado')
+    expect(m.accionPanel).not.toHaveBeenCalled()
+    await clic('¿Seguro?')
+    expect(m.accionPanel).toHaveBeenCalledWith({ entidad: 'etiquetado', id: 'q1', accion: 'cancelar' })
+    expect(onCambio).toHaveBeenCalled()
+    cleanup()
+    montar([etq()], encargada)
+    expect(screen.queryByRole('button', { name: 'Cancelar etiquetado' })).not.toBeInTheDocument()
+  })
+
+  it('si la base rechaza la cancelación, lo dice', async () => {
+    m.accionPanel.mockResolvedValue({ ok: false, codigo: 'TRANSICION_INVALIDA', texto: 'Ya no se puede cancelar.' })
+    montar([etq()])
+    await clic('Cancelar etiquetado')
+    await clic('¿Seguro?')
+    expect(screen.getByRole('alert')).toHaveTextContent('Ya no se puede cancelar.')
+  })
+
   it('con varios etiquetados suma el progreso y muestra cada uno', () => {
     montar([etq(), etq({ id: 'q2', etiqueta: 'Dorso', cantidad: 50, hecho: 50, estado: 'finalizado' })])
     expect(screen.getByRole('heading', { name: 'Etiquetado · 80 / 150' })).toBeInTheDocument()
     expect(screen.getByText('Dorso')).toBeInTheDocument()
+  })
+})
+
+describe('DialogoEtiquetado (C1: su orden ya no está en la línea)', () => {
+  beforeEach(() => {
+    for (const f of [m.accionPorOperaria, m.accionPanel, m.cargarCandidatas, onCambio]) f.mockReset()
+    m.accionPorOperaria.mockResolvedValue(OK)
+    m.cargarCandidatas.mockResolvedValue([{ empleado_id: 'e2', nombre: 'Laura Paz', ocupadaEn: null, asignadaEn: null }])
+  })
+
+  it('muestra los datos y los botones del etiquetado y acciona por una operaria', async () => {
+    const onCerrar = vi.fn()
+    render(<DialogoEtiquetado e={etq({ estado: 'activo', operarias: [laura] })} habilitado onCambio={onCambio} onCerrar={onCerrar} />)
+    const d = screen.getByRole('dialog', { name: 'Etiquetado de Lavandina' })
+    expect(within(d).getByText('L-100')).toBeInTheDocument()
+    expect(within(d).getByRole('heading', { name: 'Etiquetado · 30 / 100' })).toBeInTheDocument()
+    await clic('Pausar', d)
+    expect(m.accionPorOperaria).toHaveBeenCalledWith(expect.objectContaining({ entidad: 'etiquetado', id: 'q1', accion: 'pausar', empleadoId: 'e2' }))
+    expect(within(d).getByRole('button', { name: 'Cancelar etiquetado' })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onCerrar).toHaveBeenCalled()
+  })
+
+  it('sin producto (su orden se borró) igual se puede abrir', () => {
+    render(<DialogoEtiquetado e={etq({ producto: null, lote: null })} habilitado onCambio={onCambio} onCerrar={() => {}} />)
+    expect(screen.getByRole('dialog', { name: 'Etiquetado de producto sin orden' })).toBeInTheDocument()
   })
 })

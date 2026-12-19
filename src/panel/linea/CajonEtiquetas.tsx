@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, type ReactNode } from 'react'
-import { claveOrigen, type Etiquetado, type resumenEtiquetas } from '../../domain/etiquetado'
+import type { Etiquetado, resumenEtiquetas } from '../../domain/etiquetado'
 import { duracionMin, horaMontevideo } from '../../lib/hora'
 
 export type ResumenEtiquetas = ReturnType<typeof resumenEtiquetas>
@@ -81,12 +81,13 @@ function Bloque({ titulo, cantidad, vacio, children }: { titulo: string; cantida
 export function CajonEtiquetas({
   resumen,
   abierta,
-  onAbrirOrden,
+  onAbrir,
   onCerrar,
 }: {
   resumen: ResumenEtiquetas
   abierta: boolean
-  onAbrirOrden: (clave: string) => void
+  /** Abre el detalle de su orden si sigue en la línea; si no, el etiquetado solo (Flujo decide). */
+  onAbrir: (e: Etiquetado) => void
   onCerrar: () => void
 }) {
   useEffect(() => {
@@ -105,7 +106,7 @@ export function CajonEtiquetas({
     }
   }, [abierta, onCerrar])
 
-  const abrir = (e: Etiquetado) => () => onAbrirOrden(claveOrigen(e))
+  const abrir = (e: Etiquetado) => () => onAbrir(e)
   const { enCurso, pendientes, terminadasHoy } = resumen
   return (
     <aside id="cajon-etiquetas" className={`cajon-etq${abierta ? ' abierta' : ''}`} aria-label="Etiquetas" inert={!abierta}>
