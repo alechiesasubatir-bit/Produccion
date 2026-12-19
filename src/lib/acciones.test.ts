@@ -303,6 +303,21 @@ describe('borrarEnvasadosExcedidos', () => {
     const r = await borrarEnvasadosExcedidos({ entidad: 'fabricacion', id: 'f1' })
     expect(r).toMatchObject({ ok: false, codigo: 'SIN_EXCESO', texto: 'Ya está corregido.' })
   })
+  it('un envasado con su etiquetado en curso no se borra (060)', async () => {
+    rpc.mockResolvedValue({ data: { ok: false, codigo: 'ETIQUETADO_EN_CURSO', detalle: null }, error: null })
+    expect(await borrarEnvasadosExcedidos({ entidad: 'fabricacion', id: 'f1' })).toMatchObject({
+      ok: false,
+      codigo: 'ETIQUETADO_EN_CURSO',
+      texto: 'No se puede borrar: su etiquetado está en curso. Terminalo o cancelalo primero.',
+    })
+    // si llega como excepción del trigger de borrado (PC001), el mismo texto
+    rpc.mockResolvedValue({ data: null, error: { message: 'ETIQUETADO_EN_CURSO', code: 'PC001' } })
+    expect(await borrarEnvasadosExcedidos({ entidad: 'fabricacion', id: 'f1' })).toMatchObject({
+      ok: false,
+      codigo: 'ETIQUETADO_EN_CURSO',
+      texto: 'No se puede borrar: su etiquetado está en curso. Terminalo o cancelalo primero.',
+    })
+  })
 })
 
 describe('liberación con firma (037)', () => {

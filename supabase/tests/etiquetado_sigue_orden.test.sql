@@ -1,7 +1,8 @@
--- Ejecutar: begin; + 059 + _fixtures.sql + este archivo (execute_sql no soporta \i). 053–058 ya están aplicadas.
+-- Ejecutar: begin; + 060 + _fixtures.sql + este archivo (execute_sql no soporta \i). 053–059 ya están aplicadas
+-- (antes de aplicar la 059: begin; + 059 + 060 + …).
 -- 059: el etiquetado en cola sigue la presentación y el borrado de su orden; cancelar un etiquetado (panel).
 -- Envasados EA, EB, EC, ED (con etiqueta) y fraccionado FA; sus etiquetados nacen solos (055).
-insert into _tap (l) select plan(21);
+insert into _tap (l) select plan(22);
 
 insert into produccion.presentaciones (id, nombre, litros_equiv) values
   ('00000000-0000-0000-0000-0000000059f2', '1L-test', 1);
@@ -52,7 +53,16 @@ insert into _tap (l) select is((select estado || '|' || (fin is not null) from p
   'cancelado|true', 'envasado borrado: su etiquetado en cola queda cancelado con fin');
 insert into _tap (l) select is((select count(*)::int from produccion.eventos where entidad = 'etiquetado' and accion = 'cancelar'
   and entidad_id = (select id from _et where origen_id = '00000000-0000-0000-0000-0000000059ea')), 1, 'con su evento cancelar');
+-- (060) con el etiquetado en marcha la orden no se borra
+insert into _tap (l) select throws_ok($$delete from produccion.envasados where id = '00000000-0000-0000-0000-0000000059eb'$$,
+  'PC001', 'ETIQUETADO_EN_CURSO', 'envasado con el etiquetado activo: no se borra (060)');
+-- un etiquetado huérfano de antes de la 060: se borra la orden salteando el bloqueo (sin DDL: el etiquetado
+-- pasa un momento por 'finalizado', que no lo frena ni lo cancela, y vuelve a 'activo')
+update produccion.etiquetados set estado = 'finalizado'
+where id = (select id from _et where origen_id = '00000000-0000-0000-0000-0000000059eb');
 delete from produccion.envasados where id = '00000000-0000-0000-0000-0000000059eb';
+update produccion.etiquetados set estado = 'activo'
+where id = (select id from _et where origen_id = '00000000-0000-0000-0000-0000000059eb');
 insert into _tap (l) select is((select estado from produccion.etiquetados
   where id = (select id from _et where origen_id = '00000000-0000-0000-0000-0000000059eb')),
   'activo', 'envasado borrado: el etiquetado ya activo sigue activo');

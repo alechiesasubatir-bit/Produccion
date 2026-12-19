@@ -197,6 +197,11 @@ describe('envasados que se pasan del granel (036)', () => {
   it('SIN_EXCESO', () => {
     expect(mensajeError({ ok: false, codigo: 'SIN_EXCESO', detalle: null }).texto).toBe('Ya está corregido.')
   })
+  it('ETIQUETADO_EN_CURSO: del RPC (jsonb) y del trigger de borrado (PC001)', () => {
+    const texto = 'No se puede borrar: su etiquetado está en curso. Terminalo o cancelalo primero.'
+    expect(mensajeError({ ok: false, codigo: 'ETIQUETADO_EN_CURSO', detalle: null })).toEqual({ codigo: 'ETIQUETADO_EN_CURSO', texto })
+    expect(mensajeError({ message: 'ETIQUETADO_EN_CURSO', code: 'PC001' })).toEqual({ codigo: 'ETIQUETADO_EN_CURSO', texto })
+  })
   it('NADA_PARA_BORRAR', () => {
     expect(mensajeError({ ok: false, codigo: 'NADA_PARA_BORRAR', detalle: null }).texto).toBe(
       'Ya empezaron todos: no quedan envasados sin iniciar para borrar.',

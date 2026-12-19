@@ -33,6 +33,7 @@ export type CodigoError =
   | 'GRANEL_EXCEDIDO'
   | 'SIN_EXCESO'
   | 'NADA_PARA_BORRAR'
+  | 'ETIQUETADO_EN_CURSO'
   | 'SIN_FIRMA'
   | 'SIN_MP'
   | 'SIN_CAMBIOS'
@@ -88,6 +89,8 @@ const TEXTOS: Record<CodigoError, (detalle: string | null) => string> = {
     `Los envasados de este lote ${d ?? 'suman más que el granel'}. Hay que borrarlos y cargar el envasado correcto.`,
   SIN_EXCESO: () => 'Ya está corregido.',
   NADA_PARA_BORRAR: () => 'Ya empezaron todos: no quedan envasados sin iniciar para borrar.',
+  // (060) borrar un envasado/fraccionado cuyo etiquetado está en marcha o pausado (RPC o trigger)
+  ETIQUETADO_EN_CURSO: () => 'No se puede borrar: su etiquetado está en curso. Terminalo o cancelalo primero.',
   SIN_FIRMA: () => 'Para liberar necesitás tu firma cargada en Configuración → Firmas.',
   SIN_CAMBIOS: () => 'Ese pallet ya estaba retirado.',
   SIN_MP: () => 'La fabricación no tiene materias primas cargadas: el administrador las carga desde el detalle de la fabricación.',
