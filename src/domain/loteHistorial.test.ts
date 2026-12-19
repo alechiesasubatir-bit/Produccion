@@ -58,6 +58,27 @@ describe('agruparPorLote', () => {
     expect(agruparPorLote([etq])[0].minEfectivos).toBe(30)
   })
 
+  it('chip con varias partes en marcha: envasado o fraccionado activo manda sobre el etiquetado, en cualquier orden', () => {
+    // el etiquetado empezó antes que el envasado (o después): el chip no depende de quién va primero
+    const etqAntes = filaH({ entidad: 'etiquetado', id: 'T1', lote: '18015', producto: 'Pino', presentacion: '5 L', estado: 'activo',
+      inicio: '2026-10-22T09:00:00Z', fin: null })
+    const etqDespues = filaH({ ...etqAntes, id: 'T2', inicio: '2026-10-22T11:00:00Z' })
+    for (const etq of [etqAntes, etqDespues]) {
+      expect(agruparPorLote([fab, env2, etq])[0].estadoChip).toBe('activo')
+      expect(agruparPorLote([etq, env2, fab])[0].estadoChip).toBe('activo')
+    }
+    const frac = filaH({ entidad: 'fraccionado', id: 'X3', lote: '18017', producto: 'Soda', estado: 'activo', inicio: '2026-10-22T10:00:00Z', fin: null })
+    const etqFrac = filaH({ entidad: 'etiquetado', id: 'T3', lote: '18017', producto: 'Soda', estado: 'activo', inicio: '2026-10-22T08:00:00Z', fin: null })
+    expect(agruparPorLote([etqFrac, frac])[0].estadoChip).toBe('activo')
+    expect(agruparPorLote([frac, etqFrac])[0].estadoChip).toBe('activo')
+    // sin envasado en marcha (terminado o en pausa): «Etiquetando»
+    const envPausado = filaH({ ...env2, estado: 'pausado' })
+    expect(agruparPorLote([fab, env1, etqAntes])[0].estadoChip).toBe('etiquetando')
+    expect(agruparPorLote([etqAntes, envPausado])[0].estado).toBe('activo')
+    expect(agruparPorLote([etqAntes, envPausado])[0].estadoChip).toBe('etiquetando')
+    expect(agruparPorLote([envPausado, etqAntes])[0].estadoChip).toBe('etiquetando')
+  })
+
   it('las canceladas no cuentan para el estado si hay otras', () => {
     const cancelado = filaH({ ...env1, id: 'V3', estado: 'cancelado' })
     expect(agruparPorLote([fab, cancelado])[0].estado).toBe('finalizada')

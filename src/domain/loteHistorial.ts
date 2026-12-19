@@ -25,7 +25,7 @@ export type LoteHistorial = {
   minPausa: number
   /** El de la parte más atrasada (las canceladas solo cuentan si todas lo están). */
   estado: FilaHistorial['estado']
-  /** `estado` para el chip («Etiquetando» si la más atrasada es un etiquetado activo). */
+  /** `estado` para el chip: con partes en marcha, «Envasando» si hay un envasado/fraccionado activo, si no «Etiquetando». */
   estadoChip: string
   /** Fabricación primero, después por inicio. */
   miembros: FilaHistorial[]
@@ -46,6 +46,14 @@ const nombresDe = (f: FilaHistorial): string[] =>
   (f.participaciones ?? []).length > 0
     ? f.participaciones.map((p) => p.nombre)
     : [f.operaria_1_nombre, f.operaria_2_nombre].filter((n): n is string => !!n)
+
+// Con varias partes en marcha la más atrasada sería la primera por inicio; el chip no depende de eso:
+// un envasado/fraccionado activo dice «Envasando», si no, un etiquetado activo «Etiquetando».
+function chipLote(ms: FilaHistorial[], atrasada: FilaHistorial): string {
+  if (atrasada.estado !== 'activo') return estadoChip(atrasada.entidad, atrasada.estado)
+  const envasando = ms.some((m) => (m.entidad === 'envasado' || m.entidad === 'fraccionado') && m.estado === 'activo')
+  return envasando ? 'activo' : estadoChip('etiquetado', 'activo')
+}
 
 function resumir(clave: string, miembros: FilaHistorial[]): LoteHistorial {
   const ms = [...miembros].sort(
@@ -93,7 +101,7 @@ function resumir(clave: string, miembros: FilaHistorial[]): LoteHistorial {
     minEfectivos: conTiempo.reduce((a, m) => a + (m.min_efectivos ?? 0), 0),
     minPausa: conTiempo.reduce((a, m) => a + (m.min_pausa ?? 0), 0),
     estado,
-    estadoChip: estadoChip(atrasada.entidad, estado),
+    estadoChip: chipLote(ms, atrasada),
     miembros: ms,
     principal: base,
   }
