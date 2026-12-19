@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { aCSV, descargarCSV, type ColumnaCSV } from '../../domain/csv'
 import { hoyMontevideo, rangoDe, type FilaHistorial, type Rango } from '../../domain/historial'
+import { categoriasPorTiempo, CATEGORIAS, type Categoria, type TiempoCategoria } from '../../domain/kpiEtiquetado'
 import { porProducto, rankingOperarias, resumenOperaciones, tiemposVsEstandar, type Estandar } from '../../domain/kpis'
 import { mesesHasta, nombreMes, productividadMensual, rangoDeMeses, type GrupoProductividad } from '../../domain/productividad'
 import { mensajeError } from '../../lib/errores'
@@ -107,6 +108,46 @@ function csvProductividad(grupos: GrupoProductividad[], meses: string[]): string
   )
 }
 
+// Tiempo de las operarias según lo que hacían a la vez (spec etiquetado §3.1).
+const NOMBRE_CATEGORIA: Record<Categoria, string> = {
+  etiquetado: 'Etiquetado solo',
+  'envasado+etiquetado': 'Envasado + etiquetado',
+  'fraccionado+etiquetado': 'Fraccionado + etiquetado',
+  envasado: 'Envasado solo',
+  fraccionado: 'Fraccionado solo',
+}
+
+function TablaCategorias({ tiempos }: { tiempos: Record<Categoria, TiempoCategoria> }) {
+  return (
+    <section className="kpis-categorias">
+      <h3 id="kpis-categorias-titulo">Tiempo por categoría</h3>
+      <table className="tabla" aria-labelledby="kpis-categorias-titulo">
+        <thead>
+          <tr>
+            <th scope="col">Categoría</th>
+            <th scope="col">Horas</th>
+            <th scope="col">Unidades</th>
+            <th scope="col">u/h</th>
+          </tr>
+        </thead>
+        <tbody>
+          {CATEGORIAS.map((c) => {
+            const t = tiempos[c]
+            return (
+              <tr key={c}>
+                <th scope="row">{NOMBRE_CATEGORIA[c]}</th>
+                <td>{horas(t.minutos)}</td>
+                <td>{num(Math.round(t.unidades))}</td>
+                <td>{num(t.porHora === null ? null : Math.round(t.porHora * 10) / 10)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
 const COL_OPERACIONES: Col<Operacion>[] = [
   { titulo: 'Concepto', celda: (f) => f.concepto, csv: (f) => f.concepto },
   { titulo: 'Valor', celda: (f) => num(f.valor), csv: (f) => f.valor },
@@ -156,6 +197,8 @@ export function Kpis() {
   const productividad = useMemo(() => (filasMeses ? productividadMensual(filasMeses.filas, filasMeses.meses) : []), [filasMeses])
 
   const resumen = useMemo(() => resumenOperaciones(filas), [filas])
+  // Las órdenes canceladas no cuentan tiempo (igual que en Productividad).
+  const categorias = useMemo(() => categoriasPorTiempo(filas.filter((f) => f.estado !== 'cancelada' && f.estado !== 'cancelado')), [filas])
   const ranking = useMemo(() => rankingOperarias(filas), [filas])
   const productos = useMemo(() => porProducto(filas), [filas])
   const tiempos = useMemo(() => tiemposVsEstandar(filas, estandares), [filas, estandares])
@@ -172,6 +215,9 @@ export function Kpis() {
     { concepto: 'Kilos fraccionados', valor: resumen.kilosFraccionados },
     { concepto: 'Horas efectivas', valor: Math.round((resumen.minutosEfectivos / 60) * 10) / 10 },
     { concepto: 'Horas en pausa', valor: Math.round((resumen.minutosPausa / 60) * 10) / 10 },
+    { concepto: 'Etiquetados terminados', valor: resumen.etiquetados },
+    { concepto: 'Unidades etiquetadas', valor: resumen.unidadesEtiquetadas },
+    { concepto: 'Horas de etiquetado', valor: Math.round((resumen.minutosEtiquetado / 60) * 10) / 10 },
   ]
 
   const exportar = () => {
@@ -240,7 +286,12 @@ export function Kpis() {
         ))}
       </nav>
 
-      {pestana === 'operaciones' && <Tabla columnas={COL_OPERACIONES} filas={operaciones} clave={(f) => f.concepto} />}
+      {pestana === 'operaciones' && (
+        <>
+          <Tabla columnas={COL_OPERACIONES} filas={operaciones} clave={(f) => f.concepto} />
+          <TablaCategorias tiempos={categorias} />
+        </>
+      )}
       {pestana === 'productos' && <Tabla columnas={COL_PRODUCTOS} filas={productos} clave={(f) => `${f.producto}|${f.presentacion}|${f.unidad}`} />}
       {pestana === 'ranking' && <Tabla columnas={COL_RANKING} filas={ranking} clave={(f) => f.nombre} />}
       {pestana === 'tiempos' && <Tabla columnas={COL_TIEMPOS} filas={tiempos} clave={(f) => f.producto} />}

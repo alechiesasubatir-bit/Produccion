@@ -65,6 +65,8 @@ function sumar(c: Celda | null, cantidad: number, minutos: number): Celda {
 }
 
 function produccion(f: FilaHistorial): { clave: string; titulo: string } {
+  // El etiquetado se mide en un solo grupo: etiquetar va al mismo ritmo sea cual sea el producto.
+  if (f.entidad === 'etiquetado') return { clave: 'etiquetado', titulo: 'Etiquetado' }
   const producto = f.producto ?? f.descripcion ?? '?'
   if (f.entidad === 'fabricacion') return { clave: `fabricacion|${producto}`, titulo: `Fabricación · ${producto}` }
   if (f.entidad === 'envasado')
@@ -80,15 +82,15 @@ function* tramosDeProduccion(filas: FilaHistorial[]): Generator<TramoProduccion>
   for (const f of filas) {
     if (f.estado === 'cancelada' || f.estado === 'cancelado') continue
     if (f.entidad === 'fabricacion' && f.origen === 'stock') continue
-    // El etiquetado (058) se mide aparte: no entra en la productividad por producción.
-    if (f.entidad === 'etiquetado') continue
     // Envasado: en unidades de la presentación si se sabe cuántos litros lleva cada una.
     const porUnidad = f.entidad === 'envasado' && f.litros_equiv && f.litros_equiv > 0 ? f.litros_equiv : null
     for (const p of f.participaciones ?? []) {
       const c = cantidadEfectiva(p)
       if (p.hasta === null || c === null || c <= 0 || p.minutos < MINUTOS_MINIMOS) continue
       const unidadProducto = unidadDeProducto(f.producto_tipo)
-      const unidadTramo = p.unidad ?? unidadProducto
+      // El etiquetado (058) se declara en unidades; lo que no esté en u no entra.
+      const unidadTramo = p.unidad ?? (f.entidad === 'etiquetado' ? 'u' : unidadProducto)
+      if (f.entidad === 'etiquetado' && unidadTramo !== 'u') continue
       // Desde la 032 envasado y fraccionado ya se declaran en unidades; lo viejo en L se pasa a u si se puede.
       const declaradoEnU = unidadTramo === 'u'
       const enUnidades = declaradoEnU || (porUnidad !== null && unidadTramo === unidadProducto)

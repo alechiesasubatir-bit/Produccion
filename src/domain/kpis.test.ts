@@ -49,6 +49,9 @@ describe('resumenOperaciones', () => {
       litrosFraccionados: 0,
       minutosEfectivos: 110,
       minutosPausa: 15,
+      etiquetados: 0,
+      unidadesEtiquetadas: 0,
+      minutosEtiquetado: 0,
     })
   })
 })
@@ -150,5 +153,19 @@ describe('etiquetado (058)', () => {
     expect([r.fraccionados, r.envasados, r.fabricaciones, r.minutosEfectivos, r.minutosPausa]).toEqual([0, 0, 0, 0, 0])
     expect(rankingOperarias([etiq])).toEqual([])
     expect(porProducto([etiq])).toEqual([])
+  })
+  it('el resumen suma etiquetados terminados, unidades etiquetadas y minutos de etiquetado', () => {
+    const r = resumenOperaciones([
+      filaH({ entidad: 'etiquetado', estado: 'finalizado', litros: null, cantidad: 80, min_efectivos: 40.4 }),
+      filaH({ entidad: 'etiquetado', estado: 'finalizado', litros: null, cantidad: 120, min_efectivos: 60 }),
+      filaH({ entidad: 'etiquetado', estado: 'activo', litros: null, cantidad: null, min_efectivos: 30 }),
+      filaH({ entidad: 'etiquetado', estado: 'cancelado', litros: null, cantidad: 50, min_efectivos: 10 }),
+      filaH({ entidad: 'fraccionado', estado: 'finalizado', litros: null, min_efectivos: 20 }),
+    ])
+    expect(r.etiquetados).toBe(2)
+    expect(r.unidadesEtiquetadas).toBe(200)
+    expect(r.minutosEtiquetado).toBe(100)
+    expect(r.fraccionados).toBe(1)
+    expect(r.minutosEfectivos).toBe(20)
   })
 })

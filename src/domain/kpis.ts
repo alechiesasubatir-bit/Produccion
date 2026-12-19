@@ -82,10 +82,19 @@ export function resumenOperaciones(filas: FilaHistorial[]) {
     litrosFraccionados: 0,
     minutosEfectivos: 0,
     minutosPausa: 0,
+    etiquetados: 0,
+    unidadesEtiquetadas: 0,
+    minutosEtiquetado: 0,
   }
   for (const f of filas) {
-    // El etiquetado (058) se mide aparte: no es producción ni suma tiempos acá.
-    if (f.entidad === 'etiquetado' || !terminada(f)) continue
+    if (!terminada(f)) continue
+    // El etiquetado (058) se mide aparte: no es producción ni suma a las horas efectivas de arriba.
+    if (f.entidad === 'etiquetado') {
+      r.etiquetados += 1
+      r.unidadesEtiquetadas += f.cantidad ?? totalDeclarado(f.participaciones ?? []).porUnidad.u ?? 0
+      r.minutosEtiquetado += f.min_efectivos ?? 0
+      continue
+    }
     const enKilos = unidadDeProducto(f.producto_tipo) === 'kg'
     if (f.entidad === 'fabricacion') {
       r.fabricaciones += 1
@@ -107,6 +116,7 @@ export function resumenOperaciones(filas: FilaHistorial[]) {
   }
   r.minutosEfectivos = Math.round(r.minutosEfectivos)
   r.minutosPausa = Math.round(r.minutosPausa)
+  r.minutosEtiquetado = Math.round(r.minutosEtiquetado)
   return r
 }
 

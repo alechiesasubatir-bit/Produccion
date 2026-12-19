@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { filaH } from '../../test/fabricas'
 import { Kpis } from './Kpis'
 
-const m = vi.hoisted(() => ({ descargar: vi.fn(), extra: [] as unknown[], polvo: [] as unknown[], pedidos: [] as { desde: string; hasta: string }[], falla: false }))
+const m = vi.hoisted(() => ({ descargar: vi.fn(), extra: [] as unknown[], polvo: [] as unknown[], etiq: [] as unknown[], pedidos: [] as { desde: string; hasta: string }[], falla: false }))
 
 const env = (over = {}) =>
   filaH({ entidad: 'envasado', estado: 'finalizado', presentacion: '5L', litros_equiv: 5, cantidad: 100, litros: 500, ...over })
@@ -32,6 +32,7 @@ vi.mock('../historial/datosHistorial', () => ({
         : []),
       ...(r.desde <= '2026-09-01' ? (m.extra as ReturnType<typeof filaH>[]) : []),
       ...(m.polvo as ReturnType<typeof filaH>[]),
+      ...(m.etiq as ReturnType<typeof filaH>[]),
       env({ operaria_1: 'E1', operaria_1_nombre: 'Laura Paz', cantidad: 50 }),
       env({ operaria_1: 'E2', operaria_1_nombre: 'Rosa Díaz', cantidad: 200 }),
       filaH({ producto: 'Lavandina', litros: 1000, min_efectivos: 103 }),
@@ -54,6 +55,7 @@ describe('KPIs', () => {
   beforeEach(() => {
     m.extra = []
     m.polvo = []
+    m.etiq = []
     m.pedidos = []
     m.falla = false
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -112,6 +114,60 @@ describe('KPIs', () => {
     const [nombre, csv] = m.descargar.mock.calls.at(-1)!
     expect(nombre).toBe('prodcontrol-kpis-productividad-2026-10-01_2026-10-31.csv')
     expect(csv).toContain('Fabricación · Lavandina;L/h;Ana;;;;;600;900;600;50')
+  })
+
+  describe('etiquetado', () => {
+    beforeEach(() => {
+      m.etiq = [
+        filaH({
+          entidad: 'etiquetado',
+          estado: 'finalizado',
+          litros: null,
+          cantidad: 200,
+          min_efectivos: 120,
+          participaciones: [
+            { empleado_id: 'A', nombre: 'Ana', desde: '2026-10-10T12:00:00Z', hasta: '2026-10-10T14:00:00Z', cantidad: 200, unidad: 'u', cantidad_corregida: null, minutos: 120 },
+          ],
+        }),
+        filaH({
+          entidad: 'etiquetado',
+          estado: 'cancelado',
+          litros: null,
+          participaciones: [
+            { empleado_id: 'B', nombre: 'Bea', desde: '2026-10-11T12:00:00Z', hasta: '2026-10-11T14:00:00Z', cantidad: 900, unidad: 'u', cantidad_corregida: null, minutos: 120 },
+          ],
+        }),
+      ]
+    })
+    it('Operaciones: resumen del etiquetado y tabla por categoría con horas, unidades y u/h', async () => {
+      await montar()
+      const valor = (c: string) => within(screen.getByRole('row', { name: new RegExp(`^${c}`) })).getAllByRole('cell')[1].textContent
+      expect(valor('Etiquetados terminados')).toBe('1')
+      expect(valor('Unidades etiquetadas')).toBe('200')
+      expect(valor('Horas de etiquetado')).toBe('2')
+      expect(valor('Fraccionados terminados')).toBe('0')
+
+      const tabla = screen.getByRole('table', { name: 'Tiempo por categoría' })
+      const filas = within(tabla).getAllByRole('row').map((r) => [...r.querySelectorAll('th,td')].map((c) => c.textContent))
+      expect(filas).toEqual([
+        ['Categoría', 'Horas', 'Unidades', 'u/h'],
+        ['Etiquetado solo', '2', '200', '100'],
+        ['Envasado + etiquetado', '0', '0', '—'],
+        ['Fraccionado + etiquetado', '0', '0', '—'],
+        ['Envasado solo', '0', '0', '—'],
+        ['Fraccionado solo', '0', '0', '—'],
+      ])
+    })
+    it('Productividad lista el grupo «Etiquetado» en u/h y se puede filtrar', async () => {
+      await montar()
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Productividad' })))
+      const grupo = screen.getByRole('region', { name: 'Etiquetado' })
+      expect(grupo).toHaveTextContent('u/h')
+      expect(within(grupo).getByRole('row', { name: /^Ana/ })).toHaveTextContent('100')
+      expect(within(grupo).queryByRole('row', { name: /^Bea/ })).toBeNull()
+      fireEvent.change(screen.getByLabelText('Producción'), { target: { value: 'etiquetado' } })
+      expect(screen.getAllByRole('region').filter((r) => r.classList.contains('prod-grupo')).map((r) => r.getAttribute('aria-label'))).toEqual(['Etiquetado'])
+    })
   })
 
   it('exporta la pestaña Productos', async () => {

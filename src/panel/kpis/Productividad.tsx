@@ -11,7 +11,7 @@ import {
   type ResumenProductividad,
 } from '../../domain/productividad'
 
-const TIPOS = { '': 'Todas', fabricacion: 'Fabricación', envasado: 'Envasado', fraccionado: 'Fraccionado' } as const
+const TIPOS = { '': 'Todas', fabricacion: 'Fabricación', envasado: 'Envasado', fraccionado: 'Fraccionado', etiquetado: 'Etiquetado' } as const
 type Tipo = keyof typeof TIPOS
 
 const num = (n: number) => n.toLocaleString('es-UY', { maximumFractionDigits: 1 })
@@ -327,7 +327,7 @@ export function Productividad({ grupos, meses, cargando }: { grupos: GrupoProduc
           <details className="prod-nota">
             <summary>Cómo se calcula</summary>
             <p>
-              Lo que declaró cada operaria por hora efectiva (sin pausas), en la misma producción. Envasado en unidades por hora.
+              Lo que declaró cada operaria por hora efectiva (sin pausas), en la misma producción. Envasado y etiquetado en unidades por hora.
               Últimos {meses.length} meses hasta {nombreMes(meses[ultimo])}; la flecha compara con el mes anterior y «vs. equipo»
               con el promedio de todas en {nombreMes(meses[ultimo])}. En la tendencia, la línea punteada es el equipo; en «vs.
               equipo», la barra es la operaria y la marca vertical el equipo. No cuentan tramos de menos de {MINUTOS_MINIMOS} min;

@@ -110,6 +110,27 @@ describe('productividadMensual', () => {
   })
 })
 
+describe('productividad del etiquetado', () => {
+  it('un solo grupo «Etiquetado» en u/h, sin importar el producto; sin unidad en el tramo cuenta como u', () => {
+    const filas = [
+      filaH({ entidad: 'etiquetado', estado: 'finalizado', producto: 'Lavandina', participaciones: [tramo('A', 'Ana', '2026-10-05T12:00:00Z', 200, 60, { unidad: 'u' })] }),
+      filaH({ entidad: 'etiquetado', estado: 'finalizado', producto: 'Cloro', participaciones: [tramo('A', 'Ana', '2026-10-06T12:00:00Z', 100, 60, { unidad: null })] }),
+      filaH({ entidad: 'etiquetado', estado: 'cancelado', participaciones: [tramo('B', 'Bea', '2026-10-06T12:00:00Z', 900, 60, { unidad: 'u' })] }),
+    ]
+    const grupos = productividadMensual(filas, MESES)
+    expect(grupos).toHaveLength(1)
+    const [g] = grupos
+    expect([g.clave, g.entidad, g.titulo, g.unidad]).toEqual(['etiquetado|u/h', 'etiquetado', 'Etiquetado', 'u/h'])
+    expect(g.filas.map((f) => f.nombre)).toEqual(['Ana'])
+    expect(g.equipo[1]).toMatchObject({ cantidad: 300, minutos: 120, tramos: 2, porHora: 150 })
+  })
+  it('también se compara entre períodos', () => {
+    const filas = [filaH({ entidad: 'etiquetado', estado: 'finalizado', participaciones: [tramo('A', 'Ana', '2026-11-05T12:00:00Z', 300, 60, { unidad: 'u' })] })]
+    const [g] = productividadComparada(filas, { desde: '2026-11-01', hasta: '2026-11-30' }, null, null)
+    expect([g.titulo, g.unidad, g.equipoA?.porHora]).toEqual(['Etiquetado', 'u/h', 300])
+  })
+})
+
 describe('resumenProductividad', () => {
   it('horas, cuántas mejoraron y el ranking contra el equipo promediado por horas', () => {
     const filas = [
@@ -206,16 +227,5 @@ describe('productividadComparada', () => {
     const [g] = productividadComparada(filas, A, B, null)
     expect(g.filas[0].a).not.toBeNull()
     expect(g.filas[0].b).toBeNull()
-  })
-})
-
-describe('etiquetado (058)', () => {
-  it('no entra en la productividad por producción: se mide aparte', () => {
-    const etiq = filaH({
-      entidad: 'etiquetado', estado: 'finalizado', producto: 'Pino', presentacion: '5 L', litros: null, cantidad: 80,
-      participaciones: [tramo('E5', 'Inés', '2026-11-02T12:00:00Z', 80, 60, { unidad: 'u' })],
-    })
-    expect(productividadMensual([etiq], MESES)).toEqual([])
-    expect(productividadComparada([etiq], { desde: '2026-11-01', hasta: '2026-11-30' }, null, null)).toEqual([])
   })
 })
