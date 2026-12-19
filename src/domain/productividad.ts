@@ -80,6 +80,8 @@ function* tramosDeProduccion(filas: FilaHistorial[]): Generator<TramoProduccion>
   for (const f of filas) {
     if (f.estado === 'cancelada' || f.estado === 'cancelado') continue
     if (f.entidad === 'fabricacion' && f.origen === 'stock') continue
+    // El etiquetado (058) se mide aparte: no entra en la productividad por producción.
+    if (f.entidad === 'etiquetado') continue
     // Envasado: en unidades de la presentación si se sabe cuántos litros lleva cada una.
     const porUnidad = f.entidad === 'envasado' && f.litros_equiv && f.litros_equiv > 0 ? f.litros_equiv : null
     for (const p of f.participaciones ?? []) {

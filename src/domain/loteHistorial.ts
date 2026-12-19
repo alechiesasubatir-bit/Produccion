@@ -1,8 +1,9 @@
-import type { Entidad } from './acciones'
-import { filtrarHistorial, type FilaHistorial } from './historial'
+import { filtrarHistorial, type FilaHistorial, type TipoHistorial } from './historial'
 import { unidadDeProducto } from './unidades'
 
 // Historial por lote: la fabricación y sus envasados (o los fraccionados del mismo lote) en una sola línea.
+// Los etiquetados (058) van en el lote de su origen, pero sus unidades se cuentan aparte (son las mismas
+// unidades envasadas, etiquetadas después).
 export type LoteHistorial = {
   clave: string
   lote: string | null
@@ -52,12 +53,15 @@ function resumir(clave: string, miembros: FilaHistorial[]): LoteHistorial {
   const fab = ms.find((m) => m.entidad === 'fabricacion') ?? null
   const base = fab ?? ms[0]
   const fabs = ms.filter((m) => m.entidad === 'fabricacion')
-  const otras = ms.filter((m) => m.entidad !== 'fabricacion')
+  const otras = ms.filter((m) => m.entidad === 'envasado' || m.entidad === 'fraccionado')
+  const etiquetados = ms.filter((m) => m.entidad === 'etiquetado')
   const litros = fabs.reduce((a, m) => a + (m.litros ?? 0), 0)
   const unidades = otras.reduce((a, m) => a + (m.cantidad ?? 0), 0)
+  const etiquetadas = etiquetados.reduce((a, m) => a + (m.cantidad ?? 0), 0)
   const partes = [
     ...(fabs.length > 0 ? [`${miles(litros)} ${unidadDeProducto(base.producto_tipo)}`] : []),
     ...(otras.length > 0 ? [`${miles(unidades)} u`] : []),
+    ...(etiquetados.length > 0 ? [`${miles(etiquetadas)} u etiquetadas`] : []),
   ]
   const vivas = ms.filter((m) => avance(m.estado) < 9)
   const estado = (vivas.length > 0 ? vivas : ms).reduce((a, m) => (avance(m.estado) < avance(a.estado) ? m : a)).estado
@@ -70,7 +74,7 @@ function resumir(clave: string, miembros: FilaHistorial[]): LoteHistorial {
     producto: base.producto,
     color: base.color,
     dia: ms.map((m) => m.dia).sort()[0],
-    presentaciones: unicos(otras.map((m) => m.presentacion).filter((p): p is string => !!p)),
+    presentaciones: unicos([...otras, ...etiquetados].map((m) => m.presentacion).filter((p): p is string => !!p)),
     cantidadTexto: partes.join(' · '),
     litros,
     unidades,
@@ -99,7 +103,7 @@ export function agruparPorLote(filas: FilaHistorial[]): LoteHistorial[] {
 }
 
 /** El lote queda entero si alguna de sus partes pasa los filtros. */
-export function filtrarLotes(lotes: LoteHistorial[], f: { entidad?: Entidad | ''; estado?: string; texto?: string }): LoteHistorial[] {
+export function filtrarLotes(lotes: LoteHistorial[], f: { entidad?: TipoHistorial | ''; estado?: string; texto?: string }): LoteHistorial[] {
   if (!f.entidad && !f.estado && !f.texto?.trim()) return lotes
   return lotes.filter((l) => filtrarHistorial(l.miembros, f).length > 0)
 }

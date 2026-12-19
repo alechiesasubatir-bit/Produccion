@@ -1540,11 +1540,21 @@ export function crearSimulador(opts: {
       }
     }
     // Quién registró: el primer evento de la orden con registra_empleado.
-    const registro = (entidad: Entidad, id: string) => {
+    const registro = (entidad: EntidadAccion, id: string) => {
       const e = eventos.find((y) => y.entidad === entidad && y.entidad_id === id && y.registra_empleado)
       return e?.registra_empleado ? nombreOperaria(e.registra_empleado) : null
     }
-    const filas: Fila[] = historico.map((h) => ({ ...h }))
+    // Como _pausas (058): cada pausar hasta el próximo reanudar/finalizar/cancelar; hasta null si sigue.
+    const pausasDe = (entidad: EntidadAccion, id: string) => {
+      const evs = eventos.filter((y) => y.entidad === entidad && y.entidad_id === id).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+      return evs
+        .filter((y) => y.accion === 'pausar')
+        .map((y) => ({
+          desde: y.at,
+          hasta: evs.find((z) => ['reanudar', 'finalizar', 'cancelar'].includes(z.accion) && Date.parse(z.at) > Date.parse(y.at))?.at ?? null,
+        }))
+    }
+    const filas: Fila[] = historico.map((h) => ({ ...h, pausas: [] }))
     for (const f of fabs) {
       const p = producto(f.producto_id)
       filas.push({
@@ -1557,6 +1567,7 @@ export function crearSimulador(opts: {
         lote_doc: null, consumibles: [], origen: f.origen, registro: registro('fabricacion', f.id),
         documento_id: null, documento_bloque: null,
         tanque_limpio_nombre: f.tanqueLimpioPor ? nombreOperaria(f.tanqueLimpioPor) : null, tanque_limpio_at: iso(f.tanqueLimpioAt),
+        pausas: pausasDe('fabricacion', f.id),
       })
     }
     for (const e of envs) {
@@ -1572,6 +1583,7 @@ export function crearSimulador(opts: {
         participaciones: participacionesDe('envasado', e.id), etiqueta: nombreEtiqueta(e.etiqueta_id), controles: [],
         lote_doc: e.lote, consumibles: consumiblesHistorial('envasado', e.id), origen: null, registro: registro('envasado', e.id),
         documento_id: null, documento_bloque: null, tanque_limpio_nombre: null, tanque_limpio_at: null,
+        pausas: pausasDe('envasado', e.id),
       })
     }
     for (const x of fracs) {
@@ -1585,6 +1597,28 @@ export function crearSimulador(opts: {
         participaciones: participacionesDe('fraccionado', x.id), etiqueta: nombreEtiqueta(x.etiqueta_id), controles: [],
         lote_doc: x.lote, consumibles: consumiblesHistorial('fraccionado', x.id), origen: null, registro: registro('fraccionado', x.id),
         documento_id: null, documento_bloque: null, tanque_limpio_nombre: null, tanque_limpio_at: null,
+        pausas: pausasDe('fraccionado', x.id),
+      })
+    }
+    // Etiquetados (058): producto, tanque y lote de la orden de origen, como la fila del origen; sin litros.
+    for (const x of etqs) {
+      const o = origenDe(x)
+      const env = x.origen_entidad === 'envasado' ? (o as Env | undefined) : undefined
+      const frac = x.origen_entidad === 'fraccionado' ? (o as Frac | undefined) : undefined
+      const fab = env ? fabDeEnv(env) : undefined
+      const p = producto(env ? granelDe(env) : (frac?.producto_id ?? null))
+      const pr = presOpc(x.presentacion_id) ?? (env ? presentacion(env.presentacion_id) : presOpc(frac?.presentacion_id ?? null))
+      filas.push({
+        entidad: 'etiquetado', id: x.id, estado: x.estado, producto: p?.nombre ?? frac?.descripcion ?? null, color: p?.color ?? null, producto_tipo: p?.tipo ?? null,
+        tanque_codigo: fab ? codigoTanque(fab.tanque_id) : null,
+        presentacion: pr?.nombre ?? null, cantidad: x.cantidad, litros: null, litros_equiv: null,
+        lote: env ? (fab?.lote ?? null) : (frac?.lote ?? null), descripcion: null,
+        operaria_1: x.operaria, operaria_1_nombre: x.operaria ? nombreOperaria(x.operaria) : null, operaria_2: null, operaria_2_nombre: null,
+        inicio: iso(x.inicio), fin: iso(x.fin), created_at: iso(x.creado), ...tiempos(x), dia: dia(x.fin ?? x.inicio ?? x.creado),
+        participaciones: participacionesDe('etiquetado', x.id), etiqueta: nombreEtiqueta(x.etiqueta_id), controles: [],
+        lote_doc: env ? env.lote : (frac?.lote ?? null), consumibles: [], origen: null, registro: registro('etiquetado', x.id),
+        documento_id: null, documento_bloque: null, tanque_limpio_nombre: null, tanque_limpio_at: null,
+        pausas: pausasDe('etiquetado', x.id),
       })
     }
     return filas

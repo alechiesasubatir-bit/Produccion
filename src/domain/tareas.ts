@@ -157,8 +157,12 @@ export function pasadoAccion(accion: Accion): string {
 }
 
 export function tituloTarea(
-  t: Pick<Tarea, 'entidad' | 'producto' | 'litros' | 'cantidad' | 'presentacion' | 'descripcion'> & { producto_tipo?: string | null },
+  t: Pick<Tarea, 'producto' | 'litros' | 'cantidad' | 'presentacion' | 'descripcion'> & {
+    entidad: Tarea['entidad'] | 'etiquetado'
+    producto_tipo?: string | null
+  },
 ): string {
+  if (t.entidad === 'etiquetado') return `Etiquetado · ${t.producto ?? '?'} · ${t.cantidad ?? '?'} × ${t.presentacion ?? '?'}`
   if (t.entidad === 'fabricacion') return `${t.producto ?? 'Fabricación'} · ${t.litros ?? '?'} ${unidadDeProducto(t.producto_tipo)}`
   if (t.entidad === 'envasado' && t.descripcion) return `${t.descripcion} · ${t.cantidad ?? '?'}`
   if (t.entidad === 'envasado') return `${t.producto ?? 'Envasado'} · ${t.cantidad ?? '?'} × ${t.presentacion ?? '?'}`

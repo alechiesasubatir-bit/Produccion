@@ -1,7 +1,6 @@
 import { unidadDeProducto } from '../../domain/unidades'
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { Entidad } from '../../domain/acciones'
 import type { ColumnaCSV } from '../../domain/csv'
 import { aHojaExcel } from '../../domain/excel'
 import { COLUMNAS_EXCEL_SM } from '../../domain/macrosoft'
@@ -22,6 +21,7 @@ import {
   rangoDe,
   type FilaHistorial,
   type Rango,
+  type TipoHistorial,
 } from '../../domain/historial'
 import { cantidadEfectiva } from '../../domain/participaciones'
 import { formatoCronometro } from '../../domain/tareas'
@@ -41,7 +41,7 @@ import { SelectorRango } from './SelectorRango'
 
 type Vista = 'tabla' | 'mes' | 'semana' | 'comprobantes' | 'pallets' | 'macrosoft'
 
-const TIPOS: Record<Entidad, string> = { fabricacion: 'Fabricación', envasado: 'Envasado', fraccionado: 'Fraccionado' }
+const TIPOS: Record<TipoHistorial, string> = { fabricacion: 'Fabricación', envasado: 'Envasado', fraccionado: 'Fraccionado', etiquetado: 'Etiquetado' }
 const ESTADOS = ['cola', 'fabricando', 'pausada', 'en_control', 'para_envasar', 'finalizada', 'activo', 'pausado', 'finalizado', 'cancelada', 'cancelado']
 
 export const fechaHora = (ts: string | null) =>
@@ -59,6 +59,9 @@ const minutos = (m: number | null) => (m === null ? '' : formatoCronometro(Math.
 const nombresOperarias = (f: FilaHistorial) => operariasTexto(f)
 type FilaCSV = ReturnType<typeof filasPorParticipacion>[number]
 const fechaHoraP = (ts: string | null | undefined) => (ts ? fechaHora(ts) : null)
+/** «22/10 10:20 → 22/10 10:30; …»; «sigue» si la pausa no cerró (058). */
+const pausasTexto = (f: FilaHistorial) =>
+  (f.pausas ?? []).map((p) => `${fechaHora(p.desde)} → ${p.hasta ? fechaHora(p.hasta) : 'sigue'}`).join('; ')
 
 // Una línea por lote (fabricación + envasados del mismo lote). Con una sola orden se muestra como antes.
 type Columna = { clave: ClaveLote | null; titulo: string; celda: (l: LoteHistorial, sm: Map<string, RenglonSM[]>) => React.ReactNode }
@@ -138,6 +141,8 @@ const CSV: ColumnaCSV<FilaCSV>[] = [
   { titulo: 'Fecha liberación', valor: ({ fila, repetida }) => (repetida ? null : fechaHoraP(controlAprobado(fila)?.created_at)) },
   { titulo: 'Lote documento', valor: ({ fila, repetida }) => (repetida ? null : fila.lote_doc) },
   { titulo: 'Consumibles', valor: ({ fila, repetida }) => (repetida ? null : consumiblesTexto(fila)) },
+  { titulo: 'Etiqueta', valor: ({ fila }) => fila.etiqueta },
+  { titulo: 'Pausas', valor: ({ fila, repetida }) => (repetida ? null : pausasTexto(fila) || null) },
 ]
 
 // Sobrante y merma por orden (042): unidades, sin repetir en las filas de cada operaria.
@@ -161,7 +166,7 @@ export function Historial() {
   const [filas, setFilas] = useState<FilaHistorial[]>([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [entidad, setEntidad] = useState<Entidad | ''>('')
+  const [entidad, setEntidad] = useState<TipoHistorial | ''>('')
   const [estado, setEstado] = useState('')
   const [texto, setTexto] = useState('')
   // Merma / Sobrante tiene su propio Tipo; el Excel baja lo pendiente que esa pestaña muestra.
@@ -197,7 +202,7 @@ export function Historial() {
 
   // Sobrante y merma de los envasados y fraccionados del rango (042), por id de orden.
   const [sm, setSm] = useState<Map<string, RenglonSM[]>>(new Map())
-  const idsSM = useMemo(() => filas.filter((f) => f.entidad !== 'fabricacion').map((f) => f.id), [filas])
+  const idsSM = useMemo(() => filas.filter((f) => f.entidad === 'envasado' || f.entidad === 'fraccionado').map((f) => f.id), [filas])
   useEffect(() => {
     let vigente = true
     // sin órdenes no hay nada que leer (el mapa viejo no tiene ids de este rango)
@@ -319,7 +324,7 @@ export function Historial() {
           !esDocumento && (
             <div className="campo">
               <label htmlFor="h-tipo">Tipo</label>
-              <select id="h-tipo" value={entidad} onChange={(e) => setEntidad(e.target.value as Entidad | '')}>
+              <select id="h-tipo" value={entidad} onChange={(e) => setEntidad(e.target.value as TipoHistorial | '')}>
                 <option value="">Todos</option>
                 {Object.entries(TIPOS).map(([v, t]) => (
                   <option key={v} value={v}>

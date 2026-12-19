@@ -208,3 +208,14 @@ describe('productividadComparada', () => {
     expect(g.filas[0].b).toBeNull()
   })
 })
+
+describe('etiquetado (058)', () => {
+  it('no entra en la productividad por producción: se mide aparte', () => {
+    const etiq = filaH({
+      entidad: 'etiquetado', estado: 'finalizado', producto: 'Pino', presentacion: '5 L', litros: null, cantidad: 80,
+      participaciones: [tramo('E5', 'Inés', '2026-11-02T12:00:00Z', 80, 60, { unidad: 'u' })],
+    })
+    expect(productividadMensual([etiq], MESES)).toEqual([])
+    expect(productividadComparada([etiq], { desde: '2026-11-01', hasta: '2026-11-30' }, null, null)).toEqual([])
+  })
+})

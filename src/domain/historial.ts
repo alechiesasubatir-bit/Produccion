@@ -1,9 +1,10 @@
 import type { Database } from '../lib/database.types'
-import type { Entidad } from './acciones'
 import { cantidadEfectiva, type Participacion } from './participaciones'
 import { sufijoUnidades, unidadesEstimadas } from './unidades'
 
 export type FilaHistorial = Database['produccion']['Views']['v_historial']['Row']
+/** Tipo de orden del Historial: las tres de siempre y el etiquetado (058). */
+export type TipoHistorial = FilaHistorial['entidad']
 /** Fechas YYYY-MM-DD, inclusivas. */
 export type Rango = { desde: string; hasta: string }
 
@@ -78,14 +79,14 @@ export function filasPorParticipacion(filas: FilaHistorial[]): FilaExport[] {
 
 export function filtrarHistorial(
   filas: FilaHistorial[],
-  f: { entidad?: Entidad | ''; estado?: string; texto?: string },
+  f: { entidad?: TipoHistorial | ''; estado?: string; texto?: string },
 ): FilaHistorial[] {
   const texto = normalizar((f.texto ?? '').trim())
   return filas.filter((r) => {
     if (f.entidad && r.entidad !== f.entidad) return false
     if (f.estado && r.estado !== f.estado) return false
     if (!texto) return true
-    const campos = [r.producto, r.lote, r.tanque_codigo, r.presentacion, r.operaria_1_nombre, r.operaria_2_nombre, r.descripcion]
+    const campos = [r.producto, r.lote, r.tanque_codigo, r.presentacion, r.operaria_1_nombre, r.operaria_2_nombre, r.descripcion, r.etiqueta]
     const nombres = (r.participaciones ?? []).map((p) => p.nombre)
     return [...campos, ...nombres].some((c) => c && normalizar(c).includes(texto))
   })

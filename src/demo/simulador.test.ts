@@ -1053,4 +1053,25 @@ describe('etiquetados en la demo', () => {
     expect(etqs(a).some((e) => e.estado !== 'finalizado')).toBe(true)
     expect(etqs(a)).toEqual(etqs(b))
   })
+
+  it('v_historial (058): el etiquetado es una fila propia con el lote del origen y todas las filas traen sus pausas', () => {
+    const { s, env } = conEnvasado()
+    const id = etqs(s)[0].id
+    s.accion('etiquetado', id, 'iniciar', 'do5')
+    s.avanzar(5)
+    s.accion('etiquetado', id, 'pausar', 'do5')
+    s.avanzar(10)
+    s.accion('etiquetado', id, 'reanudar', 'do5')
+    s.avanzar(5)
+    s.accion('etiquetado', id, 'finalizar', 'do5', [{ empleado_id: 'do5', cantidad: 50, unidad: 'u' }])
+    type H = { entidad: string; id: string; lote: string | null; lote_doc: string | null; cantidad: number | null; litros: number | null; etiqueta: string | null; pausas: { desde: string; hasta: string | null }[]; participaciones: unknown[] }
+    const vh = s.consultar('v_historial') as H[]
+    const h = vh.find((x) => x.entidad === 'etiquetado' && x.id === id)!
+    expect(h).toMatchObject({ lote: 'S-77', cantidad: 50, litros: null, etiqueta: 'Etiqueta Demo A' })
+    expect(h.participaciones).toHaveLength(1)
+    expect(h.pausas).toHaveLength(1)
+    expect(Date.parse(h.pausas[0].hasta!) - Date.parse(h.pausas[0].desde)).toBe(10 * 60 * 1000)
+    expect(vh.find((x) => x.id === env)?.pausas).toEqual([])
+    expect(vh.every((x) => Array.isArray(x.pausas))).toBe(true)
+  })
 })

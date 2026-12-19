@@ -22,7 +22,11 @@ const TIPOS = {
   fabricacion: 'Fabricación',
   envasado: 'Envasado',
   fraccionado: 'Fraccionado',
+  etiquetado: 'Etiquetado',
 } as const
+/** Envasado y fraccionado: las órdenes con pallets, sobrante/merma y consumibles (el etiquetado no los tiene). */
+const conProducto = (f: FilaHistorial): f is FilaHistorial & { entidad: 'envasado' | 'fraccionado' } =>
+  f.entidad === 'envasado' || f.entidad === 'fraccionado'
 const nf = new Intl.NumberFormat('es-UY', { maximumFractionDigits: 2 })
 const nf0 = new Intl.NumberFormat('es-UY', { maximumFractionDigits: 0 })
 const ZONA = 'America/Montevideo'
@@ -261,12 +265,12 @@ function ContenidoLote({ l, onElegir }: { l: LoteHistorial; onElegir: (f: FilaHi
                       {m.fin ? ` → ${fechaHora(m.fin)}` : ''}
                     </span>
                   </button>
-                  {m.entidad !== 'fabricacion' && !modoDemo && (
+                  {conProducto(m) && !modoDemo && (
                     <PalletsFicha
                       orden={{ entidad: m.entidad, id: m.id, producto: m.producto, presentacion: m.presentacion, descripcion: m.descripcion, lote: m.lote, lote_doc: m.lote_doc }}
                     />
                   )}
-                  {m.entidad !== 'fabricacion' && !modoDemo && <SobranteMermaFicha entidad={m.entidad} id={m.id} />}
+                  {conProducto(m) && !modoDemo && <SobranteMermaFicha entidad={m.entidad} id={m.id} />}
                 </li>
               ))}
             </ul>
@@ -330,9 +334,11 @@ function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: bool
           {f.tanque_codigo && <span className="ficha-lote">{f.tanque_codigo}</span>}
         </div>
         <div className="ficha-botones">
-          <button type="button" className="boton boton-sec" onClick={() => setComprobante(true)}>
-            Comprobante
-          </button>
+          {f.entidad !== 'etiquetado' && (
+            <button type="button" className="boton boton-sec" onClick={() => setComprobante(true)}>
+              Comprobante
+            </button>
+          )}
           {onIrAlTanque && (
             <button type="button" className="boton ficha-ir" onClick={onIrAlTanque}>
               Ver en Planta
@@ -340,7 +346,7 @@ function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: bool
           )}
         </div>
       </header>
-      {comprobante && (
+      {comprobante && f.entidad !== 'etiquetado' && (
         <VistaComprobante
           refComprobante={{ entidad: f.entidad, id: f.id }}
           nombre={nombreArchivo({ tipo: TIPO_COMPROBANTE[f.entidad], lote: f.lote_doc ?? f.lote })}
@@ -350,7 +356,7 @@ function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: bool
 
       <dl className="ficha-cifras">
         <div>
-          <dt>{f.entidad === 'fabricacion' ? 'Fabricado' : 'Unidades'}</dt>
+          <dt>{f.entidad === 'fabricacion' ? 'Fabricado' : f.entidad === 'etiquetado' ? 'Etiquetadas' : 'Unidades'}</dt>
           <dd>
             {hecho(f) === null ? '—' : nf.format(hecho(f)!)}
             <small>{unidad}</small>
@@ -464,14 +470,14 @@ function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: bool
             </section>
           )}
 
-          {f.entidad !== 'fabricacion' && !modoDemo && (
+          {conProducto(f) && !modoDemo && (
             <PalletsFicha
               orden={{ entidad: f.entidad, id: f.id, producto: f.producto, presentacion: f.presentacion, descripcion: f.descripcion, lote: f.lote, lote_doc: f.lote_doc }}
             />
           )}
-          {f.entidad !== 'fabricacion' && !modoDemo && <SobranteMermaFicha entidad={f.entidad} id={f.id} />}
+          {conProducto(f) && !modoDemo && <SobranteMermaFicha entidad={f.entidad} id={f.id} />}
 
-          {f.entidad !== 'fabricacion' && consumibles.length === 0 && (
+          {conProducto(f) && consumibles.length === 0 && (
             <section className="ficha-seccion">
               <h3>Consumibles</h3>
               <p className="ficha-vacio">Sin consumibles cargados.</p>

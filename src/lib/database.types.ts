@@ -666,7 +666,8 @@ export type Database = {
         prioritaria: boolean
       }>
       v_historial: Vista<{
-        entidad: EntidadEvento
+        /** 'etiquetado' desde la 058: el etiquetado como orden propia (sin litros; lote/producto de su origen). */
+        entidad: EntidadEvento | 'etiquetado'
         id: Uuid
         estado: EstadoFabricacion | EstadoTarea
         producto: string | null
@@ -703,6 +704,8 @@ export type Database = {
         /** Solo fabricaciones: quién verificó el tanque limpio y cuándo (034). */
         tanque_limpio_nombre: string | null
         tanque_limpio_at: Ts | null
+        /** Cada pausa: de 'pausar' al próximo reanudar/finalizar/cancelar; hasta null si sigue pausada (058). */
+        pausas: { desde: Ts; hasta: Ts | null }[]
       }>
       v_tiempos_estandar: Vista<{
         entidad: 'fabricacion' | 'envasado'

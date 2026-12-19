@@ -8,7 +8,7 @@ const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
 function resumen(filas: FilaHistorial[]) {
-  const c = { fabricacion: 0, envasado: 0, fraccionado: 0, litros: 0, kilos: 0 }
+  const c = { fabricacion: 0, envasado: 0, fraccionado: 0, etiquetado: 0, litros: 0, kilos: 0 }
   for (const f of filas) {
     if (f.origen === 'stock') continue // granel de stock: no es producción de la app
     c[f.entidad] += 1
@@ -75,6 +75,7 @@ export function Calendario({
                   {c.fabricacion > 0 && <span className="cal-tipo fab">{c.fabricacion} fab.</span>}
                   {c.envasado > 0 && <span className="cal-tipo env">{c.envasado} env.</span>}
                   {c.fraccionado > 0 && <span className="cal-tipo frac">{c.fraccionado} frac.</span>}
+                  {c.etiquetado > 0 && <span className="cal-tipo etiq">{c.etiquetado} etiq.</span>}
                   {c.litros > 0 && <span className="cal-litros">{c.litros.toLocaleString('es-UY')} L</span>}
                   {c.kilos > 0 && <span className="cal-litros">{c.kilos.toLocaleString('es-UY')} kg</span>}
                 </span>

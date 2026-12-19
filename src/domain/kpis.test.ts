@@ -142,3 +142,13 @@ describe('fabricación terminada', () => {
     expect(r.litrosFabricados).toBe(0)
   })
 })
+
+describe('etiquetado (058)', () => {
+  it('se mide aparte: no cuenta como fraccionado ni suma tiempos, ranking ni productos', () => {
+    const etiq = filaH({ entidad: 'etiquetado', estado: 'finalizado', litros: null, cantidad: 80, min_efectivos: 40, min_pausa: 5 })
+    const r = resumenOperaciones([etiq])
+    expect([r.fraccionados, r.envasados, r.fabricaciones, r.minutosEfectivos, r.minutosPausa]).toEqual([0, 0, 0, 0, 0])
+    expect(rankingOperarias([etiq])).toEqual([])
+    expect(porProducto([etiq])).toEqual([])
+  })
+})

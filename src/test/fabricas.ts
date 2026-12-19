@@ -36,6 +36,7 @@ export function filaH(over: Partial<FilaHistorial> = {}): FilaHistorial {
     participaciones: [],
     etiqueta: null,
     controles: [],
+    pausas: [],
     ...over,
   }
 }

@@ -17,7 +17,11 @@ export type FilaComprobante = {
 
 type Documento = { id: string; tipo: 'formula' | 'envasado'; lote: string | null; fecha: string | null; ruta: string; subido_por: string | null; created_at: string }
 
-const TIPO: Record<FilaHistorial['entidad'], FilaComprobante['tipo']> = {
+// El etiquetado (058) está en v_historial pero no tiene comprobante: el PDF no cambia.
+type FilaOrden = FilaHistorial & { entidad: OrdenComprobante['entidad'] }
+const sinEtiquetados = (fs: FilaHistorial[]): FilaOrden[] => fs.filter((f): f is FilaOrden => f.entidad !== 'etiquetado')
+
+const TIPO: Record<FilaOrden['entidad'], FilaComprobante['tipo']> = {
   fabricacion: 'Fabricación',
   envasado: 'Envasado',
   fraccionado: 'Fraccionado',
@@ -42,7 +46,7 @@ async function nombresDe(ids: (string | null)[]): Promise<Map<string, string>> {
 
 // Datos de cada orden para el comprobante: MP (fabricación), tanque limpio de la fabricación de origen
 // (envasado), control aprobado y rechazos (de v_historial.controles).
-async function ordenesDe(filas: FilaHistorial[]): Promise<OrdenComprobante[]> {
+async function ordenesDe(filas: FilaOrden[]): Promise<OrdenComprobante[]> {
   const vivas = filas.filter((f) => !cancelada(f)).sort((a, b) => (a.documento_bloque ?? 0) - (b.documento_bloque ?? 0))
   const fabIds = vivas.filter((f) => f.entidad === 'fabricacion').map((f) => f.id)
   const envIds = vivas.filter((f) => f.entidad === 'envasado').map((f) => f.id)
@@ -165,9 +169,9 @@ export async function descargar(ruta: string): Promise<Blob | null> {
 
 export async function cargarComprobante(ref: RefComprobante): Promise<{ datos: DatosComprobante; original: Blob | null }> {
   let documentoId: string | null = 'documentoId' in ref ? ref.documentoId : null
-  let sueltas: FilaHistorial[] = []
+  let sueltas: FilaOrden[] = []
   if (!documentoId && 'id' in ref) {
-    sueltas = (await leer<FilaHistorial>(db.from('v_historial').select('*').eq('entidad', ref.entidad).eq('id', ref.id))).filter(
+    sueltas = sinEtiquetados(await leer<FilaHistorial>(db.from('v_historial').select('*').eq('entidad', ref.entidad).eq('id', ref.id))).filter(
       (f) => f.id === ref.id,
     )
     documentoId = sueltas[0]?.documento_id ?? null
@@ -185,7 +189,7 @@ export async function cargarComprobante(ref: RefComprobante): Promise<{ datos: D
     leer<FilaHistorial>(db.from('v_historial').select('*').eq('documento_id', documentoId)),
   ])
   const doc = docs.find((d) => d.id === documentoId)
-  const filas = todas.filter((f) => f.documento_id === documentoId)
+  const filas = sinEtiquetados(todas).filter((f) => f.documento_id === documentoId)
   const [nombres, ordenes, original] = await Promise.all([
     nombresDe([doc?.subido_por ?? null]),
     ordenesDe(filas),
@@ -208,7 +212,9 @@ const productosDe = (filas: FilaHistorial[]) => [...new Set(filas.map((f) => f.p
 
 /** Un renglón por comprobante en el rango: por documento (con todas sus órdenes) o por orden sin PDF. */
 export async function listarComprobantes(desde: string, hasta: string): Promise<FilaComprobante[]> {
-  const enRango = (await leer<FilaHistorial>(db.from('v_historial').select('*').gte('dia', desde).lte('dia', hasta))).filter((f) => !cancelada(f))
+  const enRango = sinEtiquetados(await leer<FilaHistorial>(db.from('v_historial').select('*').gte('dia', desde).lte('dia', hasta))).filter(
+    (f) => !cancelada(f),
+  )
   const docIds = [...new Set(enRango.map((f) => f.documento_id).filter((x): x is string => !!x))]
   const [docs, deDocs] = docIds.length
     ? await Promise.all([
@@ -232,7 +238,7 @@ export async function listarComprobantes(desde: string, hasta: string): Promise<
   }
   for (const id of docIds) {
     const doc = docs.find((d) => d.id === id)
-    const ordenes = deDocs.filter((f) => f.documento_id === id && !cancelada(f))
+    const ordenes = sinEtiquetados(deDocs).filter((f) => f.documento_id === id && !cancelada(f))
     const primera = ordenes[0]
     filas.push({
       ref: { documentoId: id },

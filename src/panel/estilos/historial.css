@@ -194,6 +194,8 @@ th[aria-sort='descending'] .th-orden::after {
 
 .cal-tipo.frac { background: var(--etapa-fraccionado-fondo); color: var(--etapa-fraccionado-tinta); }
 
+.cal-tipo.etiq { background: var(--etapa-cola-fondo); color: var(--etapa-cola-tinta); }
+
 .cal-litros {
   font-family: var(--mono);
   color: var(--tinta-2);

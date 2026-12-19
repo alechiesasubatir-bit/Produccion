@@ -233,7 +233,7 @@ describe('Historial', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
     const lineas = hoja()
     expect(lineas).toHaveLength(3)
-    expect(lineas[0].join(';')).toMatch(/;Operaria;Desde;Hasta;Cantidad operaria;Unidad;Unidades \(estim\.\);Motivo cantidad 0;Minutos operaria;pH;Densidad;Viscosidad;Perfume;Visual;Liberó;Fecha liberación;Lote documento;Consumibles;Sobrante \(u\);Merma \(u\)$/)
+    expect(lineas[0].join(';')).toMatch(/;Operaria;Desde;Hasta;Cantidad operaria;Unidad;Unidades \(estim\.\);Motivo cantidad 0;Minutos operaria;pH;Densidad;Viscosidad;Perfume;Visual;Liberó;Fecha liberación;Lote documento;Consumibles;Etiqueta;Pausas;Sobrante \(u\);Merma \(u\)$/)
     expect(lineas[2]).toContain('Ana')
     // Las columnas numéricas de la orden van vacías en la 2.ª fila: no se duplican al sumar.
     const [cab, f1, f2] = lineas
@@ -407,8 +407,8 @@ describe('Historial', () => {
     await montar()
     fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
     const [cab, f1] = hoja()
-    expect(cab.slice(-4, -2)).toEqual(['Lote documento', 'Consumibles'])
-    expect(f1.slice(-4, -2)).toEqual(['DOC-77', 'ENV-1 ×1; TAP-2 ×1'])
+    expect(cab.slice(-6, -4)).toEqual(['Lote documento', 'Consumibles'])
+    expect(f1.slice(-6, -4)).toEqual(['DOC-77', 'ENV-1 ×1; TAP-2 ×1'])
   })
 
   it('en la vista Mes, elegir un día muestra la tabla de ese día', async () => {
@@ -529,6 +529,56 @@ describe('Historial por lote', () => {
     const filas = screen.getAllByRole('row').slice(1)
     expect(filas).toHaveLength(1)
     expect(filas[0]).toHaveTextContent('500 L · 80 u')
+  })
+
+  describe('etiquetado (058)', () => {
+    const etiq = filaH({
+      entidad: 'etiquetado', id: 'T1', lote: '18015', producto: 'Pino', color: '#16a34a', presentacion: '5 L', cantidad: 80, litros: null,
+      estado: 'finalizado', tanque_codigo: 'T-01', etiqueta: 'Pino 5 L', dia: '2026-10-22', operaria_1_nombre: 'Inés Gil',
+      participaciones: [{ empleado_id: 'E5', nombre: 'Inés Gil', desde: '2026-10-22T13:00:00Z', hasta: '2026-10-22T14:00:00Z', cantidad: 80, unidad: 'u', cantidad_corregida: null, motivo: null, minutos: 60 }],
+      pausas: [{ desde: '2026-10-22T13:20:00Z', hasta: '2026-10-22T13:30:00Z' }],
+    })
+
+    it('el filtro Tipo ofrece «Etiquetado» y deja solo los lotes con etiquetado', async () => {
+      m.cargar.mockResolvedValue([fab, env1, etiq, cloro])
+      await montar()
+      const tipo = screen.getByLabelText('Tipo')
+      expect(within(tipo).getByRole('option', { name: 'Etiquetado' })).toHaveValue('etiquetado')
+      fireEvent.change(tipo, { target: { value: 'etiquetado' } })
+      const filas = screen.getAllByRole('row').slice(1)
+      expect(filas).toHaveLength(1)
+      expect(filas[0]).toHaveTextContent('18015')
+    })
+
+    it('el etiquetado es parte del lote con tipo «Etiquetado» y no suma unidades envasadas', async () => {
+      m.cargar.mockResolvedValue([fab, env1, etiq])
+      await montar()
+      const fila = screen.getAllByRole('row')[1]
+      expect(within(fila).getAllByRole('cell')[4]).toHaveTextContent('500 L · 80 u · 80 u etiquetadas')
+      const ficha = await abrirFicha(fila)
+      const partes = within(ficha).getByRole('region', { name: 'Partes del lote' })
+      const boton = within(partes).getByRole('button', { name: /^Ver Etiquetado/ })
+      await act(async () => fireEvent.click(boton))
+      const detalle = screen.getByRole('dialog')
+      expect(await within(detalle).findByText(/Etiquetado del/)).toBeInTheDocument()
+      expect(within(detalle).getByText('Etiquetadas')).toBeInTheDocument()
+      expect(within(detalle).queryByRole('button', { name: 'Comprobante' })).toBeNull()
+      await waitFor(() => expect(m.recorrido).toHaveBeenCalledWith('etiquetado', 'T1'))
+    })
+
+    it('un etiquetado solo se ve como «Etiquetado» y la exportación trae su fila', async () => {
+      m.cargar.mockResolvedValue([filaH({ ...etiq, lote: null })])
+      await montar()
+      expect(screen.getAllByRole('row')[1]).toHaveAttribute('aria-label', expect.stringMatching(/^Abrir la ficha: Etiquetado de Pino/))
+      fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+      const [cab, ...resto] = hoja()
+      expect(resto).toHaveLength(1)
+      expect(resto[0][cab.indexOf('Tipo')]).toBe('Etiquetado')
+      expect(resto[0][cab.indexOf('Cantidad')]).toBe('80')
+      expect(resto[0][cab.indexOf('Etiqueta')]).toBe('Pino 5 L')
+      expect(resto[0][cab.indexOf('Operaria')]).toBe('Inés Gil')
+      expect(resto[0][cab.indexOf('Pausas')]).toMatch(/^22\/10,? 10:20 → 22\/10,? 10:30$/)
+    })
   })
 })
 

@@ -32,7 +32,7 @@ export async function cargarEnvasadosDeFabricacion(fabricacionId: string): Promi
 }
 
 // Recorrido de cualquier orden: la fabricación con sus envasados; el envasado o fraccionado, solo.
-export function cargarRecorridoOrden(entidad: Entidad, id: string): Promise<EventoRecorrido[]> {
+export function cargarRecorridoOrden(entidad: EntidadAccion, id: string): Promise<EventoRecorrido[]> {
   return entidad === 'fabricacion' ? cargarRecorrido(id) : eventosDe([id])
 }
 
