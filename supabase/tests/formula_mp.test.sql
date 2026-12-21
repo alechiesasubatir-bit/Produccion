@@ -76,12 +76,14 @@ select set_config('t.mp2', (select id::text from produccion.fabricacion_mp
 select set_config('t.mp3', (select id::text from produccion.fabricacion_mp
   where fabricacion_id = current_setting('t.f2')::uuid and orden = 1), true);
 
--- orden 3 sin operaria, iniciada desde el panel (operaria_id queda null)
+-- orden 3 que queda sin nadie: desde la 031 no se inicia sin fabricante, así que se inicia con E1 y
+-- E1 la deja sin terminar (033: queda pausada, sin participaciones abiertas)
 select set_config('t.f3', produccion.crear_fabricacion_formula(
   '{"tanque_id":"00000000-0000-0000-0000-0000000000c4","producto_id":"00000000-0000-0000-0000-0000000000d1",
     "litros":200,"lote":"TEST-17706"}',
   '[{"codigo":"MP-D","descripcion":"Agua","cantidad":200}]')->>'id', true);
 select produccion.accion('fabricacion', current_setting('t.f3')::uuid, 'iniciar', '00000000-0000-0000-0000-0000000000e1');
+select produccion.accion('fabricacion', current_setting('t.f3')::uuid, 'salir', '00000000-0000-0000-0000-0000000000e1');
 select set_config('t.mp4', (select id::text from produccion.fabricacion_mp
   where fabricacion_id = current_setting('t.f3')::uuid and orden = 1), true);
 
@@ -106,13 +108,13 @@ insert into _tap (l) select is(
   produccion.cargar_mp(current_setting('t.mp3')::uuid, 'L-1', true, '00000000-0000-0000-0000-0000000000e1')->>'codigo',
   'TRANSICION_INVALIDA', 'cargar_mp en una fabricación en cola');
 
--- 11b. fabricación sin operaria asignada: cualquier operaria activa carga, a su nombre (sin PIN)
+-- 11b. fabricación sin nadie en ella (sin participaciones abiertas): cualquier operaria activa carga, a su nombre (sin PIN)
 select set_config('t.r', produccion.cargar_mp(current_setting('t.mp4')::uuid, 'L-77', true,
   '00000000-0000-0000-0000-0000000000e2')::text, true);
 insert into _tap (l) select is(
   (current_setting('t.r')::jsonb->>'ok') || '/' ||
   (select lote || '/' || cargado_por from produccion.fabricacion_mp where id = current_setting('t.mp4')::uuid),
-  'true/L-77/00000000-0000-0000-0000-0000000000e2', 'sin operaria asignada: carga la operaria elegida');
+  'true/L-77/00000000-0000-0000-0000-0000000000e2', 'sin nadie en la fabricación: carga la operaria elegida');
 
 -- 12. carga OK (recorta el lote)
 select produccion.cargar_mp(current_setting('t.mp1')::uuid, ' L-55 ', true, '00000000-0000-0000-0000-0000000000e1');
@@ -162,16 +164,24 @@ insert into _tap (l) select is(
   (select estado from produccion.fabricaciones where id = current_setting('t.f1')::uuid),
   'true/en_control', 'con todas las MP completas finaliza (pasa a control)');
 
--- 18. fabricación sin MP (manual) finaliza normal
+-- 18. fabricación a mano: desde la 038 sin MP no finaliza (SIN_MP); con la MP agregada y cargada
+-- por el panel finaliza normal
 reset role;
 insert into produccion.fabricaciones (id, tanque_id, producto_id, litros, estado, operaria_id, inicio) values
   ('00000000-0000-0000-0000-0000000000b9', '00000000-0000-0000-0000-0000000000c3', '00000000-0000-0000-0000-0000000000d1',
    300, 'fabricando', '00000000-0000-0000-0000-0000000000e1', now());
 set local role authenticated;
+select set_config('t.r', produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000000b9', 'finalizar',
+  '00000000-0000-0000-0000-0000000000e1')->>'codigo', true);
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+select set_config('t.mp5', produccion.agregar_mp('00000000-0000-0000-0000-0000000000b9', 'MP-E', 'Agua', 300)->>'id', true);
+select produccion.cargar_mp(current_setting('t.mp5')::uuid, 'L-90', true);
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 insert into _tap (l) select is(
+  current_setting('t.r') || '/' ||
   (produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000000b9', 'finalizar',
     '00000000-0000-0000-0000-0000000000e1')->>'estado'),
-  'en_control', 'fabricación sin MP finaliza normal (pasa a control)');
+  'SIN_MP/en_control', 'fabricación a mano: sin MP no finaliza (038); con MP finaliza normal (pasa a control)');
 
 reset role;
 insert into _tap (l) select * from finish();
