@@ -139,11 +139,11 @@ type Frac = Base & {
   etiqueta_id: string | null
   vencimiento: string | null
 }
-// Etiquetado de un envasado/fraccionado, como produccion.etiquetados (nace con el renglón que pide etiqueta).
+// Etiquetado de un envasado/fraccionado, como produccion.etiquetados (nace con toda orden, 062).
 type Etq = Base & {
   origen_entidad: 'envasado' | 'fraccionado'
   origen_id: string
-  etiqueta_id: string
+  etiqueta_id: string | null
   presentacion_id: string | null
   cantidad: number
   hechas: number
@@ -348,9 +348,9 @@ export function crearSimulador(opts: {
   }
 
   // ---------- etiquetados (triggers de la 055) ----------
-  // Nace con el renglón que pide etiqueta y cantidad > 0.
+  // Nace con toda orden de cantidad > 0, tenga o no etiqueta (062).
   function crearEtiquetado(origen: 'envasado' | 'fraccionado', x: Env | Frac) {
-    if (!x.etiqueta_id || !(x.cantidad > 0)) return
+    if (!(x.cantidad > 0)) return
     etqs.push({
       id: nuevoId('dl'), estado: 'cola', creado: t, inicio: null, fin: null, efectivos: 0, reanudarEn: null,
       origen_entidad: origen, origen_id: x.id, etiqueta_id: x.etiqueta_id, presentacion_id: x.presentacion_id,
@@ -1333,7 +1333,7 @@ export function crearSimulador(opts: {
       if (azar() > 0.25) continue
       const p = elegir(PRESENTACIONES.filter((x) => x.nombre !== '1kg'))
       const litros = falta > 900 && azar() < 0.5 ? Math.round(falta / 2) : falta
-      // uno de cada dos lleva etiqueta (se alterna, sin sortear): así hay etiquetados en el flujo
+      // todos llevan etiquetado (062); uno de cada dos además nombra una etiqueta del catálogo
       const etiqueta = envs.length % 2 === 0 ? etiquetas[(envs.length / 2) % etiquetas.length].id : null
       insertar('envasados', { fabricacion_id: f.id, presentacion_id: p.id, cantidad: Math.max(1, Math.ceil(litros / p.litros_equiv)), etiqueta_id: etiqueta })
     }
@@ -1651,9 +1651,13 @@ export function crearSimulador(opts: {
       const frac = x.origen_entidad === 'fraccionado' ? (o as Frac | undefined) : undefined
       const p = producto(env ? granelDe(env) : (frac?.producto_id ?? null))
       const ps = participacionesDe('etiquetado', x.id)
+      const nombreProd = p?.nombre ?? frac?.descripcion ?? null
+      const nombrePres = presOpc(x.presentacion_id)?.nombre ?? null
+      // como la 062: sin etiqueta, «producto · presentación»
+      const etiqueta = nombreEtiqueta(x.etiqueta_id) ?? ([nombreProd, nombrePres].filter(Boolean).join(' · ') || 'Etiquetado')
       filas.push({
-        id: x.id, estado: x.estado, origen_entidad: x.origen_entidad, origen_id: x.origen_id, etiqueta: nombreEtiqueta(x.etiqueta_id),
-        producto: p?.nombre ?? frac?.descripcion ?? null, color: p?.color ?? null, presentacion: presOpc(x.presentacion_id)?.nombre ?? null,
+        id: x.id, estado: x.estado, origen_entidad: x.origen_entidad, origen_id: x.origen_id, etiqueta,
+        producto: nombreProd, color: p?.color ?? null, presentacion: nombrePres,
         lote: env ? (env.lote ?? fabDeEnv(env)?.lote ?? null) : (frac?.lote ?? null), cantidad: x.cantidad,
         hecho: ps.filter((y) => y.hasta !== null).reduce((s, y) => s + (y.cantidad_corregida ?? y.cantidad ?? 0), 0),
         inicio: iso(x.inicio), fin: iso(x.fin), created_at: iso(x.creado), min_efectivos: x.inicio === null ? null : x.efectivos,
