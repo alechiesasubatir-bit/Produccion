@@ -142,7 +142,8 @@ begin
   update produccion.alertas set texto = v_texto
   where tipo = 'tanque_libre' and entidad_id = v_primera and texto is distinct from v_texto;
   if not found and not exists (select 1 from produccion.alertas where tipo = 'tanque_libre' and entidad_id = v_primera) then
-    insert into produccion.alertas (tipo, entidad, entidad_id, texto) values ('tanque_libre', 'fabricacion', v_primera, v_texto);
+    insert into produccion.alertas (tipo, entidad, entidad_id, texto) values ('tanque_libre', 'fabricacion', v_primera, v_texto)
+      on conflict (tipo, entidad_id) do nothing;
   end if;
 end $$;
 revoke execute on function produccion._revisar_tanque_libre(uuid, boolean) from public, anon, authenticated;
