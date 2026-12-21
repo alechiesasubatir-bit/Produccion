@@ -7,7 +7,7 @@ const update = vi.fn(() => ({ eq }))
 vi.mock('../lib/supabase', () => ({ db: { rpc: (...a: unknown[]) => rpc(...a), from: () => ({ update: (...a: unknown[]) => update(...(a as [])) }) } }))
 
 const cons = [{ codigo: 'E1', descripcion: 'Envase', cantidad: 10 }]
-const env = { fabricacion_id: null, granel_id: 'g1', presentacion_id: 'p1', cantidad: 10, lote: 'L1', codigo: 'C', descripcion: 'D', litros_granel: 15, etiqueta_id: null }
+const env = { fabricacion_id: null, granel_id: 'g1', presentacion_id: 'p1', cantidad: 10, lote: 'L1', codigo: 'C', descripcion: 'D', litros_granel: 15 }
 
 describe('crearEnvasadoDocumento', () => {
   it('llama a la RPC y devuelve el id', async () => {
@@ -24,7 +24,7 @@ describe('crearEnvasadoDocumento', () => {
 describe('crearFraccionadoDocumento', () => {
   it('llama a la RPC', async () => {
     rpc.mockResolvedValue({ data: { ok: true, id: 'f1' }, error: null })
-    const frac = { producto_id: 'p', presentacion_id: 'q', cantidad: 3, lote: 'L', codigo: 'C', descripcion: 'D', etiqueta_id: null }
+    const frac = { producto_id: 'p', presentacion_id: 'q', cantidad: 3, lote: 'L', codigo: 'C', descripcion: 'D' }
     expect(await crearFraccionadoDocumento(frac, cons)).toEqual({ ok: true, id: 'f1' })
     expect(rpc).toHaveBeenLastCalledWith('crear_fraccionado_documento', { p_frac: frac, p_consumibles: cons })
   })

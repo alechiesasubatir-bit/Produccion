@@ -83,19 +83,8 @@ describe('Configuración · tanques', () => {
 })
 
 describe('Configuración · etiquetas', () => {
-  it('lista, da de alta y desactiva', async () => {
-    m.filas = { etiquetas: [{ id: 'e1', nombre: 'Etiqueta test', activo: true }] }
-    m.insertar.mockReset()
-    m.actualizar.mockReset()
-    m.insertar.mockResolvedValue({ error: null })
-    m.actualizar.mockResolvedValue({ error: null })
-    await montar('Etiquetas')
-    const fila = screen.getByRole('row', { name: /Etiqueta test/ })
-    await act(async () => fireEvent.click(within(fila).getByRole('button', { name: 'Desactivar' })))
-    expect(m.actualizar).toHaveBeenCalledWith('etiquetas', 'e1', { activo: false })
-    fireEvent.click(screen.getByRole('button', { name: '+ Agregar' }))
-    cambiar('Nombre', 'Otra')
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Guardar' })))
-    expect(m.insertar).toHaveBeenCalledWith('etiquetas', { nombre: 'Otra', activo: true })
+  it('ya no hay sección Etiquetas: el etiquetado no elige etiqueta (062)', async () => {
+    await montar()
+    expect(screen.queryByRole('button', { name: 'Etiquetas' })).not.toBeInTheDocument()
   })
 })

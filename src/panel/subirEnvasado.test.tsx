@@ -35,7 +35,6 @@ const base: DatosOrden = {
     { id: 'p10', nombre: '10L', litros_equiv: 10 },
     { id: 'p500', nombre: '500g', litros_equiv: 0.5 },
   ],
-  etiquetas: [],
   operarias: [],
   asignados: {},
   estandares: [],
@@ -145,8 +144,10 @@ describe('SubirEnvasado', () => {
       lote: '99001',
       codigo: '900301',
       litros_granel: 900,
-      etiqueta_id: null,
     })
+    expect(env).not.toHaveProperty('etiqueta_id')
+    expect(within(t).getByText('Cada renglón lleva su etiquetado')).toBeInTheDocument()
+    expect(within(t).queryByRole('radio', { name: 'Sí' })).not.toBeInTheDocument()
     expect(consumibles).toHaveLength(3)
     expect(onAlgunaCreada).toHaveBeenCalled()
     expect(within(t).getByText('Creada')).toBeInTheDocument()

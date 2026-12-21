@@ -25,8 +25,6 @@ type Tarjeta = {
   parecidos: string[]
   presentacion_id: string
   cantidad: number
-  etiquetar: boolean
-  etiqueta_id: string | null
   // '' = esperando fabricación; STOCK = granel de stock en un tanque libre; si no, id de la fabricación.
   destino: string
   // litros null = los sugeridos (lo que pide el PDF de ese granel, sin pasar la capacidad del tanque).
@@ -95,8 +93,6 @@ function nuevaTarjeta(
     parecidos,
     presentacion_id: pres?.id ?? '',
     cantidad: bloque.producto.cantidad,
-    etiquetar: false,
-    etiqueta_id: null,
     destino: destinoPorDefecto(abiertas, preferida),
     stock: { tanque_id: '', litros: null, lote: '' },
     granelCreado: null,
@@ -264,7 +260,6 @@ export function SubirEnvasado({
     codigo: t.bloque.producto.codigo,
     descripcion: t.bloque.producto.descripcion,
     litros_granel: t.bloque.granel?.litros ?? null,
-    etiqueta_id: t.etiquetar ? t.etiqueta_id : null,
   })
   const errores = (t: Tarjeta) => {
     const e: Record<string, string | undefined> =
@@ -274,7 +269,6 @@ export function SubirEnvasado({
           ? {}
           : { cantidad: ENTERO }
     if (tipo === 'envasado' && !t.producto_id) e.producto_id = 'Elegí el producto del granel.'
-    if (t.etiquetar && !t.etiqueta_id) e.etiqueta_id = 'Elegí una etiqueta.'
     if (t.destino === STOCK) {
       const tq = libres.find((x) => x.tanque_id === t.stock.tanque_id) ?? (t.granelCreado ? datos.tanques.find((x) => x.tanque_id === t.stock.tanque_id) : undefined)
       if (!tq) e.stock = 'Elegí un tanque libre.'
@@ -340,7 +334,6 @@ export function SubirEnvasado({
             lote: t.lote,
             codigo: t.bloque.producto.codigo,
             descripcion: t.bloque.producto.descripcion,
-            etiqueta_id: t.etiquetar ? t.etiqueta_id : null,
             ...enDocumento,
           },
           consumibles,
@@ -512,40 +505,7 @@ export function SubirEnvasado({
                 </p>
               )}
 
-              <fieldset className="campo campo-opciones">
-                <legend>Etiquetado</legend>
-                <label>
-                  <input
-                    type="radio"
-                    name={`${id}-etiquetar`}
-                    checked={!t.etiquetar}
-                    onChange={() => actualizar(i, { etiquetar: false, etiqueta_id: null })}
-                  />{' '}
-                  No
-                </label>{' '}
-                <label>
-                  <input type="radio" name={`${id}-etiquetar`} checked={t.etiquetar} onChange={() => actualizar(i, { etiquetar: true })} /> Sí
-                </label>
-              </fieldset>
-              {t.etiquetar && <p className="ayuda">Se crea la orden de etiquetado con esta presentación y cantidad.</p>}
-              {t.etiquetar && (
-                <div className="campo">
-                  <label htmlFor={`${id}-etiqueta`}>Etiqueta</label>
-                  <select
-                    id={`${id}-etiqueta`}
-                    value={t.etiqueta_id ?? ''}
-                    onChange={(ev) => actualizar(i, { etiqueta_id: ev.target.value || null })}
-                  >
-                    <option value="">Elegí una etiqueta</option>
-                    {datos.etiquetas.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.nombre}
-                      </option>
-                    ))}
-                  </select>
-                  {e.etiqueta_id && <span className="campo-error">{e.etiqueta_id}</span>}
-                </div>
-              )}
+              <p className="ayuda">Cada renglón lleva su etiquetado</p>
 
               {tipo === 'envasado' && (
                 <>
