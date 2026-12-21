@@ -1,4 +1,4 @@
--- Ejecutar: begin; + 017 + _fixtures.sql + este archivo.
+-- Ejecutar: begin; + _fixtures.sql + este archivo.
 -- Envasados sin tanque, consumibles y granel de stock (migración 017, sección 1 y accion()).
 insert into _tap (l) select plan(66);
 do $$ declare r record; begin
@@ -99,7 +99,7 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","r
 insert into _tap (l) select is(
   produccion.accion('envasado', '00000000-0000-0000-0000-0000000000b3', 'finalizar',
     '00000000-0000-0000-0000-0000000000e2',
-    null, '[{"empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":200,"unidad":"L"}]'::jsonb
+    null, '[{"empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":200,"unidad":"u"}]'::jsonb
   , '00000000-0000-0000-0000-0000000000e4')->>'fabricacion_cerrada',
   'true', 'al finalizar el envasado se cierra la fabricación de stock');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
@@ -163,18 +163,18 @@ insert into produccion.fabricaciones (id, tanque_id, producto_id, litros, estado
   ('00000000-0000-0000-0000-000000000b13', '00000000-0000-0000-0000-0000000000c4',
    '00000000-0000-0000-0000-0000000000d1', 500, 'para_envasar', 'L-F4');
 
--- 21-25. crear documento desde el panel
+-- 21-25. crear documento desde el panel (100 × 5L = 500 L: desde la 036 no se inicia si excede el granel)
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 insert into _ids select 'env1', (produccion.crear_envasado_documento(
-  '{"fabricacion_id":"00000000-0000-0000-0000-000000000b10","granel_id":"00000000-0000-0000-0000-0000000000d1","presentacion_id":"00000000-0000-0000-0000-0000000000f1","cantidad":630,"lote":"L-DOC-1","codigo":"200001","descripcion":"Lavandina 5L doc","litros_granel":500}'::jsonb,
-  '[{"codigo":"100001","descripcion":"Envase 5L test","cantidad":630},{"codigo":"100002","descripcion":"Tapa test","cantidad":630},{"codigo":"100003","descripcion":"Etiqueta test","cantidad":630}]'::jsonb
+  '{"fabricacion_id":"00000000-0000-0000-0000-000000000b10","granel_id":"00000000-0000-0000-0000-0000000000d1","presentacion_id":"00000000-0000-0000-0000-0000000000f1","cantidad":100,"lote":"L-DOC-1","codigo":"200001","descripcion":"Lavandina 5L doc","litros_granel":500}'::jsonb,
+  '[{"codigo":"100001","descripcion":"Envase 5L test","cantidad":100},{"codigo":"100002","descripcion":"Tapa test","cantidad":100},{"codigo":"100003","descripcion":"Etiqueta test","cantidad":100}]'::jsonb
 )->>'id')::uuid;
 insert into _tap (l) select ok((select v from _ids where k = 'env1') is not null, 'crear_envasado_documento desde el panel: ok');
 insert into _tap (l) select is(
   (select fabricacion_id::text || '/' || lote || '/' || codigo || '/' || cantidad || '/' || litros_granel
    from produccion.envasados where id = (select v from _ids where k = 'env1')),
-  '00000000-0000-0000-0000-000000000b10/L-DOC-1/200001/630/500', 'el envasado guarda fabricación, lote, código, cantidad y litros');
+  '00000000-0000-0000-0000-000000000b10/L-DOC-1/200001/100/500', 'el envasado guarda fabricación, lote, código, cantidad y litros');
 insert into _tap (l) select is(
   (select string_agg(codigo, ',' order by orden) from produccion.consumibles
    where entidad = 'envasado' and entidad_id = (select v from _ids where k = 'env1')),
@@ -335,7 +335,7 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","r
 insert into _tap (l) select is(
   produccion.accion('envasado', (select v from _ids where k = 'env1'), 'finalizar',
     '00000000-0000-0000-0000-0000000000e2', null,
-    '[{"empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":35,"unidad":"L"}]'::jsonb, '00000000-0000-0000-0000-0000000000e4')->>'estado',
+    '[{"empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":7,"unidad":"u"}]'::jsonb, '00000000-0000-0000-0000-0000000000e4')->>'estado',
   'finalizado', 'finalizar con consumibles sin lote: ok');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 
