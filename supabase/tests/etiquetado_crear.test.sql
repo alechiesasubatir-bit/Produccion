@@ -1,4 +1,4 @@
--- Ejecutar: begin; + 053 + 054 + 055 + _fixtures.sql + este archivo (execute_sql no soporta \i).
+-- Ejecutar: begin; + 053 + 054 + 055 (+ 062 si aún no está aplicada) + _fixtures.sql + este archivo (execute_sql no soporta \i).
 -- El etiquetado se crea con el renglón del envasado/fraccionado y sigue a su orden (055).
 insert into _tap (l) select plan(12);
 do $$ declare r record; begin
@@ -22,7 +22,7 @@ insert into _tap (l) select is((select count(*)::int || '|' || min(estado) || '|
 insert into produccion.envasados (id, fabricacion_id, presentacion_id, cantidad, estado) values
   ('00000000-0000-0000-0000-0000000055e2', '00000000-0000-0000-0000-0000000055b1', '00000000-0000-0000-0000-0000000000f1', 50, 'cola');
 insert into _tap (l) select is((select count(*)::int from produccion.etiquetados where origen_id = '00000000-0000-0000-0000-0000000055e2'),
-  0, 'envasado sin etiqueta: sin etiquetado');
+  1, 'envasado sin etiqueta: también tiene etiquetado (062)');
 
 -- 3. fraccionado con etiqueta
 insert into produccion.fraccionados (id, tipo, producto_id, presentacion_id, cantidad, etiqueta_id, estado) values
@@ -63,7 +63,7 @@ insert into _tap (l) select is((select estado || '|' || (fin is not null) from p
 insert into _tap (l) select is((select count(*)::int from produccion.eventos where entidad = 'etiquetado' and accion = 'cancelar'
   and entidad_id = (select id from produccion.etiquetados where origen_id = '00000000-0000-0000-0000-0000000055f1')), 1, 'queda el evento cancelar');
 update produccion.envasados set estado = 'cancelado', fin = now() where id = '00000000-0000-0000-0000-0000000055e2';
-insert into _tap (l) select is((select count(*)::int from produccion.etiquetados where estado = 'cancelado'), 1, 'cancelar un renglón sin etiquetado no crea nada');
+insert into _tap (l) select is((select count(*)::int from produccion.etiquetados where estado = 'cancelado'), 2, 'cancelar el renglón sin etiqueta cancela también su etiquetado (062)');
 insert into _tap (l) select has_trigger('produccion', 'envasados', 'etiquetado_sigue_orden', 'trigger de seguimiento en envasados');
 
 insert into _tap (l) select * from finish();

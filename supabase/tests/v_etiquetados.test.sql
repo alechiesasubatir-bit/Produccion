@@ -28,17 +28,17 @@ update produccion.etiquetados set estado = 'cancelado', fin = now() where origen
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-insert into _tap (l) select is((select count(*)::int from produccion.v_etiquetados), 1, 'solo el activo: ni el finalizado viejo ni el cancelado');
-insert into _tap (l) select is((select hecho from produccion.v_etiquetados), 30::numeric, 'hecho = 30 (solo participaciones cerradas)');
-insert into _tap (l) select is((select corriendo from produccion.v_etiquetados), true, 'corriendo');
-insert into _tap (l) select is((select jsonb_array_length(operarias) from produccion.v_etiquetados), 1, 'una operaria abierta');
-insert into _tap (l) select is((select jsonb_array_length(participaciones) from produccion.v_etiquetados), 2, 'dos participaciones en el detalle');
-insert into _tap (l) select is((select lote from produccion.v_etiquetados), 'LDOC56', 'lote del envasado de origen');
-insert into _tap (l) select is((select etiqueta || '|' || producto || '|' || presentacion from produccion.v_etiquetados), 'Etiqueta-test|Lavandina-test|5L-test', 'etiqueta, producto y presentación');
-insert into _tap (l) select ok((select count(*) from produccion.v_etiquetados where min_efectivos is null or min_efectivos >= 0) = 1, 'min_efectivos es nulo o no negativo');
-insert into _tap (l) select is((select jsonb_typeof(asignadas) from produccion.v_etiquetados), 'array', 'asignadas es un array');
+insert into _tap (l) select is((select count(*)::int from produccion.v_etiquetados where origen_id::text like '00000000-0000-0000-0000-0000000056e%'), 1, 'solo el activo: ni el finalizado viejo ni el cancelado');
+insert into _tap (l) select is((select hecho from produccion.v_etiquetados where origen_id::text like '00000000-0000-0000-0000-0000000056e%'), 30::numeric, 'hecho = 30 (solo participaciones cerradas)');
+insert into _tap (l) select is((select corriendo from produccion.v_etiquetados where origen_id::text like '00000000-0000-0000-0000-0000000056e%'), true, 'corriendo');
+insert into _tap (l) select is((select jsonb_array_length(operarias) from produccion.v_etiquetados where origen_id::text like '00000000-0000-0000-0000-0000000056e%'), 1, 'una operaria abierta');
+insert into _tap (l) select is((select jsonb_array_length(participaciones) from produccion.v_etiquetados where origen_id::text like '00000000-0000-0000-0000-0000000056e%'), 2, 'dos participaciones en el detalle');
+insert into _tap (l) select is((select lote from produccion.v_etiquetados where origen_id::text like '00000000-0000-0000-0000-0000000056e%'), 'LDOC56', 'lote del envasado de origen');
+insert into _tap (l) select is((select etiqueta || '|' || producto || '|' || presentacion from produccion.v_etiquetados where origen_id::text like '00000000-0000-0000-0000-0000000056e%'), 'Etiqueta-test|Lavandina-test|5L-test', 'etiqueta, producto y presentación');
+insert into _tap (l) select ok((select count(*) from produccion.v_etiquetados where origen_id::text like '00000000-0000-0000-0000-0000000056e%' and (min_efectivos is null or min_efectivos >= 0)) = 1, 'min_efectivos es nulo o no negativo');
+insert into _tap (l) select is((select jsonb_typeof(asignadas) from produccion.v_etiquetados where origen_id::text like '00000000-0000-0000-0000-0000000056e%'), 'array', 'asignadas es un array');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
-insert into _tap (l) select is((select count(*)::int from produccion.v_etiquetados), 0, 'la planta no ve etiquetados (RLS)');
+insert into _tap (l) select is((select count(*)::int from produccion.v_etiquetados where origen_id::text like '00000000-0000-0000-0000-0000000056e%'), 0, 'la planta no ve etiquetados (RLS)');
 reset role;
 
 insert into _tap (l) select * from finish();

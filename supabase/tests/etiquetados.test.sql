@@ -34,7 +34,7 @@ $$, 'etiquetado es entidad válida en participaciones, eventos, alertas, asignac
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-insert into _tap (l) select is((select count(*)::int from produccion.etiquetados), 1, 'el panel lee los etiquetados');
+insert into _tap (l) select is((select count(*)::int from produccion.etiquetados where id = '00000000-0000-0000-0000-0000000053c1'), 1, 'el panel lee los etiquetados');
 insert into _tap (l) select throws_ok($$ insert into produccion.etiquetados (origen_entidad, origen_id, etiqueta_id, cantidad)
   values ('envasado', '00000000-0000-0000-0000-0000000053e1', '00000000-0000-0000-0000-0000000000e7', 1) $$,
   '42501', null, 'insert directo del panel: sin permiso (solo por RPC)');
