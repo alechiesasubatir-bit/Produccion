@@ -166,7 +166,10 @@ export function leerBloque(bloque: Fragmento[]): Formula | null {
   if (!cabecera || !pares) return null
   const { lote, fecha } = cabecera
 
-  const granelPar = pares.find((p) => RE_GRANEL.test(p.codigo))
+  // El producto es el granel que se fabrica (cantidad sin paréntesis). Un granel que entra como ingrediente
+  // (p. ej. «F15 Colorante Liquido Naranja (Granel) (4.200)») lleva la cantidad entre paréntesis y queda en mp.
+  const granelPar =
+    pares.find((p) => RE_GRANEL.test(p.codigo) && !p.conParentesis) ?? pares.find((p) => RE_GRANEL.test(p.codigo))
   if (!granelPar) return null
 
   return {

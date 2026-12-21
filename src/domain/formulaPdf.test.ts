@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { leerFormulas, type Fragmento } from './formulaPdf'
 import bactipro from './__fixtures__/bactipro.json'
+import granelIngrediente from './__fixtures__/granel-como-ingrediente.json'
 
 const fr = bactipro as Fragmento[]
 
@@ -100,5 +101,23 @@ describe('leerFormulas', () => {
     const sinGranel = fr.filter((f) => f.str !== 'F8' && f.str !== 'Bactipro (Granel)' && f.str !== '1,000.000')
     const r = leerFormulas(sinGranel)
     expect(r).toEqual({ ok: false, error: 'Este PDF no tiene el formato de Movimientos de Produccion. Cargá la orden a mano.' })
+  })
+
+  it('un granel usado como ingrediente (cantidad entre paréntesis) no es el producto (caso del lote 18138, datos inventados)', () => {
+    const r = leerFormulas(granelIngrediente as Fragmento[])
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.formulas).toHaveLength(1)
+    const f = r.formulas[0]
+    expect(f.lote).toBe('90001')
+    expect(f.granel).toEqual({ codigo: 'F91', nombre: 'Limpiador Prueba', litros: 2000 })
+    // el colorante F90 queda como materia prima
+    expect(f.mp.map((m) => [m.codigo, m.cantidad])).toEqual([
+      ['900201', 10],
+      ['900202', 30],
+      ['900203', 5],
+      ['F90', 3.5],
+      ['900204', 1951.5],
+    ])
   })
 })
