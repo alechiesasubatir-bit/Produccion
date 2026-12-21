@@ -709,7 +709,8 @@ export type Database = {
         tanque_limpio_nombre: string | null
         tanque_limpio_at: Ts | null
         /** Cada pausa: de 'pausar' al próximo reanudar/finalizar/cancelar; hasta null si sigue pausada (058). */
-        pausas: { desde: Ts; hasta: Ts | null }[]
+        /** motivo: el de pausar una fabricación (064). */
+        pausas: { desde: Ts; hasta: Ts | null; motivo?: string | null }[]
       }>
       v_tiempos_estandar: Vista<{
         entidad: 'fabricacion' | 'envasado'
@@ -738,6 +739,7 @@ export type Database = {
           p_pin?: string
           p_cantidades?: { empleado_id: Uuid; cantidad: number; unidad: 'L' | 'kg' }[]
           p_registra?: Uuid
+          p_motivo?: string
         }
         Returns: Json
       }

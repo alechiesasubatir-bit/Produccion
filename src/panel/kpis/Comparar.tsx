@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { aCSV } from '../../domain/csv'
 import type { FilaHistorial } from '../../domain/historial'
 import {
+  horasMinutos,
   MINUTOS_CONFIABLES,
   productividadComparada,
+  valorCelda,
   type Celda,
   type FilaComparada,
   type GrupoComparado,
@@ -31,7 +33,7 @@ function Tasa({ c }: { c: Celda | null }) {
   const pocos = c.minutos < MINUTOS_CONFIABLES
   return (
     <span className={`prod-valor${pocos ? ' prod-poca' : ''}`} title={`${num(c.cantidad)} en ${horas(c.minutos)} h · ${c.tramos} ${c.tramos === 1 ? 'tramo' : 'tramos'}`}>
-      {num(c.porHora)}
+      {c.porProduccion != null ? horasMinutos(c.porProduccion) : num(c.porHora)}
     </span>
   )
 }
@@ -146,8 +148,8 @@ export function csvComparada(grupos: GrupoComparado[], dos: boolean): string {
     dos
       ? [
           ...base,
-          { titulo: 'Tasa A', valor: ({ f }) => f.a?.porHora ?? null },
-          { titulo: 'Tasa B', valor: ({ f }) => f.b?.porHora ?? null },
+          { titulo: 'Tasa A', valor: ({ f }) => valorCelda(f.a) },
+          { titulo: 'Tasa B', valor: ({ f }) => valorCelda(f.b) },
           { titulo: 'Variación %', valor: ({ f }) => f.variacionPct },
           cierre,
         ]
@@ -155,7 +157,7 @@ export function csvComparada(grupos: GrupoComparado[], dos: boolean): string {
           ...base,
           { titulo: 'Cantidad', valor: ({ f }) => (f.a ? redondear(f.a.cantidad) : null) },
           { titulo: 'Horas', valor: ({ f }) => (f.a ? redondear(f.a.minutos / 60) : null) },
-          { titulo: 'Tasa', valor: ({ f }) => f.a?.porHora ?? null },
+          { titulo: 'Tasa', valor: ({ f }) => valorCelda(f.a) },
           { titulo: 'vs. equipo %', valor: ({ f }) => f.vsEquipoPct },
           cierre,
         ],

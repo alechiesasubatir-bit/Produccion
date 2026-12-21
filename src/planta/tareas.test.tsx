@@ -168,26 +168,31 @@ describe('operarias múltiples', () => {
     expect(onAccion).toHaveBeenCalledWith(t, 'sumarse')
   })
 
-  it('dejar una fabricación a medias pide los litros que fabricó (032)', () => {
+  it('salir de una fabricación pide el motivo, no los litros (064)', () => {
     const onAccion = vi.fn()
     const t = tarea({ estado: 'fabricando', corriendo: true, operaria_1: 'E1', operarias: [laura, ana] })
     render(<MisTareas {...base} tareas={[t]} onAccion={onAccion} />)
     fireEvent.click(screen.getByRole('button', { name: 'Salir de la orden' }))
-    const d = screen.getByRole('dialog', { name: '¿Cuántos litros fabricaste?' })
-    expect(within(d).getByText('L')).toBeInTheDocument()
-    fireEvent.change(within(d).getByRole('textbox'), { target: { value: '120' } })
+    expect(screen.queryByRole('dialog', { name: /Cuántos/ })).toBeNull()
+    const d = screen.getByRole('dialog', { name: '¿Por qué dejás la fabricación?' })
+    fireEvent.click(within(d).getByRole('button', { name: 'Otra tarea' }))
     fireEvent.click(within(d).getByRole('button', { name: 'Confirmar' }))
-    expect(onAccion).toHaveBeenCalledWith(t, 'salir', [{ empleadoId: 'E1', cantidad: 120, unidad: 'L' }])
+    expect(onAccion).toHaveBeenCalledWith(t, 'salir', undefined, 'Otra tarea')
   })
 
-  it('un polvo se declara en kg', () => {
-    const t = tarea({ estado: 'fabricando', corriendo: true, operaria_1: 'E1', operarias: [laura, ana], producto_tipo: 'polvo' })
-    render(<MisTareas {...base} tareas={[t]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Salir de la orden' }))
-    expect(screen.getByRole('dialog', { name: '¿Cuántos kg fabricaste?' })).toBeInTheDocument()
+  it('pausar una fabricación pide el motivo (064)', () => {
+    const onAccion = vi.fn()
+    const t = tarea({ estado: 'fabricando', corriendo: true, operaria_1: 'E1', operarias: [laura] })
+    render(<MisTareas {...base} tareas={[t]} onAccion={onAccion} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Pausar' }))
+    expect(onAccion).not.toHaveBeenCalled()
+    const d = screen.getByRole('dialog', { name: '¿Por qué se pausa la fabricación?' })
+    fireEvent.click(within(d).getByRole('button', { name: 'Falta MP' }))
+    fireEvent.click(within(d).getByRole('button', { name: 'Confirmar' }))
+    expect(onAccion).toHaveBeenCalledWith(t, 'pausar', undefined, 'Falta MP')
   })
 
-  it('siendo la última, puede «Dejar sin terminar» declarando lo que hizo (033)', () => {
+  it('siendo la última, puede «Dejar sin terminar» con un motivo (033, 064)', () => {
     const onAccion = vi.fn()
     const t = tarea({ estado: 'fabricando', corriendo: true, operaria_1: 'E1', operarias: [laura] })
     render(<MisTareas {...base} tareas={[t]} onAccion={onAccion} />)
@@ -195,10 +200,10 @@ describe('operarias múltiples', () => {
     expect(dejar).toBeEnabled()
     expect(dejar).toHaveAccessibleDescription('Si la dejás, queda pausada para que otra la siga')
     fireEvent.click(dejar)
-    const d = screen.getByRole('dialog', { name: '¿Cuántos litros fabricaste?' })
-    fireEvent.change(within(d).getByRole('textbox'), { target: { value: '300' } })
+    const d = screen.getByRole('dialog', { name: '¿Por qué dejás la fabricación?' })
+    fireEvent.click(within(d).getByRole('button', { name: 'Fin de turno' }))
     fireEvent.click(within(d).getByRole('button', { name: 'Confirmar' }))
-    expect(onAccion).toHaveBeenCalledWith(t, 'salir', [{ empleadoId: 'E1', cantidad: 300, unidad: 'L' }])
+    expect(onAccion).toHaveBeenCalledWith(t, 'salir', undefined, 'Fin de turno')
   })
 })
 

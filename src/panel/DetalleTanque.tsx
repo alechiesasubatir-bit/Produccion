@@ -22,6 +22,8 @@ import { EditarEnvasado } from './EditarEnvasado'
 import { cargarEtiquetados } from './datosEtiquetados'
 import { cargarControles, cargarEnvasadosDeFabricacion, cargarFabricacion, cargarParticipaciones, cargarRecorrido, type DatosFabricacion, type EventoRecorrido } from './datosTanque'
 import { useModoPanel } from './modo'
+import { Modal } from './Modal'
+import { PedirMotivo } from '../planta/PedirMotivo'
 import { OperariasOrden } from './OperariasOrden'
 import { QrTanque } from './QrTanque'
 
@@ -74,6 +76,8 @@ function Acciones({
   onEditar?: () => void
 }) {
   const [confirmando, setConfirmando] = useState<Accion | null>(null)
+  // Pausar una fabricación pide el motivo antes de mandar la acción (064).
+  const [pidiendoMotivo, setPidiendoMotivo] = useState(false)
   const modo = useModoPanel()
   const acciones = accionesPosibles(entidad, estado, modo.modo === 'encargada' ? 'encargada' : 'panel')
   if (modo.modo === 'encargada') onCargarEnvasado = onEditar = undefined
@@ -99,8 +103,15 @@ function Acciones({
   const cancelacion = useCancelarFabricacion({ id, envasados: () => cargarEnvasadosDeFabricacion(id), onHecho })
   if (acciones.length === 0 && !lista) return null
 
-  const accionar = async (a: Accion) => {
-    const r = await accionPanel({ entidad, id, accion: a, ...(modo.modo === 'encargada' && { registra: modo.encargada.empleado_id }) })
+  const accionar = async (a: Accion, motivo?: string) => {
+    if (entidad === 'fabricacion' && a === 'pausar' && !motivo) return setPidiendoMotivo(true)
+    const r = await accionPanel({
+      entidad,
+      id,
+      accion: a,
+      ...(modo.modo === 'encargada' && { registra: modo.encargada.empleado_id }),
+      ...(motivo && { motivo }),
+    })
     // Sin firma válida: que vuelva a elegir quién es.
     if (!r.ok && r.codigo === 'NO_AUTORIZADO' && modo.modo === 'encargada') return modo.olvidar()
     onHecho(r.ok ? null : r.texto)
@@ -169,6 +180,18 @@ function Acciones({
       {gestion.dialogos}
       {iniciar.dialogo}
       {cancelacion.dialogo}
+      {pidiendoMotivo && (
+        <Modal clase="modal-declarar" etiqueta="Motivo de la pausa" onCerrar={() => setPidiendoMotivo(false)}>
+          <PedirMotivo
+            titulo="¿Por qué se pausa la fabricación?"
+            onConfirmar={(motivo) => {
+              setPidiendoMotivo(false)
+              void accionar('pausar', motivo)
+            }}
+            onCancelar={() => setPidiendoMotivo(false)}
+          />
+        </Modal>
+      )}
     </div>
   )
 }

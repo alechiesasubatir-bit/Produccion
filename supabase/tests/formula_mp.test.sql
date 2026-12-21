@@ -83,7 +83,7 @@ select set_config('t.f3', produccion.crear_fabricacion_formula(
     "litros":200,"lote":"TEST-17706"}',
   '[{"codigo":"MP-D","descripcion":"Agua","cantidad":200}]')->>'id', true);
 select produccion.accion('fabricacion', current_setting('t.f3')::uuid, 'iniciar', '00000000-0000-0000-0000-0000000000e1');
-select produccion.accion('fabricacion', current_setting('t.f3')::uuid, 'salir', '00000000-0000-0000-0000-0000000000e1');
+select produccion.accion('fabricacion', current_setting('t.f3')::uuid, 'salir', '00000000-0000-0000-0000-0000000000e1', p_motivo => 'test');
 select set_config('t.mp4', (select id::text from produccion.fabricacion_mp
   where fabricacion_id = current_setting('t.f3')::uuid and orden = 1), true);
 

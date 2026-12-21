@@ -155,6 +155,8 @@ export function OperariasOrden({
   }
 
   const esFab = entidad === 'fabricacion'
+  // desde la 064 las fabricantes no declaran: la columna queda solo para lo declarado antes
+  const conDeclarado = esFab && filas.some((p) => p.cantidad !== null)
   const peso = entidad === 'fraccionado' ? pesoPresentacion : null
   const tot = totalDeclarado(filas)
   const unidades = Object.entries(tot.porUnidad) as [Unidad, number][]
@@ -174,7 +176,8 @@ export function OperariasOrden({
             {esFab ? (
               <>
                 <th>MP cargadas</th>
-                <th>Declaró al salir</th>
+                {conDeclarado && <th>Declaró al salir</th>}
+                <th>Motivo</th>
               </>
             ) : (
               <>
@@ -196,8 +199,10 @@ export function OperariasOrden({
                 {esFab ? (
                   <>
                     <td>{mp.get(p.empleado_id) ?? 0}</td>
-                    {/* solo declara la fabricante que la dejó a medias (032) */}
-                    <td>{p.cantidad !== null ? texto(cantidadEfectiva(p) ?? p.cantidad, p.unidad) : '—'}</td>
+                    {/* lo que declaró la que la dejó a medias antes de la 064 (032) */}
+                    {conDeclarado && <td>{p.cantidad !== null ? texto(cantidadEfectiva(p) ?? p.cantidad, p.unidad) : '—'}</td>}
+                    {/* por qué la dejó (064) */}
+                    <td>{p.motivo ?? '—'}</td>
                   </>
                 ) : (
                   <>

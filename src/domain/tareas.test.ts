@@ -197,11 +197,11 @@ describe('cantidades', () => {
     expect(unidadDeclarada({ entidad: 'fabricacion', producto_tipo: 'liquido' })).toBe('L')
     expect(unidadDeclarada({ entidad: 'fabricacion', producto_tipo: null })).toBe('L')
   })
-  it('pideCantidad: envasado/fraccionado al salir y finalizar; la fabricación solo al dejarla a medias', () => {
+  it('pideCantidad: envasado/fraccionado al salir y finalizar; la fabricación nunca (064)', () => {
     expect(pideCantidad('envasado', 'finalizar')).toBe(true)
     expect(pideCantidad('fraccionado', 'salir')).toBe(true)
     expect(pideCantidad('fabricacion', 'finalizar')).toBe(false)
-    expect(pideCantidad('fabricacion', 'salir')).toBe(true)
+    expect(pideCantidad('fabricacion', 'salir')).toBe(false)
   })
   it('preguntaCantidad', () => {
     expect(preguntaCantidad('fraccionado', 'u', 'yo')).toBe('¿Cuántas unidades fraccionaste?')

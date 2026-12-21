@@ -61,7 +61,9 @@ type FilaCSV = ReturnType<typeof filasPorParticipacion>[number]
 const fechaHoraP = (ts: string | null | undefined) => (ts ? fechaHora(ts) : null)
 /** «22/10 10:20 → 22/10 10:30; …»; «sigue» si la pausa no cerró (058). */
 const pausasTexto = (f: FilaHistorial) =>
-  (f.pausas ?? []).map((p) => `${fechaHora(p.desde)} → ${p.hasta ? fechaHora(p.hasta) : 'sigue'}`).join('; ')
+  (f.pausas ?? [])
+    .map((p) => `${fechaHora(p.desde)} → ${p.hasta ? fechaHora(p.hasta) : 'sigue'}${p.motivo ? ` (${p.motivo})` : ''}`)
+    .join('; ')
 
 // Una línea por lote (fabricación + envasados del mismo lote). Con una sola orden se muestra como antes.
 type Columna = { clave: ClaveLote | null; titulo: string; celda: (l: LoteHistorial, sm: Map<string, RenglonSM[]>) => React.ReactNode }
@@ -130,7 +132,8 @@ const CSV: ColumnaCSV<FilaCSV>[] = [
   { titulo: 'Cantidad operaria', valor: ({ p }) => (p ? cantidadEfectiva(p) : null) },
   { titulo: 'Unidad', valor: ({ p }) => (p && cantidadEfectiva(p) !== null ? p.unidad : null) },
   { titulo: 'Unidades (estim.)', valor: ({ fila, p }) => unidadesDeParticipacion(fila, p) },
-  { titulo: 'Motivo cantidad 0', valor: ({ p }) => p?.motivo ?? null },
+  // cantidad 0 en la Pausa General, o por qué dejó la fabricación (064)
+  { titulo: 'Motivo', valor: ({ p }) => p?.motivo ?? null },
   { titulo: 'Minutos operaria', valor: ({ p }) => (p ? Math.round(p.minutos) : null) },
   { titulo: 'pH', valor: ({ fila, repetida }) => (repetida ? null : controlAprobado(fila)?.ph) },
   { titulo: 'Densidad', valor: ({ fila, repetida }) => (repetida ? null : controlAprobado(fila)?.densidad) },

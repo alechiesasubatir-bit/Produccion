@@ -188,17 +188,17 @@ insert into _tap (l) select is(
   'NO_PARTICIPA', 'salir sin participar: NO_PARTICIPA');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 
--- 16. fabricación: salir sin cantidades
+-- 16. fabricación: salir sin cantidades, con motivo (064)
 select produccion.accion('fabricacion', '00000000-0000-0000-0000-000000000202', 'iniciar', '00000000-0000-0000-0000-0000000000e1');
 select produccion.accion('fabricacion', '00000000-0000-0000-0000-000000000202', 'sumarse', '00000000-0000-0000-0000-0000000000e7');
 select set_config('t.r', produccion.accion('fabricacion', '00000000-0000-0000-0000-000000000202', 'salir',
-  '00000000-0000-0000-0000-0000000000e7')::text, true);
+  '00000000-0000-0000-0000-0000000000e7', p_motivo => 'Fin de turno')::text, true);
 insert into _tap (l) select is(
   (current_setting('t.r')::jsonb->>'ok') || '/' ||
   (select count(*) from produccion.participaciones where entidad_id = '00000000-0000-0000-0000-000000000202'
      and empleado_id = '00000000-0000-0000-0000-0000000000e7' and hasta is not null and cantidad is null) || '/' ||
   (select datos::text from produccion.eventos where entidad_id = '00000000-0000-0000-0000-000000000202' and accion = 'salir'),
-  'true/1/{}', 'salir de fabricación no pide cantidad');
+  'true/1/{"motivo": "Fin de turno"}', 'salir de fabricación no pide cantidad y guarda el motivo');
 
 -- 17-18. cargar_mp por participación
 select produccion.accion('fabricacion', '00000000-0000-0000-0000-000000000202', 'sumarse', '00000000-0000-0000-0000-0000000000e7');
@@ -254,7 +254,7 @@ insert into _tap (l) select is(
 
 -- 23. planta pausar en una orden sin participaciones abiertas: vale y le abre la participación
 select set_config('t.r', produccion.accion('fabricacion', '00000000-0000-0000-0000-000000000203', 'pausar',
-  '00000000-0000-0000-0000-0000000000e6')::text, true);
+  '00000000-0000-0000-0000-0000000000e6', p_motivo => 'test')::text, true);
 insert into _tap (l) select is(
   (current_setting('t.r')::jsonb->>'estado') || '/' ||
   (select string_agg(empleado_id::text, ',') from produccion.participaciones

@@ -78,7 +78,8 @@ const TEXTOS: Record<CodigoError, (detalle: string | null) => string> = {
   NO_PARTICIPA: () => 'No estás en esta orden.',
   ULTIMA_OPERARIA: () => 'Sos la última: dejala sin terminar o finalizala.',
   // detalle solo desde pausa_general(): «<operaria> en <producto> <presentación>»
-  MOTIVO_REQUERIDO: (d) => (d ? `Falta explicar por qué es 0 lo de ${d}.` : 'Falta explicar por qué la cantidad es 0.'),
+  MOTIVO_REQUERIDO: (d) =>
+    d === 'fabricacion' ? 'Falta el motivo de la pausa.' : d ? `Falta explicar por qué es 0 lo de ${d}.` : 'Falta explicar por qué la cantidad es 0.',
   CANTIDAD_REQUERIDA: (d) => (d ? `Falta la cantidad de ${d}.` : 'Falta declarar cuánto se envasó.'),
   ETIQUETA_INACTIVA: () => 'Esa etiqueta está desactivada.',
   SIN_TANQUE: () => 'Esta orden todavía no tiene tanque: asignale uno primero.',

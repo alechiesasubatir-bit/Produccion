@@ -7,7 +7,10 @@ import { unidadDeProducto } from './unidades'
 // (sin las pausas de la orden): la tasa es cantidad / hora. Así se compara a cada una consigo misma y con el
 // equipo sin mezclar productos que van a distinto ritmo.
 
-export type Celda = { cantidad: number; minutos: number; tramos: number; porHora: number | null }
+// Fabricación (064): se mide por tiempo efectivo. `cantidad` son fabricaciones, `porProduccion` los minutos por
+// fabricación (lo que se muestra) y `porHora` las fabricaciones por hora, sin redondear: así comparar, ordenar y
+// las flechas siguen con «más es mejor» (tardar menos sube).
+export type Celda = { cantidad: number; minutos: number; tramos: number; porHora: number | null; porProduccion?: number | null }
 export type FilaProductividad = {
   empleadoId: string
   nombre: string
@@ -55,13 +58,73 @@ const redondear = (n: number) => Math.round(n * 10) / 10
 const pct = (a: number | null, b: number | null) => (a === null || b === null || b === 0 ? null : Math.round(((a - b) / b) * 100))
 const tasa = (c: Celda | null) => c?.porHora ?? null
 
-function sumar(c: Celda | null, cantidad: number, minutos: number): Celda {
+function sumar(c: Celda | null, cantidad: number, minutos: number, porTiempo = false): Celda {
   const n = c ?? { cantidad: 0, minutos: 0, tramos: 0, porHora: null }
   n.cantidad += cantidad
   n.minutos += minutos
   n.tramos += 1
-  n.porHora = n.minutos > 0 ? redondear((n.cantidad / n.minutos) * 60) : null
+  const porHora = n.minutos > 0 ? (n.cantidad / n.minutos) * 60 : null
+  n.porHora = porTiempo || porHora === null ? porHora : redondear(porHora)
+  if (porTiempo) n.porProduccion = n.cantidad > 0 ? Math.round(n.minutos / n.cantidad) : null
   return n
+}
+
+/** «2:30 h»: el tiempo por fabricación (064). */
+export const horasMinutos = (min: number) => {
+  const m = Math.round(min)
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h`
+}
+
+/** Lo que se exporta de una celda: minutos por fabricación (064) o la tasa por hora. */
+export const valorCelda = (c: Celda | null | undefined): number | null => (c ? (c.porProduccion ?? c.porHora) : null)
+
+/** Unidad de los grupos de fabricación: se muestra el tiempo efectivo por fabricación (064). */
+export const POR_FABRICACION = 'por fabricación'
+
+// Fabricación terminada de fabricar (las en curso darían tiempos a medias).
+const FAB_EN_CURSO = ['cola', 'fabricando', 'pausada', 'cancelada']
+
+type Aporte = {
+  clave: string
+  entidad: FilaHistorial['entidad']
+  titulo: string
+  unidad: string
+  desde: string
+  porTiempo: boolean
+  /** A quién se le suma; null: solo al equipo. */
+  persona: { id: string; nombre: string } | null
+  /** Lo que suma al equipo; null: nada (en fabricación, el equipo cuenta una vez por orden). */
+  equipo: { cantidad: number; minutos: number } | null
+  propio: { cantidad: number; minutos: number } | null
+}
+
+/**
+ * Lo que suma cada orden. Envasado, fraccionado y etiquetado: cada tramo, a la operaria y al equipo.
+ * Fabricación (064): a cada fabricante sus minutos en la orden como una fabricación; al equipo, el tiempo
+ * efectivo de la orden (o, si no está, la suma de los tramos) como una fabricación.
+ */
+function* aportes(filas: FilaHistorial[]): Generator<Aporte> {
+  for (const f of filas) {
+    if (f.entidad !== 'fabricacion') continue
+    if (f.origen === 'stock' || FAB_EN_CURSO.includes(f.estado)) continue
+    const tramos = (f.participaciones ?? []).filter((p) => p.hasta !== null && p.minutos >= MINUTOS_MINIMOS)
+    if (tramos.length === 0) continue
+    const { clave: base, titulo } = produccion(f)
+    const comun = { clave: `${base}|${POR_FABRICACION}`, entidad: f.entidad, titulo, unidad: POR_FABRICACION, desde: tramos[0].desde, porTiempo: true }
+    const porPersona = new Map<string, { nombre: string; minutos: number }>()
+    for (const p of tramos) {
+      const o = porPersona.get(p.empleado_id) ?? { nombre: p.nombre, minutos: 0 }
+      o.minutos += p.minutos
+      porPersona.set(p.empleado_id, o)
+    }
+    const total = tramos.reduce((s, p) => s + p.minutos, 0)
+    yield { ...comun, persona: null, equipo: { cantidad: 1, minutos: f.min_efectivos ?? total }, propio: null }
+    for (const [id, o] of porPersona) yield { ...comun, persona: { id, nombre: o.nombre }, equipo: null, propio: { cantidad: 1, minutos: o.minutos } }
+  }
+  for (const { clave, entidad, titulo, unidad, cantidad, p } of tramosDeProduccion(filas)) {
+    const c = { cantidad, minutos: p.minutos }
+    yield { clave, entidad, titulo, unidad, desde: p.desde, porTiempo: false, persona: { id: p.empleado_id, nombre: p.nombre }, equipo: c, propio: c }
+  }
 }
 
 function produccion(f: FilaHistorial): { clave: string; titulo: string } {
@@ -81,7 +144,8 @@ type TramoProduccion = { clave: string; entidad: FilaHistorial['entidad']; titul
 function* tramosDeProduccion(filas: FilaHistorial[]): Generator<TramoProduccion> {
   for (const f of filas) {
     if (f.estado === 'cancelada' || f.estado === 'cancelado') continue
-    if (f.entidad === 'fabricacion' && f.origen === 'stock') continue
+    // la fabricación se mide por tiempo (064): va por aportes()
+    if (f.entidad === 'fabricacion') continue
     // Envasado: en unidades de la presentación si se sabe cuántos litros lleva cada una.
     const porUnidad = f.entidad === 'envasado' && f.litros_equiv && f.litros_equiv > 0 ? f.litros_equiv : null
     for (const p of f.participaciones ?? []) {
@@ -109,14 +173,16 @@ export function productividadMensual(filas: FilaHistorial[], meses: string[]): G
     { base: Omit<GrupoProductividad, 'equipo' | 'filas'>; equipo: (Celda | null)[]; personas: Map<string, { nombre: string; meses: (Celda | null)[] }> }
   >()
 
-  for (const { clave, entidad, titulo, unidad, cantidad, p } of tramosDeProduccion(filas)) {
-    const i = indice.get(mesDe(p.desde))
+  for (const { clave, entidad, titulo, unidad, desde, porTiempo, persona, equipo, propio } of aportes(filas)) {
+    const i = indice.get(mesDe(desde))
     if (i === undefined) continue
     const g = grupos.get(clave) ?? { base: { clave, entidad, titulo, unidad }, equipo: meses.map(() => null), personas: new Map() }
-    g.equipo[i] = sumar(g.equipo[i], cantidad, p.minutos)
-    const o = g.personas.get(p.empleado_id) ?? { nombre: p.nombre, meses: meses.map(() => null) }
-    o.meses[i] = sumar(o.meses[i], cantidad, p.minutos)
-    g.personas.set(p.empleado_id, o)
+    if (equipo) g.equipo[i] = sumar(g.equipo[i], equipo.cantidad, equipo.minutos, porTiempo)
+    if (persona && propio) {
+      const o = g.personas.get(persona.id) ?? { nombre: persona.nombre, meses: meses.map(() => null) }
+      o.meses[i] = sumar(o.meses[i], propio.cantidad, propio.minutos, porTiempo)
+      g.personas.set(persona.id, o)
+    }
     grupos.set(clave, g)
   }
 
@@ -247,22 +313,20 @@ export function productividadComparada(filas: FilaHistorial[], a: Periodo, b: Pe
   type Persona = { nombre: string; a: Celda | null; b: Celda | null }
   const grupos = new Map<string, { base: Omit<GrupoComparado, 'equipoA' | 'equipoB' | 'filas'>; equipoA: Celda | null; equipoB: Celda | null; personas: Map<string, Persona> }>()
 
-  for (const { clave, entidad, titulo, unidad, cantidad, p } of tramosDeProduccion(filas)) {
-    const dia = diaDe(p.desde)
+  for (const { clave, entidad, titulo, unidad, desde, porTiempo, persona, equipo, propio } of aportes(filas)) {
+    const dia = diaDe(desde)
     const enA = enPeriodo(dia, a)
     const enB = !!b && enPeriodo(dia, b)
     if (!enA && !enB) continue
     const g = grupos.get(clave) ?? { base: { clave, entidad, titulo, unidad }, equipoA: null, equipoB: null, personas: new Map() }
-    const o = g.personas.get(p.empleado_id) ?? { nombre: p.nombre, a: null, b: null }
-    if (enA) {
-      g.equipoA = sumar(g.equipoA, cantidad, p.minutos)
-      o.a = sumar(o.a, cantidad, p.minutos)
+    if (equipo && enA) g.equipoA = sumar(g.equipoA, equipo.cantidad, equipo.minutos, porTiempo)
+    if (equipo && enB) g.equipoB = sumar(g.equipoB, equipo.cantidad, equipo.minutos, porTiempo)
+    if (persona && propio) {
+      const o = g.personas.get(persona.id) ?? { nombre: persona.nombre, a: null, b: null }
+      if (enA) o.a = sumar(o.a, propio.cantidad, propio.minutos, porTiempo)
+      if (enB) o.b = sumar(o.b, propio.cantidad, propio.minutos, porTiempo)
+      g.personas.set(persona.id, o)
     }
-    if (enB) {
-      g.equipoB = sumar(g.equipoB, cantidad, p.minutos)
-      o.b = sumar(o.b, cantidad, p.minutos)
-    }
-    g.personas.set(p.empleado_id, o)
     grupos.set(clave, g)
   }
 

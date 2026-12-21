@@ -26,12 +26,14 @@ import { KpisFlujo } from './KpisFlujo'
 import { BotonEtiquetas, CajonEtiquetas } from './linea/CajonEtiquetas'
 import { CajonTerminadas } from './linea/CajonTerminadas'
 import { LineaProceso } from './linea/LineaProceso'
+import { Modal } from './Modal'
 import { useModoPanel } from './modo'
 import { NuevaOrden } from './NuevaOrden'
 import { DialogoEtiquetado } from './SeccionEtiquetado'
 import { TarjetaFlujo } from './TarjetaFlujo'
 import { TarjetaLote, type LoteAbierto } from './TarjetaLote'
 import { TarjetaTanque } from './TarjetaTanque'
+import { PedirMotivo } from '../planta/PedirMotivo'
 
 export function Flujo() {
   const modo = useModoPanel()
@@ -174,14 +176,18 @@ export function Flujo() {
     setEnvasarFab(null)
   }
 
-  const accionar = async (f: FilaFlujo, a: Accion) => {
+  // Pausar una fabricación pide el motivo antes de mandar la acción (064).
+  const [pidiendoMotivo, setPidiendoMotivo] = useState<FilaFlujo | null>(null)
+  const accionar = async (f: FilaFlujo, a: Accion, motivo?: string) => {
     // Acá llegan las acciones sin operaria (fabricaciones y cancelar del administrador); lo de envasado y
     // fraccionado por una operaria lo resuelve DetalleFlujo con accionPorOperaria.
+    if (f.entidad === 'fabricacion' && a === 'pausar' && !motivo) return setPidiendoMotivo(f)
     const r = await accionPanel({
       entidad: f.entidad,
       id: f.id,
       accion: a,
       ...(modo.modo === 'encargada' && { registra: modo.encargada.empleado_id }),
+      ...(motivo && { motivo }),
     })
     // Sin firma válida: que vuelva a elegir quién es.
     if (!r.ok && r.codigo === 'NO_AUTORIZADO' && modo.modo === 'encargada') return modo.olvidar()
@@ -377,6 +383,19 @@ export function Flujo() {
         />
       )}
       <HoyEnPlanta resumen={dia} terminadas={terminadas} tanques={estadosTanque} proyeccion={proyeccion} />
+      {pidiendoMotivo && (
+        <Modal clase="modal-declarar" etiqueta="Motivo de la pausa" onCerrar={() => setPidiendoMotivo(null)}>
+          <PedirMotivo
+            titulo="¿Por qué se pausa la fabricación?"
+            onConfirmar={(motivo) => {
+              const f = pidiendoMotivo
+              setPidiendoMotivo(null)
+              void accionar(f, 'pausar', motivo)
+            }}
+            onCancelar={() => setPidiendoMotivo(null)}
+          />
+        </Modal>
+      )}
       {editando && (
         <EditarEnvasado
           id={editando}

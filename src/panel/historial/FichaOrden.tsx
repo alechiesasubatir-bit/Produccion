@@ -317,6 +317,7 @@ function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: bool
   const consumibles = f.consumibles ?? []
   const controles = f.entidad === 'fabricacion' ? (f.controles ?? []) : []
   const motivos = (f.participaciones ?? []).filter((p) => p.motivo)
+  const pausasConMotivo = (f.pausas ?? []).filter((p) => p.motivo)
   const [comprobante, setComprobante] = useState(false)
 
   return (
@@ -389,12 +390,16 @@ function Contenido({ f, quieto, onIrAlTanque }: { f: FilaHistorial; quieto: bool
             ) : (
               <p className="ficha-vacio">La orden no llegó a empezar.</p>
             )}
-            {motivos.length > 0 && (
+            {motivos.length + pausasConMotivo.length > 0 && (
               <ul className="ficha-notas">
                 {motivos.map((p, i) => (
-                  <li key={i}>
-                    {p.nombre} declaró 0: {p.motivo}
+                  <li key={`m${i}`}>
+                    {/* fabricación: por qué la dejó (064); lo demás: cantidad 0 en la Pausa General */}
+                    {f.entidad === 'fabricacion' ? `${p.nombre} la dejó: ${p.motivo}` : `${p.nombre} declaró 0: ${p.motivo}`}
                   </li>
+                ))}
+                {pausasConMotivo.map((p, i) => (
+                  <li key={`p${i}`}>{`Pausa ${hora(p.desde)} → ${p.hasta ? hora(p.hasta) : 'sigue'}: ${p.motivo}`}</li>
                 ))}
               </ul>
             )}

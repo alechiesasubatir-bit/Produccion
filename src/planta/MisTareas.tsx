@@ -9,14 +9,16 @@ import { mensajeError } from '../lib/errores'
 import type { OperariaFila } from './QuienTrabaja'
 import { ChecklistMp } from './ChecklistMp'
 import { DeclararCantidad } from './DeclararCantidad'
+import { PedirMotivo } from './PedirMotivo'
 import { TarjetaTarea } from './TarjetaTarea'
 
 // Fabricación propia en curso con fórmula: lleva checklist de materias primas.
 const llevaChecklist = (t: Tarea) =>
   t.entidad === 'fabricacion' && (t.estado === 'fabricando' || t.estado === 'pausada') && t.mp_total > 0
 
-// Paso intermedio antes de mandar la acción: confirmar o declarar cantidades.
+// Paso intermedio antes de mandar la acción: confirmar, declarar cantidades o el motivo (064).
 type Paso =
+  | { tipo: 'motivo'; t: Tarea; accion: 'pausar' | 'salir' }
   | { tipo: 'confirmar'; t: Tarea; accion: Accion; texto: string }
   | { tipo: 'cantidad'; t: Tarea; accion: Accion }
   | { tipo: 'control'; t: Tarea; firmante: string }
@@ -115,7 +117,7 @@ export function MisTareas({
   recargaMp?: number
   // Todas las operarias (para nombrar a quien marcó cada MP, aunque ya haya salido de la orden).
   operarias?: OperariaFila[]
-  onAccion: (t: Tarea, a: Accion, cantidades?: Cantidad[]) => void
+  onAccion: (t: Tarea, a: Accion, cantidades?: Cantidad[], motivo?: string) => void
   onControlado?: (t: Tarea, resultado: 'enviado') => void
   onSalir: () => void
 }) {
@@ -125,7 +127,7 @@ export function MisTareas({
   const [paso, setPaso] = useState<Paso | null>(null)
   // Al caer la pausa general se cierran el teclado de cantidades y las confirmaciones (la acción
   // ya no se puede mandar); el control para liberación sigue.
-  if (enPausa && (paso?.tipo === 'cantidad' || paso?.tipo === 'confirmar' || paso?.tipo === 'vencimiento')) setPaso(null)
+  if (enPausa && (paso?.tipo === 'cantidad' || paso?.tipo === 'motivo' || paso?.tipo === 'confirmar' || paso?.tipo === 'vencimiento')) setPaso(null)
   const yo: OperariaEnOrden = { empleado_id: empleadoId, nombre, desde: '' }
 
   const bloqueo = (t: Tarea) => {
@@ -148,6 +150,8 @@ export function MisTareas({
     // fabricación: antes de iniciar se verifica el tanque limpio (y la fecha, si falta)
     if (a === 'iniciar' && (t.entidad === 'fabricacion' || pideVencimiento(t))) return setPaso({ tipo: 'vencimiento', t })
     if (a === 'sumarse') return setPaso({ tipo: 'confirmar', t, accion: a, texto: `¿Sumarte a ${tituloTarea(t)}?` })
+    // fabricación: pausar o dejarla pide el motivo; las fabricantes no miden lo fabricado (064)
+    if (t.entidad === 'fabricacion' && (a === 'pausar' || a === 'salir')) return setPaso({ tipo: 'motivo', t, accion: a })
     if ((a === 'salir' || a === 'finalizar') && pideCantidad(t.entidad, a)) return setPaso({ tipo: 'cantidad', t, accion: a })
     if (a === 'salir') {
       return setPaso({ tipo: 'confirmar', t, accion: a, texto: 'Tus MP cargadas quedan registradas a tu nombre' })
@@ -268,6 +272,16 @@ export function MisTareas({
           ))
         )}
       </section>
+      {paso?.tipo === 'motivo' && (
+        <PedirMotivo
+          titulo={paso.accion === 'pausar' ? '¿Por qué se pausa la fabricación?' : '¿Por qué dejás la fabricación?'}
+          onConfirmar={(motivo) => {
+            setPaso(null)
+            onAccion(paso.t, paso.accion, undefined, motivo)
+          }}
+          onCancelar={() => setPaso(null)}
+        />
+      )}
       {paso?.tipo === 'cantidad' && (
         <DeclararCantidad
           personas={personasDe(paso.t, paso.accion)}

@@ -57,7 +57,7 @@ insert into _tap (l) select is(
 insert into _tap (l) select is(
   produccion.verificar_tanque_limpio('00000000-0000-0000-0000-0000000006b1', '00000000-0000-0000-0000-0000000000e1')->>'codigo',
   'TRANSICION_INVALIDA', 'una fabricación ya iniciada no se vuelve a verificar');
-select produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000006b1', 'pausar', '00000000-0000-0000-0000-0000000000e1');
+select produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000006b1', 'pausar', '00000000-0000-0000-0000-0000000000e1', p_motivo => 'test');
 insert into _tap (l) select is(
   (produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000006b1', 'reanudar', '00000000-0000-0000-0000-0000000000e1')->>'ok')::boolean,
   true, 'pausar y reanudar no vuelven a pedir la verificación');

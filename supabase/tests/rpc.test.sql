@@ -54,7 +54,7 @@ insert into _tap (l) select is(
 -- 3. sin PIN: la tablet acciona solo con la operaria (migración 013)
 insert into _tap (l) select is(
   produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000000b1', 'pausar',
-    '00000000-0000-0000-0000-0000000000e1')->>'estado',
+    '00000000-0000-0000-0000-0000000000e1', p_motivo => 'test')->>'estado',
   'pausada', 'tablet pausa sin PIN');
 
 -- 4. un PIN cualquiera se ignora (clientes viejos) y no suma intentos

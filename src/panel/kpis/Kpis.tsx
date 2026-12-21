@@ -3,7 +3,7 @@ import { aCSV, descargarCSV, type ColumnaCSV } from '../../domain/csv'
 import { hoyMontevideo, rangoDe, type FilaHistorial, type Rango } from '../../domain/historial'
 import { categoriasPorTiempo, CATEGORIAS, type Categoria, type TiempoCategoria } from '../../domain/kpiEtiquetado'
 import { porProducto, rankingOperarias, resumenOperaciones, tiemposVsEstandar, type Estandar } from '../../domain/kpis'
-import { mesesHasta, nombreMes, productividadMensual, rangoDeMeses, type GrupoProductividad } from '../../domain/productividad'
+import { mesesHasta, nombreMes, productividadMensual, rangoDeMeses, valorCelda, type GrupoProductividad } from '../../domain/productividad'
 import { mensajeError } from '../../lib/errores'
 import { cargarEstandares, cargarHistorial } from '../historial/datosHistorial'
 import { SelectorRango } from '../historial/SelectorRango'
@@ -100,8 +100,8 @@ function csvProductividad(grupos: GrupoProductividad[], meses: string[]): string
       { titulo: 'Producción', valor: ({ g }) => g.titulo },
       { titulo: 'Unidad', valor: ({ g }) => g.unidad },
       { titulo: 'Operaria', valor: ({ f }) => f.nombre },
-      ...meses.map((m, i) => ({ titulo: nombreMes(m), valor: ({ f }: Fila) => f.meses[i]?.porHora ?? null })),
-      { titulo: `Equipo ${nombreMes(meses[meses.length - 1])}`, valor: ({ g }) => g.equipo[meses.length - 1]?.porHora ?? null },
+      ...meses.map((m, i) => ({ titulo: nombreMes(m), valor: ({ f }: Fila) => valorCelda(f.meses[i]) })),
+      { titulo: `Equipo ${nombreMes(meses[meses.length - 1])}`, valor: ({ g }) => valorCelda(g.equipo[meses.length - 1]) },
       { titulo: 'vs. equipo %', valor: ({ f }) => f.vsEquipoPct },
     ],
     filas,

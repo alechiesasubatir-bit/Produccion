@@ -146,7 +146,7 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","r
 update produccion.operarias set rol = 'operaria' where empleado_id = '00000000-0000-0000-0000-0000000000e1';
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 insert into _tap (l) select is(
-  produccion.accion('fabricacion', '00000000-0000-0000-0000-000000000201', 'pausar', '00000000-0000-0000-0000-0000000000e1')->>'ok',
+  produccion.accion('fabricacion', '00000000-0000-0000-0000-000000000201', 'pausar', '00000000-0000-0000-0000-0000000000e1', p_motivo => 'test')->>'ok',
   'true', 'ex fabricante: pausa su fabricación');
 insert into _tap (l) select is(
   produccion.accion('fabricacion', '00000000-0000-0000-0000-000000000202', 'finalizar', '00000000-0000-0000-0000-0000000000e1')->>'ok',

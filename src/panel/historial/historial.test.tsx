@@ -139,6 +139,35 @@ describe('Historial · Merma / Sobrante (050)', () => {
   })
 })
 
+describe('Historial · motivos de una fabricación (064)', () => {
+  const fabM = filaH({
+    entidad: 'fabricacion', id: 'FM', lote: '18030', producto: 'Pino', litros: 500, producto_tipo: 'liquido', estado: 'finalizada',
+    participaciones: [
+      { empleado_id: 'E1', nombre: 'Laura Paz', desde: '2026-10-22T12:00:00Z', hasta: '2026-10-22T13:00:00Z', cantidad: null, unidad: null, cantidad_corregida: null, motivo: 'Otra tarea', minutos: 60 },
+      { empleado_id: 'E2', nombre: 'Rosa Díaz', desde: '2026-10-22T13:00:00Z', hasta: '2026-10-22T14:00:00Z', cantidad: null, unidad: null, cantidad_corregida: null, motivo: null, minutos: 50 },
+    ],
+    pausas: [{ desde: '2026-10-22T13:20:00Z', hasta: '2026-10-22T13:30:00Z', motivo: 'Falta MP' }],
+  })
+
+  it('la exportación trae el motivo de cada pausa y de quien la dejó', async () => {
+    m.cargar.mockResolvedValue([fabM])
+    await montar()
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
+    const [cab, ...resto] = hoja()
+    expect(resto[0][cab.indexOf('Pausas')]).toMatch(/^22\/10,? 10:20 → 22\/10,? 10:30 \(Falta MP\)$/)
+    expect(resto[0][cab.indexOf('Motivo')]).toBe('Otra tarea')
+  })
+
+  it('la ficha dice quién la dejó y por qué, y el motivo de las pausas', async () => {
+    m.recorrido.mockResolvedValue([])
+    m.cargar.mockResolvedValue([fabM])
+    await montar()
+    const ficha = await abrirFicha(screen.getAllByRole('row')[1])
+    expect(within(ficha).getByText('Laura Paz la dejó: Otra tarea')).toBeInTheDocument()
+    expect(within(ficha).getByText(/Pausa 10:20 → 10:30: Falta MP/)).toBeInTheDocument()
+  })
+})
+
 describe('Historial · Comprobante de Producción (034)', () => {
   it('la pestaña muestra los comprobantes del rango y del buscador', async () => {
     m.cargar.mockResolvedValue([])
@@ -233,7 +262,7 @@ describe('Historial', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }))
     const lineas = hoja()
     expect(lineas).toHaveLength(3)
-    expect(lineas[0].join(';')).toMatch(/;Operaria;Desde;Hasta;Cantidad operaria;Unidad;Unidades \(estim\.\);Motivo cantidad 0;Minutos operaria;pH;Densidad;Viscosidad;Perfume;Visual;Liberó;Fecha liberación;Lote documento;Consumibles;Etiqueta;Pausas;Sobrante \(u\);Merma \(u\)$/)
+    expect(lineas[0].join(';')).toMatch(/;Operaria;Desde;Hasta;Cantidad operaria;Unidad;Unidades \(estim\.\);Motivo;Minutos operaria;pH;Densidad;Viscosidad;Perfume;Visual;Liberó;Fecha liberación;Lote documento;Consumibles;Etiqueta;Pausas;Sobrante \(u\);Merma \(u\)$/)
     expect(lineas[2]).toContain('Ana')
     // Las columnas numéricas de la orden van vacías en la 2.ª fila: no se duplican al sumar.
     const [cab, f1, f2] = lineas

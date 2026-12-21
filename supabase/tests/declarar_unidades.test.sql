@@ -1,6 +1,6 @@
 -- Ejecutar: begin; + _fixtures.sql + este archivo (execute_sql no soporta \i).
 -- Qué se declara y en qué unidad (032): envasado/fraccionado en u; la fabricante que sale, L/kg.
-insert into _tap (l) select plan(11);
+insert into _tap (l) select plan(10);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop
     execute format('grant all on pg_temp.%I to public', r.relname);
@@ -21,26 +21,22 @@ insert into produccion.fabricaciones (id, tanque_id, producto_id, litros, estado
 insert into produccion.envasados (id, fabricacion_id, presentacion_id, cantidad) values
   ('00000000-0000-0000-0000-0000000004e5', '00000000-0000-0000-0000-0000000004b2', '00000000-0000-0000-0000-0000000000f1', 100);
 
--- 1. fabricación: la que se va declara L/kg; al finalizar no se declara
+-- 1. fabricación: la que se va no declara cantidad (064: deja un motivo); al finalizar tampoco
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 select produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000004b1', 'iniciar', '00000000-0000-0000-0000-0000000000e1');
 select produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000004b1', 'sumarse', '00000000-0000-0000-0000-0000000004e6');
 insert into _tap (l) select is(
   produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000004b1', 'salir', '00000000-0000-0000-0000-0000000004e6')->>'codigo',
-  'CANTIDAD_REQUERIDA', 'la fabricante que sale tiene que declarar cuánto fabricó');
-insert into _tap (l) select is(
-  produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000004b1', 'salir', '00000000-0000-0000-0000-0000000004e6', null,
-    '[{"empleado_id":"00000000-0000-0000-0000-0000000004e6","cantidad":120,"unidad":"u"}]')->>'codigo',
-  'CANTIDAD_REQUERIDA', 'una fabricación no se declara en unidades');
+  'MOTIVO_REQUERIDO', 'la fabricante que sale deja un motivo (064)');
 insert into _tap (l) select is(
   (produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000004b1', 'salir', '00000000-0000-0000-0000-0000000004e6', null,
-    '[{"empleado_id":"00000000-0000-0000-0000-0000000004e6","cantidad":120,"unidad":"L"}]')->>'ok')::boolean,
-  true, 'sale declarando 120 L');
+    '[{"empleado_id":"00000000-0000-0000-0000-0000000004e6","cantidad":120,"unidad":"L"}]', p_motivo => 'Otra tarea')->>'ok')::boolean,
+  true, 'sale con motivo (la cantidad que llegue se ignora)');
 insert into _tap (l) select is(
-  (select cantidad || ' ' || unidad from produccion.participaciones
+  (select coalesce(cantidad::text, 'sin cantidad') || ' / ' || motivo from produccion.participaciones
    where entidad_id = '00000000-0000-0000-0000-0000000004b1' and empleado_id = '00000000-0000-0000-0000-0000000004e6'),
-  '120 L', 'queda en su tramo');
+  'sin cantidad / Otra tarea', 'su tramo queda sin cantidad y con el motivo');
 insert into _tap (l) select is(
   (produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000004b1', 'finalizar', '00000000-0000-0000-0000-0000000000e1')->>'ok')::boolean,
   true, 'finalizar la fabricación no pide cantidades');

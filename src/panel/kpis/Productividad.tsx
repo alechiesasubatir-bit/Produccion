@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { normalizar } from '../../domain/historial'
 import {
+  horasMinutos,
   MINUTOS_CONFIABLES,
   MINUTOS_MINIMOS,
   nombreMes,
@@ -24,6 +25,8 @@ const flecha = (p: number) => (p > 5 ? '▲' : p < -5 ? '▼' : '=')
 
 const poca = (c: Celda | null) => !!c && c.minutos < MINUTOS_CONFIABLES
 const tasa = (c: Celda | null) => c?.porHora ?? null
+// Fabricación (064): tiempo por fabricación; lo demás, la tasa por hora.
+const textoCelda = (c: Celda) => (c.porProduccion != null ? horasMinutos(c.porProduccion) : num(c.porHora as number))
 
 /** `dudoso`: alguno de los dos meses tiene pocos datos; la flecha va en gris para no sacar conclusiones. */
 function Cambio({ pct, titulo, dudoso = false }: { pct: number | null; titulo: string; dudoso?: boolean }) {
@@ -42,9 +45,9 @@ function Valor({ c }: { c: Celda | null }) {
   return (
     <span
       className={`prod-valor${pocos ? ' prod-poca' : ''}`}
-      title={`${num(c.cantidad)} en ${horas(c.minutos)} h · ${c.tramos} ${c.tramos === 1 ? 'tramo' : 'tramos'}${pocos ? ' · pocos datos' : ''}`}
+      title={`${num(c.cantidad)}${c.porProduccion != null ? (c.cantidad === 1 ? ' fabricación' : ' fabricaciones') : ''} en ${horas(c.minutos)} h · ${c.tramos} ${c.tramos === 1 ? 'tramo' : 'tramos'}${pocos ? ' · pocos datos' : ''}`}
     >
-      {num(c.porHora)}
+      {textoCelda(c)}
     </span>
   )
 }
@@ -169,9 +172,10 @@ function Tendencia({ celdas, escala, equipo, nombre }: { celdas: (Celda | null)[
   const ultimo = celdas.reduce<number>((u, c, i) => (tasa(c) !== null ? i : u), -1)
   const valores = celdas.map(tasa).filter((v): v is number => v !== null)
   if (valores.length === 0) return <span className="prod-nada">—</span>
+  const textos = celdas.filter((c): c is Celda => tasa(c) !== null).map(textoCelda)
   return (
     <svg className="prod-tendencia" width={SP_ANCHO} height={SP_ALTO} viewBox={`0 0 ${SP_ANCHO} ${SP_ALTO}`} role="img">
-      <title>{`Tendencia de ${nombre}: ${valores.map(num).join(' → ')}`}</title>
+      <title>{`Tendencia de ${nombre}: ${textos.join(' → ')}`}</title>
       {equipo && trazos(equipo).map((p) => <polyline key={`e${p}`} points={p} className="prod-tendencia-equipo" />)}
       {trazos(celdas).map((p) => (
         <polyline key={p} points={p} className="prod-tendencia-linea" />
@@ -216,7 +220,7 @@ function Grupo({ g, meses }: { g: GrupoProductividad; meses: string[] }) {
           {g.titulo} <span className="prod-unidad">{g.unidad}</span>
         </h3>
         <span className="prod-grupo-equipo">
-          Equipo {nombreMes(meses[u])}: <b>{equipoUltimo === null ? '—' : `${num(equipoUltimo)} ${g.unidad}`}</b>
+          Equipo {nombreMes(meses[u])}: <b>{equipoUltimo === null ? '—' : `${textoCelda(g.equipo[u] as Celda)} ${g.unidad}`}</b>
           <Cambio pct={cambioEquipo} titulo={`Equipo contra ${nombreMes(meses[u - 1] ?? meses[u])}`} dudoso={poca(g.equipo[u]) || poca(g.equipo[u - 1] ?? null)} />
         </span>
       </header>
@@ -328,6 +332,8 @@ export function Productividad({ grupos, meses, cargando }: { grupos: GrupoProduc
             <summary>Cómo se calcula</summary>
             <p>
               Lo que declaró cada operaria por hora efectiva (sin pausas), en la misma producción. Envasado y etiquetado en unidades por hora.
+              Fabricación, por tiempo efectivo: cada fabricante, sus horas en cada fabricación; el equipo, lo que duró cada una (menos es
+              mejor: la flecha verde es tardar menos).
               Últimos {meses.length} meses hasta {nombreMes(meses[ultimo])}; la flecha compara con el mes anterior y «vs. equipo»
               con el promedio de todas en {nombreMes(meses[ultimo])}. En la tendencia, la línea punteada es el equipo; en «vs.
               equipo», la barra es la operaria y la marca vertical el equipo. No cuentan tramos de menos de {MINUTOS_MINIMOS} min;

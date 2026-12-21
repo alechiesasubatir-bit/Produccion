@@ -136,6 +136,14 @@ describe('OperariasOrden', () => {
     expect(screen.queryByText(/Total declarado/)).toBeNull()
   })
 
+  it('fabricación sin nada declarado: sin columna «Declaró al salir» y con el motivo de quien la dejó (064)', async () => {
+    m.filas = [part({ cantidad: null, motivo: 'Otra tarea' })]
+    await montar({ entidad: 'fabricacion', id: 'f1' })
+    expect(screen.queryByText('Declaró al salir')).toBeNull()
+    expect(screen.getByRole('columnheader', { name: 'Motivo' })).toBeTruthy()
+    expect(within(screen.getByRole('row', { name: /Laura Paz/ })).getByText('Otra tarea')).toBeTruthy()
+  })
+
   it('fabricación: columna «MP cargadas»', async () => {
     m.filas = [part({ cantidad: null })]
     m.mp = new Map([['E1', 4]])

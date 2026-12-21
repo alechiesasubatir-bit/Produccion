@@ -560,6 +560,31 @@ describe('Flujo', () => {
     expect(m.accionPanel.mock.calls).toEqual([[{ entidad: 'fabricacion', id: 'c3', accion: 'cancelar' }]])
   })
 
+  it('pausar una fabricación pide el motivo y lo manda (064)', async () => {
+    m.accionPanel.mockReset().mockResolvedValue({ ok: true, fabricacionCerrada: false })
+    m.filas = [fila({ estado: 'fabricando', corriendo: true })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    await abrir()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Pausar' })))
+    expect(m.accionPanel).not.toHaveBeenCalled()
+    const motivo = screen.getByRole('dialog', { name: '¿Por qué se pausa la fabricación?' })
+    fireEvent.click(within(motivo).getByRole('button', { name: 'Problema de equipo' }))
+    await act(async () => fireEvent.click(within(motivo).getByRole('button', { name: 'Confirmar' })))
+    expect(m.accionPanel).toHaveBeenCalledWith(expect.objectContaining({ entidad: 'fabricacion', accion: 'pausar', motivo: 'Problema de equipo' }))
+  })
+
+  it('cancelar el motivo no pausa (064)', async () => {
+    m.accionPanel.mockReset()
+    m.filas = [fila({ estado: 'fabricando', corriendo: true })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    await abrir()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Pausar' })))
+    const motivo = screen.getByRole('dialog', { name: '¿Por qué se pausa la fabricación?' })
+    fireEvent.click(within(motivo).getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('dialog', { name: '¿Por qué se pausa la fabricación?' })).toBeNull()
+    expect(m.accionPanel).not.toHaveBeenCalled()
+  })
+
   it('si la acción falla muestra el motivo y recarga', async () => {
     m.accionPanel.mockResolvedValue({ ok: false, codigo: 'TRANSICION_INVALIDA', texto: 'Esta tarea ya la pausó Laura Paz a las 10:15.' })
     m.recargar.mockClear()
@@ -567,6 +592,9 @@ describe('Flujo', () => {
     render(<MemoryRouter><Flujo /></MemoryRouter>)
     await abrir()
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Pausar' })))
+    const motivo = screen.getByRole('dialog', { name: '¿Por qué se pausa la fabricación?' })
+    fireEvent.click(within(motivo).getByRole('button', { name: 'Fin de turno' }))
+    await act(async () => fireEvent.click(within(motivo).getByRole('button', { name: 'Confirmar' })))
     expect(screen.getByRole('alert')).toHaveTextContent('Laura Paz a las 10:15')
     expect(m.recargar).toHaveBeenCalled()
   })

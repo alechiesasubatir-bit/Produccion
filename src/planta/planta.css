@@ -805,3 +805,24 @@
   display: block;
   margin: 0 0 20px auto;
 }
+
+/* Motivo de pausar o dejar una fabricación (064): rápidos en grilla y «Otro» para escribirlo. */
+.motivo-opciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.motivo-texto {
+  padding: 12px 16px;
+  border: 2px solid var(--tinta);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 22px;
+  resize: vertical;
+}
+
+.motivo-texto:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 2px;
+}

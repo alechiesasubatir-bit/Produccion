@@ -25,9 +25,9 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 select produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000005b1', 'iniciar', '00000000-0000-0000-0000-0000000000e1');
 insert into _tap (l) select is(
-  (produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000005b1', 'salir', '00000000-0000-0000-0000-0000000000e1', null,
-    '[{"empleado_id":"00000000-0000-0000-0000-0000000000e1","cantidad":300,"unidad":"L"}]')->>'ok')::boolean,
-  true, 'la última puede salir declarando lo que fabricó');
+  (produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000005b1', 'salir', '00000000-0000-0000-0000-0000000000e1',
+    p_motivo => 'Fin de turno')->>'ok')::boolean,
+  true, 'la última puede salir con un motivo (064)');
 insert into _tap (l) select is(
   (select estado from produccion.fabricaciones where id = '00000000-0000-0000-0000-0000000005b1'),
   'pausada', 'la fabricación queda pausada');
@@ -35,8 +35,8 @@ insert into _tap (l) select is(
   (select count(*)::int from produccion.participaciones where entidad_id = '00000000-0000-0000-0000-0000000005b1' and hasta is null),
   0, 'sin nadie');
 insert into _tap (l) select is(
-  (select datos->>'deja' from produccion.eventos where entidad_id = '00000000-0000-0000-0000-0000000005b1' and accion = 'pausar'),
-  'true', 'queda el evento pausar (el tiempo efectivo se corta ahí)');
+  (select (datos->>'deja') || '/' || (datos->>'motivo') from produccion.eventos where entidad_id = '00000000-0000-0000-0000-0000000005b1' and accion = 'pausar'),
+  'true/Fin de turno', 'queda el evento pausar con el motivo (el tiempo efectivo se corta ahí)');
 reset role;
 insert into _tap (l) select ok(
   (select texto like 'Fabricación de Lavandina-test T-TEST quedó sin terminar%' from produccion.alertas
