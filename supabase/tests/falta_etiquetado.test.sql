@@ -1,6 +1,6 @@
 -- Ejecutar: begin; + 062 + 063 + _fixtures.sql + este archivo (execute_sql no soporta \i).
 -- Alerta «Falta etiquetado» al finalizar la orden con el etiquetado pendiente (063).
-insert into _tap (l) select plan(11);
+insert into _tap (l) select plan(12);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop
     execute format('grant all on pg_temp.%I to public', r.relname);
@@ -75,6 +75,12 @@ update produccion.envasados set estado = 'pausado' where id = '00000000-0000-000
 update produccion.envasados set estado = 'finalizado' where id = '00000000-0000-0000-0000-0000000063e5';
 insert into _tap (l) select is((select count(*)::int from _al where entidad_id = '00000000-0000-0000-0000-0000000063e5'), 1,
   'finalizar de nuevo no duplica la alerta');
+-- 8. fraccionado sin producto del catálogo: el texto usa su descripción
+insert into produccion.fraccionados (id, tipo, producto_id, presentacion_id, cantidad, lote, descripcion, estado) values
+  ('00000000-0000-0000-0000-0000000063f2', 'otro', null, '00000000-0000-0000-0000-0000000000f1', 8, 'LF2', 'Polvo X', 'cola');
+update produccion.fraccionados set estado = 'finalizado', inicio = now() - interval '1 hour', fin = now() where id = '00000000-0000-0000-0000-0000000063f2';
+insert into _tap (l) select is((select texto from _al where entidad_id = '00000000-0000-0000-0000-0000000063f2'),
+  'Polvo X 5L-test (lote LF2): terminó y falta el etiquetado.', 'fraccionado sin producto: el texto usa la descripción');
 insert into _tap (l) select ok(position('falta_etiquetado' in pg_get_functiondef('produccion._push_alerta()'::regprocedure)) > 0,
   'el push conoce falta_etiquetado');
 

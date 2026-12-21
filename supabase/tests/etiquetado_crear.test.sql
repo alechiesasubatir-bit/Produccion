@@ -63,7 +63,8 @@ insert into _tap (l) select is((select estado || '|' || (fin is not null) from p
 insert into _tap (l) select is((select count(*)::int from produccion.eventos where entidad = 'etiquetado' and accion = 'cancelar'
   and entidad_id = (select id from produccion.etiquetados where origen_id = '00000000-0000-0000-0000-0000000055f1')), 1, 'queda el evento cancelar');
 update produccion.envasados set estado = 'cancelado', fin = now() where id = '00000000-0000-0000-0000-0000000055e2';
-insert into _tap (l) select is((select count(*)::int from produccion.etiquetados where estado = 'cancelado'), 2, 'cancelar el renglón sin etiqueta cancela también su etiquetado (062)');
+insert into _tap (l) select is((select count(*)::int from produccion.etiquetados where estado = 'cancelado'
+  and origen_id::text like '00000000-0000-0000-0000-000000005%'), 2, 'cancelar el renglón sin etiqueta cancela también su etiquetado (062)');
 insert into _tap (l) select has_trigger('produccion', 'envasados', 'etiquetado_sigue_orden', 'trigger de seguimiento en envasados');
 
 insert into _tap (l) select * from finish();

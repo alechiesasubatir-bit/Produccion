@@ -2,6 +2,7 @@
 --   La orden (envasado/fraccionado) se finaliza normal; si su etiquetado sigue en cola, activo o pausado, queda una
 --   alerta falta_etiquetado (entidad = la de la orden, entidad_id = la orden) hasta que el etiquetado se finaliza o
 --   se cancela, o la orden se borra. Una por orden (alertas_tipo_entidad_uk + on conflict).
+--   Las órdenes que ya estaban finalizadas al aplicar no reciben alerta (no se rellena hacia atrás).
 
 create function pg_temp._parche(p_fn text, p_def text, p_ancla text, p_nuevo text) returns text
 language plpgsql as $$
@@ -28,17 +29,18 @@ declare
   v_etq  text;
   v_lote text;
 begin
-  select coalesce(e.nombre, nullif(concat_ws(' ', p.nombre, pe.nombre), ''), 'La orden'), o.lote
+  select coalesce(e.nombre, nullif(concat_ws(' ', coalesce(p.nombre, o.descripcion), pe.nombre), ''), 'La orden'), o.lote
     into v_etq, v_lote
   from produccion.etiquetados t
   left join produccion.etiquetas e on e.id = t.etiqueta_id
   left join produccion.presentaciones pe on pe.id = t.presentacion_id
   left join lateral (
-    select coalesce(f.producto_id, v.granel_id) as producto_id, nullif(trim(coalesce(v.lote, f.lote)), '') as lote
+    select coalesce(f.producto_id, v.granel_id) as producto_id, nullif(trim(coalesce(v.lote, f.lote)), '') as lote,
+           null::text as descripcion
     from produccion.envasados v left join produccion.fabricaciones f on f.id = v.fabricacion_id
     where tg_argv[0] = 'envasado' and v.id = new.id
     union all
-    select x.producto_id, nullif(trim(x.lote), '')
+    select x.producto_id, nullif(trim(x.lote), ''), nullif(trim(x.descripcion), '')
     from produccion.fraccionados x
     where tg_argv[0] = 'fraccionado' and x.id = new.id
   ) o on true
