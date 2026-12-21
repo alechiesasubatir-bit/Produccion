@@ -27,6 +27,7 @@ const ETIQUETAS: Record<string, string> = {
   granel_excedido: 'No coincide con el granel',
   liberar: 'Falta firma de liberación',
   pallet: 'Pallet disponible',
+  falta_etiquetado: 'Falta etiquetado',
 }
 
 /** Etiqueta legible del tipo de alerta. */

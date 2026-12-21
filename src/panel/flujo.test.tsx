@@ -428,6 +428,20 @@ describe('Flujo', () => {
     expect(screen.queryByRole('dialog', { name: /^Detalle de / })).toBeNull()
   })
 
+  it('envasado terminado con el etiquetado pendiente dice «Falta etiquetado» (063)', () => {
+    m.filas = [envasadoTerminado()]
+    m.etiquetados = [etq({ estado: 'activo' })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(within(columna('Envasado')).getByRole('article')).toHaveTextContent('Falta etiquetado')
+  })
+
+  it('envasado en marcha con etiquetado en cola no dice «Falta etiquetado»', () => {
+    m.filas = [fila({ id: 'env1', entidad: 'envasado', estado: 'activo', fabricacion_id: 'F1', tanque_codigo: null, cantidad: 100, corriendo: true })]
+    m.etiquetados = [etq()]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(screen.queryByText('Falta etiquetado')).toBeNull()
+  })
+
   it('con el etiquetado terminado el envasado pasa a Terminadas hoy', () => {
     m.filas = [envasadoTerminado()]
     m.etiquetados = [etq({ estado: 'finalizado', hecho: 100 })]
@@ -435,6 +449,7 @@ describe('Flujo', () => {
     expect(within(columna('Envasado')).queryAllByRole('article')).toHaveLength(0)
     fireEvent.click(botonTerminadas())
     expect(within(columna('Terminadas hoy')).getAllByRole('article')).toHaveLength(1)
+    expect(screen.queryByText('Falta etiquetado')).toBeNull()
   })
 
   it('el botón Etiquetas muestra los pendientes y su cajón abre el detalle de la orden de origen', () => {

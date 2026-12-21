@@ -461,7 +461,7 @@ export type Database = {
       alertas: Tabla<
         {
           id: Uuid
-          tipo: 'exceso_9h' | 'desvio_estandar' | 'pausa_larga' | 'falta_envasado' | 'sin_operaria' | 'sin_control' | 'granel_excedido' | 'liberar' | 'pallet' | 'operaria_libre' | 'tanque_libre'
+          tipo: 'exceso_9h' | 'desvio_estandar' | 'pausa_larga' | 'falta_envasado' | 'sin_operaria' | 'sin_control' | 'granel_excedido' | 'liberar' | 'pallet' | 'operaria_libre' | 'tanque_libre' | 'falta_etiquetado'
           entidad: EntidadEvento | null
           entidad_id: Uuid | null
           texto: string

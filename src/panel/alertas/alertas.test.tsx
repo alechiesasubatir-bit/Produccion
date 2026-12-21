@@ -158,6 +158,16 @@ describe('Alertas: falta firma de liberación (037, 040)', () => {
   })
 })
 
+describe('Alertas: falta etiquetado (063)', () => {
+  it('«Ir a la orden» abre el envasado en el flujo', () => {
+    montarModo([alerta({ tipo: 'falta_etiquetado', entidad: 'envasado', entidad_id: 'V7' })], 'encargada', '/encargada')
+    expect(screen.getByText('Falta etiquetado')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a la orden' }))
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/encargada?orden=envasado:V7')
+    expect(screen.getByTestId('ubicacion')).not.toHaveTextContent('liberar')
+  })
+})
+
 describe('Alertas: pallet disponible (039)', () => {
   it('«Ver pallets» abre la orden en el flujo', () => {
     montarModo([alerta({ tipo: 'pallet', entidad: 'envasado', entidad_id: 'V9' })], 'encargada', '/encargada')
