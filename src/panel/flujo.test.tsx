@@ -937,6 +937,34 @@ describe('Flujo por lote: arreglos de la revisión', () => {
     ),
   ]
 
+  const etqDe = (origen: string, estado = 'activo') => ({
+    id: `q-${origen}`, estado, origen_entidad: 'envasado', origen_id: origen, etiqueta: 'Pino · 1 L', producto: 'Pino', color: null,
+    presentacion: '1 L', lote: '200', cantidad: 10, hecho: 0, inicio: null, fin: null, created_at: '2026-12-18T09:00:00Z',
+    min_efectivos: null, corriendo: false, operarias: [], asignadas: [], participaciones: [],
+  })
+
+  it('la tarjeta del lote marca «Falta etiquetado» en el envasado terminado sin etiquetar (063)', () => {
+    m.filas = lote(['finalizado', 'cola'])
+    m.etiquetados = [etqDe('VR0'), etqDe('VR1', 'cola')]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const t = screen.getByRole('article', { name: 'Lote 200 · Pino' })
+    const items = within(t).getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('Falta etiquetado')
+    expect(items[1]).not.toHaveTextContent('Falta etiquetado')
+    m.etiquetados = []
+  })
+
+  it('el tanque marca «Falta etiquetado» en su envasado terminado sin etiquetar (063)', () => {
+    m.filas = lote(['finalizado', 'activo'], 'para_envasar')
+    m.etiquetados = [etqDe('VR0'), etqDe('VR1', 'cola')]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const tanque = within(columna('Envasado')).getByRole('article')
+    const conAviso = within(tanque).getAllByRole('listitem').filter((li) => li.textContent?.includes('Falta etiquetado'))
+    expect(conAviso).toHaveLength(1)
+    expect(conAviso[0]).toHaveTextContent('Pino x 1 L')
+    m.etiquetados = []
+  })
+
   it('«Últimas terminadas» cuenta cada orden terminada, aunque vayan juntas en una tarjeta', () => {
     m.filas = lote(['finalizado', 'finalizado', 'finalizado'], 'para_envasar')
     render(<MemoryRouter><Flujo /></MemoryRouter>)

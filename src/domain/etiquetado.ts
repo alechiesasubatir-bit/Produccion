@@ -18,6 +18,10 @@ export function porOrigen(lista: Etiquetado[]): Map<string, Etiquetado[]> {
 
 export const pendiente = (e: Etiquetado): boolean => e.estado === 'cola' || e.estado === 'activo' || e.estado === 'pausado'
 
+/** La orden terminó y su etiquetado no (063): «Falta etiquetado». */
+export const faltaEtiquetado = (orden: { entidad: string; id: string; estado: string }, etiquetados: Etiquetado[]): boolean =>
+  orden.estado === 'finalizado' && etiquetados.some((e) => e.origen_entidad === orden.entidad && e.origen_id === orden.id && pendiente(e))
+
 /** Suma de lo hecho y lo pedido; las canceladas no cuentan. */
 export function progreso(lista: Etiquetado[]): { hecho: number; total: number } {
   let hecho = 0

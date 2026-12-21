@@ -9,6 +9,7 @@ import { tituloTarea } from '../domain/tareas'
 import { unidadDeProducto } from '../domain/unidades'
 import { BotonPallet } from '../ui/BotonPallet'
 import { Chip } from '../ui/Chip'
+import { faltaEtiquetado, type Etiquetado } from '../domain/etiquetado'
 import { Tanque } from '../ui/Tanque'
 import { DetalleFlujo } from './DetalleFlujo'
 import { nombresOperarias } from './flujoMini'
@@ -42,6 +43,7 @@ export function TarjetaTanque({
   pendientes = [],
   onBorrarExcedidos,
   palletUnidades = 0,
+  etiquetados = [],
 }: {
   fila: FilaFlujo
   /** Envasados de esta fabricación (sin los cancelados). */
@@ -64,6 +66,8 @@ export function TarjetaTanque({
   onBorrarExcedidos?: () => void
   /** Unidades en pallets pendientes de sus envasados (039). */
   palletUnidades?: number
+  /** Etiquetados de sus envasados: «Falta etiquetado» en el que terminó sin etiquetar (063). */
+  etiquetados?: Etiquetado[]
 }) {
   const [abierto, setAbierto] = useState<string | null>(abrirAlMontar)
   const disparador = useRef<HTMLButtonElement>(null)
@@ -105,6 +109,7 @@ export function TarjetaTanque({
       <>
         <span className="tt-env-nombre">{tituloTarea(e)}</span>
         <Chip estado={e.estado} clave={`envasado-${e.id}`} />
+        {faltaEtiquetado(e, etiquetados) && <span className="tf-falta-etq">Falta etiquetado</span>}
         {quienes.length > 0 && <span className="tt-env-quien">{quienes.join(' · ')}</span>}
       </>
     )

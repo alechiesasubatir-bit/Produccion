@@ -254,6 +254,7 @@ export function Flujo() {
         key={`tanque-${f.id}`}
         fila={f}
         envasados={suyos}
+        etiquetados={suyos.flatMap((m) => etiquetadosDe.get(claveOrigen({ origen_entidad: m.entidad, origen_id: m.id })) ?? [])}
         nombres={nombres}
         habilitado={flujo.conectado}
         cargadoEn={cargadoEn}

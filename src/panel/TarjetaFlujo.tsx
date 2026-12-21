@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Accion } from '../domain/acciones'
 import type { ExcesoGranel } from '../domain/alertas'
-import { pendiente, type Etiquetado } from '../domain/etiquetado'
+import { faltaEtiquetado as falta, type Etiquetado } from '../domain/etiquetado'
 import type { FilaFlujo } from '../domain/flujo'
 import { tituloTarea } from '../domain/tareas'
 import { modoDemo } from '../lib/modoDemo'
@@ -121,7 +121,7 @@ export function TarjetaFlujo({
   const etapas = etapasDe(fila.entidad, fila.estado)
   const enControl = fila.entidad === 'fabricacion' && fila.estado === 'en_control'
   // Terminó la orden pero no su etiquetado (063): la tarjeta sigue en la línea y lo dice.
-  const faltaEtiquetado = fila.estado === 'finalizado' && etiquetados.some(pendiente)
+  const faltaEtiquetado = falta(fila, etiquetados)
   const sinTanque = fila.entidad === 'fabricacion' && !fila.tanque_codigo
   // En cola el administrador le pone, cambia o saca el tanque (029).
   const tanqueAsignable = fila.entidad === 'fabricacion' && fila.estado === 'cola'
