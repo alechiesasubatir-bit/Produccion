@@ -60,12 +60,12 @@ insert into _tap (l) select is(
   coalesce((select codigo from produccion.productos where id = '00000000-0000-0000-0000-0000000000d2'), 'null'),
   'true/FTEST8/null', 'código ya usado por otro producto: ok y no cambia nada');
 
--- 7. tanque con fabricación abierta
+-- 7. tanque con otra fabricación en cola: desde la 061 la cola comparte tanque
 insert into _tap (l) select is(
   produccion.crear_fabricacion_formula(
     '{"tanque_id":"00000000-0000-0000-0000-0000000000c1","producto_id":"00000000-0000-0000-0000-0000000000d1",
-      "litros":500,"lote":"TEST-17704"}', '[]')->>'codigo',
-  'TANQUE_OCUPADO', 'tanque ocupado');
+      "litros":500,"lote":"TEST-17704"}', '[]')->>'ok',
+  'true', 'tanque con otra en cola: se crea igual (061)');
 
 -- el panel inicia la orden 1 (queda con la operaria de la fórmula, E1)
 select produccion.accion('fabricacion', current_setting('t.f1')::uuid, 'iniciar', '00000000-0000-0000-0000-0000000000e1');

@@ -10,7 +10,7 @@ end $$;
 insert into produccion.tanques (id, codigo, capacidad_l, orden) values
   ('00000000-0000-0000-0000-0000000000c2', 'T-TEST2', 500, 2),
   ('00000000-0000-0000-0000-0000000000c3', 'T-TEST3', 3000, 3);
--- T-TEST ocupado por otra fabricación en cola
+-- T-TEST con otra fabricación en cola (desde la 061 no lo ocupa)
 insert into produccion.fabricaciones (id, tanque_id, producto_id, litros) values
   ('00000000-0000-0000-0000-0000000000b8', '00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-0000000000d1', 800);
 
@@ -64,8 +64,8 @@ insert into _tap (l) select is(
   produccion.asignar_tanque('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000c2')->>'codigo',
   'CAPACIDAD_EXCEDIDA', '1000 L no entran en un tanque de 500 L');
 insert into _tap (l) select is(
-  produccion.asignar_tanque('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000c1')->>'codigo',
-  'TANQUE_OCUPADO', 'un tanque con otra orden abierta: TANQUE_OCUPADO');
+  (produccion.asignar_tanque('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000c1')->>'ok')::boolean,
+  true, 'un tanque con otra en cola también se asigna (061: la cola comparte tanque)');
 insert into _tap (l) select is(
   produccion.asignar_tanque('00000000-0000-0000-0000-0000000000b9', '00000000-0000-0000-0000-0000000000c3')->>'codigo',
   'NO_ENCONTRADO', 'fabricación inexistente: NO_ENCONTRADO');
@@ -76,16 +76,16 @@ insert into _tap (l) select is(
   (select tanque_codigo from produccion.v_flujo where id = '00000000-0000-0000-0000-0000000000b1'),
   'T-TEST3', 'v_flujo ya muestra el tanque');
 insert into _tap (l) select is(
-  (produccion.asignar_tanque('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000c3')->>'codigo'),
-  'TANQUE_OCUPADO', 'el mismo tanque no se asigna a dos fabricaciones en cola');
+  (produccion.asignar_tanque('00000000-0000-0000-0000-0000000000b2', '00000000-0000-0000-0000-0000000000c3')->>'ok')::boolean,
+  true, 'dos fabricaciones en cola comparten el tanque (061)');
 reset role;
 insert into _tap (l) select is(
   (select datos->'tanque'->>'despues' from produccion.eventos
-   where entidad_id = '00000000-0000-0000-0000-0000000000b1' and accion = 'editar' order by at desc limit 1),
+   where entidad_id = '00000000-0000-0000-0000-0000000000b1' and accion = 'editar' and datos->'tanque'->>'antes' = 'T-TEST'),
   'T-TEST3', 'evento editar con el código del tanque asignado');
 insert into _tap (l) select is(
   (select count(*)::int from produccion.eventos where entidad_id = '00000000-0000-0000-0000-0000000000b1' and accion = 'editar'),
-  1, 'un solo evento por asignación (el trigger genérico no duplica)');
+  2, 'un evento por asignación (T-TEST y T-TEST3; el trigger genérico no duplica)');
 
 -- 4. con tanque, la tablet la ve; sacarle el tanque la vuelve a ocultar
 set local role authenticated;
