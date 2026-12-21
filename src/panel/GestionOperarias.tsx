@@ -163,6 +163,12 @@ export function useGestionOperarias({
       const r = await asignarEnEspera({ entidad: orden.entidad, id: orden.id, empleados: ids, ...(registra && { registra }) })
       return terminar(r.ok ? { ok: true, enEspera: ids.map((id) => nombres.get(id) ?? 'la operaria') } : r)
     }
+    if (p.que === 'asignar' && orden.estado === 'cola' && orden.entidad !== 'etiquetado' && permitirEspera && !modoDemo) {
+      // En cola, «Asignar operarias» solo las asigna: la orden arranca después con «Iniciar» (iniciar con las
+      // asignadas). El «Iniciar» del etiquetado también pasa por 'asignar' y sí arranca.
+      const r = await asignarEnEspera({ entidad: orden.entidad, id: orden.id, empleados: ids, ...(registra && { registra }) })
+      return terminar(r.ok ? { ok: true, enEspera: ids.map((id) => nombres.get(id) ?? 'la operaria') } : r)
+    }
     const ocupadas = new Set(p.ocupadas ? p.candidatas.filter((c) => c.ocupadaEn).map((c) => c.empleado_id) : [])
     terminar(await asignar({ ...orden, esperando: asignadas.map((x) => x.empleado_id) }, ids, nombres, registra, ocupadas))
   }

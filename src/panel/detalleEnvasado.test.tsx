@@ -242,7 +242,7 @@ describe.each([
     expect(screen.queryByRole('button', { name: 'Iniciar' })).not.toBeInTheDocument()
   })
 
-  it('asignar: el diálogo marca las ocupadas y al confirmar inicia con la primera y suma a la otra', async () => {
+  it('asignar en cola: el diálogo marca las ocupadas y al confirmar solo las asigna (no inicia)', async () => {
     montar(fila(), modo)
     await clic('Asignar operarias')
     const d = dialogo('Asignar operarias')
@@ -251,11 +251,8 @@ describe.each([
     fireEvent.click(within(d).getByRole('checkbox', { name: /Laura Paz/ }))
     fireEvent.click(within(d).getByRole('checkbox', { name: /Ana Rey/ }))
     await clic('Confirmar', d)
-    expect(m.asignarEnEspera).not.toHaveBeenCalled()
-    expect(m.accionPorOperaria.mock.calls.map(([p]) => p)).toEqual([
-      { entidad: 'envasado', id: 'v1', accion: 'iniciar', empleadoId: 'e2', ...extra },
-      { entidad: 'envasado', id: 'v1', accion: 'sumarse', empleadoId: 'e6', ...extra },
-    ])
+    expect(m.accionPorOperaria).not.toHaveBeenCalled()
+    expect(m.asignarEnEspera).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', empleados: ['e2', 'e6'], ...extra })
     expect(onCambio).toHaveBeenCalled()
     expect(screen.queryByRole('dialog', { name: 'Asignar operarias' })).not.toBeInTheDocument()
   })
@@ -264,11 +261,10 @@ describe.each([
     m.accionPorOperaria
       .mockResolvedValueOnce(OK)
       .mockResolvedValueOnce({ ok: false, codigo: 'OPERARIA_OCUPADA', texto: 'Ya estás envasando Lavandina 5 L.', detalle: 'Lavandina 5 L' })
-    montar(fila(), modo)
-    await clic('Asignar operarias')
-    const d = dialogo('Asignar operarias')
-    fireEvent.click(within(d).getByRole('checkbox', { name: /Laura Paz/ }))
-    fireEvent.click(within(d).getByRole('checkbox', { name: /Ana Rey/ }))
+    // arranca con «Iniciar» (las asignadas): la primera inicia y la otra se suma
+    montar(fila({ asignadas: [{ empleado_id: 'e2', nombre: 'Laura Paz', ocupada_en: null }, { empleado_id: 'e6', nombre: 'Ana Rey', ocupada_en: null }] }), modo)
+    await clic('Iniciar')
+    const d = dialogo('Iniciar con las asignadas')
     await clic('Confirmar', d)
     expect(screen.getByRole('alert')).toHaveTextContent('No pude sumar a Ana Rey: ya está en Lavandina 5 L.')
     expect(onCambio).toHaveBeenCalled()
@@ -276,11 +272,9 @@ describe.each([
 
   it('PAUSA_GENERAL muestra el texto con la hora', async () => {
     m.accionPorOperaria.mockResolvedValue({ ok: false, codigo: 'PAUSA_GENERAL', texto: 'La planta está en pausa general desde las 16:30. La encargada la levanta con Arranque.' })
-    montar(fila(), modo)
-    await clic('Asignar operarias')
-    const d = dialogo('Asignar operarias')
-    fireEvent.click(within(d).getByRole('checkbox', { name: /Laura Paz/ }))
-    await clic('Confirmar', d)
+    montar(fila({ asignadas: [{ empleado_id: 'e2', nombre: 'Laura Paz', ocupada_en: null }] }), modo)
+    await clic('Iniciar')
+    await clic('Confirmar', dialogo('Iniciar con las asignadas'))
     expect(screen.getByRole('alert')).toHaveTextContent('desde las 16:30')
   })
 
@@ -419,7 +413,7 @@ describe('detalle de envasado: pausar y reanudar', () => {
 })
 
 describe('detalle de fraccionado', () => {
-  it('en cola también asigna operarias', async () => {
+  it('en cola también asigna operarias (sin iniciar)', async () => {
     m.cargarCandidatas.mockReset().mockResolvedValue([{ empleado_id: 'e2', nombre: 'Laura Paz', ocupadaEn: null }])
     m.accionPorOperaria.mockReset().mockResolvedValue(OK)
     montar(fila({ entidad: 'fraccionado', id: 'x1', fabricacion_id: null, descripcion: 'Pulidor 500 g' }), encargada())
@@ -427,6 +421,7 @@ describe('detalle de fraccionado', () => {
     const d = dialogo('Asignar operarias')
     fireEvent.click(within(d).getByRole('checkbox', { name: /Laura Paz/ }))
     await clic('Confirmar', d)
-    expect(m.accionPorOperaria).toHaveBeenCalledWith({ entidad: 'fraccionado', id: 'x1', accion: 'iniciar', empleadoId: 'e2', registra: 'E1' })
+    expect(m.accionPorOperaria).not.toHaveBeenCalled()
+    expect(m.asignarEnEspera).toHaveBeenCalledWith({ entidad: 'fraccionado', id: 'x1', empleados: ['e2'], registra: 'E1' })
   })
 })
