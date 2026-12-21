@@ -1,25 +1,54 @@
-/* ---------- Etiquetas (Flujo): botón en la barra y cajón que se despliega desde la derecha ---------- */
+/* ---------- Etiquetado (Flujo): botón en la barra y cajón que se despliega desde la derecha ---------- */
 
+/* Violeta propio: ningún estado del flujo lo usa, así el botón se distingue de un vistazo. */
 .etq-boton {
+  --etq: var(--espectro-violeta);
   appearance: none;
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border: 1px solid var(--linea-2);
+  border: 1px solid color-mix(in srgb, var(--etq) 45%, var(--linea-2));
   border-radius: var(--radio);
-  background: var(--tarjeta);
-  color: var(--tinta);
+  background: color-mix(in srgb, var(--etq) 10%, var(--tarjeta));
+  color: color-mix(in srgb, var(--etq) 75%, var(--tinta));
   font: inherit;
   font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s var(--ease);
 }
 
 .etq-boton:hover,
 .etq-boton.abierto {
-  background: color-mix(in srgb, var(--etapa-terminada-fondo) 50%, var(--tarjeta));
+  background: color-mix(in srgb, var(--etq) 20%, var(--tarjeta));
+}
+
+/* Mientras alguien etiqueta, un halo que late (además de la etiqueta que se balancea más fuerte). */
+.etq-boton.en-curso::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--etq) 45%, transparent);
+  animation: etq-latido 1.8s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes etq-latido {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--etq) 45%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--etq) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .etq-boton.en-curso::after {
+    animation: none;
+  }
 }
 
 .etq-boton:focus-visible {
@@ -28,7 +57,7 @@
 }
 
 .etq-boton.en-curso .etq-icono {
-  color: var(--etapa-terminada-tinta);
+  color: var(--etq);
 }
 
 .etq-globo {
@@ -38,8 +67,8 @@
   height: 20px;
   padding: 0 5px;
   border-radius: 10px;
-  background: var(--etapa-terminada-fondo);
-  color: var(--etapa-terminada-tinta);
+  background: var(--etq);
+  color: var(--tarjeta);
   font-family: var(--mono);
   font-size: 12px;
   font-weight: 600;

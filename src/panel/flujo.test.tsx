@@ -408,6 +408,14 @@ describe('Flujo', () => {
   const envasadoTerminado = () =>
     fila({ id: 'env1', entidad: 'envasado', estado: 'finalizado', fabricacion_id: 'F1', tanque_codigo: null, cantidad: 100, fin: '2026-12-18T11:00:00Z' })
 
+  it('el botón de la barra se llama «Etiquetado»', () => {
+    m.filas = []
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const boton = screen.getByRole('button', { name: /^Etiquetado: 0 pendientes/ })
+    expect(boton).toHaveTextContent('Etiquetado')
+    expect(boton).not.toHaveTextContent('Etiquetas')
+  })
+
   it('escucha los etiquetados (y sus participaciones y asignaciones)', () => {
     m.filas = []
     render(<MemoryRouter><Flujo /></MemoryRouter>)
@@ -456,9 +464,9 @@ describe('Flujo', () => {
     m.filas = [envasadoTerminado()]
     m.etiquetados = [etq()]
     render(<MemoryRouter><Flujo /></MemoryRouter>)
-    const boton = screen.getByRole('button', { name: /^Etiquetas: 1 pendiente/ })
+    const boton = screen.getByRole('button', { name: /^Etiquetado: 1 pendiente/ })
     fireEvent.click(boton)
-    const cajon = screen.getByRole('region', { name: 'Etiquetas: Pendientes' })
+    const cajon = screen.getByRole('region', { name: 'Etiquetado: Pendientes' })
     fireEvent.click(within(cajon).getByRole('button', { name: /Lavandina/ }))
     expect(screen.getByRole('dialog', { name: /^Detalle de / })).toBeInTheDocument()
   })
@@ -469,9 +477,9 @@ describe('Flujo', () => {
     render(<MemoryRouter><Flujo /></MemoryRouter>)
     fireEvent.click(botonTerminadas())
     expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'true')
-    fireEvent.click(screen.getByRole('button', { name: /^Etiquetas: 1 pendiente/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Etiquetado: 1 pendiente/ }))
     expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetas: Pendientes' })).getByRole('button', { name: /Lavandina/ }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetado: Pendientes' })).getByRole('button', { name: /Lavandina/ }))
     const dialogo = await screen.findByRole('dialog', { name: /^Detalle de / })
     expect(within(dialogo).getByRole('button', { name: 'Editar' })).toBeInTheDocument()
   })
@@ -480,8 +488,8 @@ describe('Flujo', () => {
     m.filas = []
     m.etiquetados = [etq({ estado: 'activo', corriendo: true, operarias: [{ empleado_id: 'E1', nombre: 'Laura Paz', desde: '2026-12-18T09:00:00Z' }] })]
     render(<MemoryRouter><Flujo /></MemoryRouter>)
-    fireEvent.click(screen.getByRole('button', { name: /^Etiquetas: 0 pendientes/ }))
-    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetas: En curso' })).getByRole('button', { name: /Lavandina/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Etiquetado: 0 pendientes/ }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetado: En curso' })).getByRole('button', { name: /Lavandina/ }))
     const d = screen.getByRole('dialog', { name: 'Etiquetado de Lavandina' })
     expect(within(d).getByRole('button', { name: 'Pausar' })).toBeInTheDocument()
     expect(within(d).getByRole('button', { name: 'Terminar' })).toBeInTheDocument()
@@ -494,8 +502,8 @@ describe('Flujo', () => {
     m.filas = [fila({ id: 'env1', entidad: 'envasado', estado: 'cola', fabricacion_id: null, tanque_codigo: null, cantidad: 100 })]
     m.etiquetados = [etq()]
     render(<MemoryRouter><Flujo /></MemoryRouter>)
-    fireEvent.click(screen.getByRole('button', { name: /^Etiquetas: 1 pendiente/ }))
-    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetas: Pendientes' })).getByRole('button', { name: /Lavandina/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Etiquetado: 1 pendiente/ }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetado: Pendientes' })).getByRole('button', { name: /Lavandina/ }))
     expect(screen.getByRole('dialog', { name: 'Etiquetado de Lavandina' })).toBeInTheDocument()
   })
 

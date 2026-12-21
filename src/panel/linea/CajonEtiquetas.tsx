@@ -5,7 +5,7 @@ import { duracionMin, horaMontevideo } from '../../lib/hora'
 
 export type ResumenEtiquetas = ReturnType<typeof resumenEtiquetas>
 
-/** Etiqueta que se balancea mientras hay etiquetado en curso; globo con los pendientes. */
+/** Botón «Etiquetado»: la etiqueta se balancea siempre (más fuerte con etiquetado en curso); globo con los pendientes. */
 export function BotonEtiquetas({
   pendientes,
   enCurso,
@@ -18,12 +18,12 @@ export function BotonEtiquetas({
   onAlternar: () => void
 }) {
   const quieto = useReducedMotion()
-  const mueve = enCurso && !quieto
+  const mueve = !quieto
   return (
     <button
       type="button"
       className={`etq-boton${abierto ? ' abierto' : ''}${enCurso ? ' en-curso' : ''}`}
-      aria-label={`Etiquetas: ${pendientes} ${pendientes === 1 ? 'pendiente' : 'pendientes'}${enCurso ? ', etiquetando ahora' : ''}`}
+      aria-label={`Etiquetado: ${pendientes} ${pendientes === 1 ? 'pendiente' : 'pendientes'}${enCurso ? ', etiquetando ahora' : ''}`}
       aria-expanded={abierto}
       aria-controls="cajon-etiquetas"
       onClick={onAlternar}
@@ -35,13 +35,13 @@ export function BotonEtiquetas({
         height="22"
         aria-hidden="true"
         style={{ originX: '50%', originY: '10%' }}
-        animate={mueve ? { rotate: [-10, 10, -10] } : { rotate: 0 }}
-        transition={mueve ? { duration: 2.2, repeat: Infinity, ease: 'easeInOut' } : { duration: 0 }}
+        animate={mueve ? { rotate: enCurso ? [-14, 14, -14] : [-6, 6, -6] } : { rotate: 0 }}
+        transition={mueve ? { duration: enCurso ? 1.4 : 2.8, repeat: Infinity, ease: 'easeInOut' } : { duration: 0 }}
       >
         <path d="M3 12.5V4a1 1 0 0 1 1-1h8.5a1 1 0 0 1 .7.3l7.5 7.5a1 1 0 0 1 0 1.4l-7.9 7.9a1 1 0 0 1-1.4 0l-7.5-7.5a1 1 0 0 1-.3-.7Z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
         <circle cx="7.5" cy="7.5" r="1.4" fill="currentColor" />
       </motion.svg>
-      <span className="etq-texto">Etiquetas</span>
+      <span className="etq-texto">Etiquetado</span>
       {pendientes > 0 && <span className="etq-globo">{pendientes}</span>}
     </button>
   )
@@ -69,7 +69,7 @@ function Fila({ e, onAbrir, children }: { e: Etiquetado; onAbrir: () => void; ch
 
 function Bloque({ titulo, cantidad, vacio, children }: { titulo: string; cantidad: number; vacio: string; children: ReactNode }) {
   return (
-    <section className="etq-bloque" aria-label={`Etiquetas: ${titulo}`}>
+    <section className="etq-bloque" aria-label={`Etiquetado: ${titulo}`}>
       <h3>
         {titulo} <span className="etq-n">{cantidad}</span>
       </h3>
@@ -109,9 +109,9 @@ export function CajonEtiquetas({
   const abrir = (e: Etiquetado) => () => onAbrir(e)
   const { enCurso, pendientes, terminadasHoy } = resumen
   return (
-    <aside id="cajon-etiquetas" className={`cajon-etq${abierta ? ' abierta' : ''}`} aria-label="Etiquetas" inert={!abierta}>
+    <aside id="cajon-etiquetas" className={`cajon-etq${abierta ? ' abierta' : ''}`} aria-label="Etiquetado" inert={!abierta}>
       <header className="etq-cabecera">
-        <h2>Etiquetas</h2>
+        <h2>Etiquetado</h2>
         <span className="etq-dato">{pendientes.length} en cola</span>
       </header>
       <div className="etq-cuerpo">
