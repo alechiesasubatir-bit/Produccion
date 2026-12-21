@@ -62,7 +62,8 @@ const TEXTOS: Record<CodigoError, (detalle: string | null) => string> = {
   OPERARIA_OCUPADA: (d) => (d ? `Ya estás envasando ${d}.` : 'Ya estás en otro envasado.'),
   TANQUE_NO_LISTO: () => 'El tanque todavía no está listo para envasar.',
   NO_ENCONTRADO: () => 'La tarea ya no existe.',
-  TANQUE_OCUPADO: () => 'Ese tanque ya tiene una orden abierta.',
+  // detalle de accion(iniciar) y verificar_tanque_limpio (061): el código del tanque
+  TANQUE_OCUPADO: (d) => (d ? `El tanque ${d} todavía está ocupado.` : 'Ese tanque ya tiene una orden abierta.'),
   OPERARIA_DUPLICADA: () => 'Esa persona ya es operaria.',
   NO_PROPIO_ROL: () => 'No podés cambiar tu propio rol.',
   PIN_INVALIDO: () => 'El PIN son 4 dígitos.',

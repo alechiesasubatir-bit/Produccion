@@ -102,7 +102,7 @@ function fila(over: Partial<FilaFlujo> = {}): FilaFlujo {
     control_rechazo: null,
     lote_doc: null,
     granel_id: null,
-    origen: null, peso_presentacion: null, orden_cola: null, prioritaria: false, vencimiento: null, asignadas: [],
+    origen: null, peso_presentacion: null, orden_cola: null, prioritaria: false, tanque_ocupado: false, vencimiento: null, asignadas: [],
     tanque_codigo: 'T-01',
     presentacion: null,
     cantidad: null,
@@ -184,7 +184,7 @@ describe('Flujo', () => {
     expect(m.recargar).toHaveBeenCalled()
   })
 
-  it('fabricación en cola sin tanque: «Sin tanque», sin Iniciar, y Asignar tanque elige uno libre que alcance', async () => {
+  it('fabricación en cola sin tanque: «Sin tanque», sin Iniciar, y Asignar tanque elige uno que alcance (aunque esté ocupado)', async () => {
     m.asignarTanque.mockReset().mockResolvedValue({ ok: true })
     m.recargar.mockReset()
     m.filas = [fila({ estado: 'cola', tanque_codigo: null, litros: 1000 })]
@@ -196,8 +196,8 @@ describe('Flujo', () => {
     expect(within(detalle).getByText(/Asignale un tanque/)).toBeInTheDocument()
     await act(async () => fireEvent.click(within(detalle).getByRole('button', { name: 'Asignar tanque' })))
     const dialogo = screen.getByRole('dialog', { name: 'Asignar tanque' })
-    // el ocupado y el chico aparecen deshabilitados, con el motivo
-    expect(within(dialogo).getByRole('radio', { name: /T-01.*ocupado/ })).toBeDisabled()
+    // el ocupado se elige igual (la orden espera en cola, 061) y se marca; el chico, deshabilitado con el motivo
+    expect(within(dialogo).getByRole('radio', { name: /T-01.*ocupado/ })).toBeEnabled()
     expect(within(dialogo).getByRole('radio', { name: /T-09.*no entra/ })).toBeDisabled()
     fireEvent.click(within(dialogo).getByRole('radio', { name: /T-04/ }))
     await act(async () => fireEvent.click(within(dialogo).getByRole('button', { name: 'Asignar T-04' })))
@@ -218,6 +218,21 @@ describe('Flujo', () => {
     await act(async () => fireEvent.click(within(dialogo).getByRole('button', { name: 'Dejar sin tanque' })))
     expect(m.asignarTanque).toHaveBeenCalledWith((m.filas[0] as FilaFlujo).id, null)
     expect(within(dialogo).getByRole('alert')).toHaveTextContent('Ese tanque ya tiene una orden abierta.')
+  })
+
+  it('en cola con el tanque ocupado: la tarjeta y el detalle lo dicen (061)', async () => {
+    m.filas = [fila({ estado: 'cola', tanque_codigo: 'T-02', tanque_ocupado: true })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const tarjeta = screen.getByRole('article', { name: /Lavandina/ })
+    expect(within(tarjeta).getByText('Tanque T-02 ocupado')).toBeInTheDocument()
+    const detalle = await abrir(tarjeta)
+    expect(within(detalle).getByText(/Tanque T-02 ocupado: se inicia cuando se libere/)).toBeInTheDocument()
+  })
+
+  it('en cola con el tanque libre no dice nada de más', () => {
+    m.filas = [fila({ estado: 'cola', tanque_codigo: 'T-02', tanque_ocupado: false })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(screen.queryByText(/ocupado/)).toBeNull()
   })
 
   it('una fabricación ya iniciada no ofrece cambiar el tanque', async () => {

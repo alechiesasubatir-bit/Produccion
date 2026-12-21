@@ -174,7 +174,9 @@ export function TarjetaTarea({
       <div className="tarea-info">
         <span className="tarea-titulo">{tituloTarea(tarea)}</span>
         <span className="tarea-meta">
-          {tarea.tanque_codigo && <span className="tarea-tanque">{tarea.tanque_codigo}</span>}
+          {tarea.tanque_codigo && !tarea.tanque_ocupado && <span className="tarea-tanque">{tarea.tanque_codigo}</span>}
+          {/* en cola con su tanque todavía ocupado (061): se toma cuando se libere */}
+          {tarea.tanque_codigo && tarea.tanque_ocupado && <span className="tarea-tanque-ocupado">Tanque {tarea.tanque_codigo} ocupado</span>}
           <Chip estado={tarea.entidad === 'fraccionado' && tarea.estado === 'activo' ? 'fraccionado' : tarea.estado} clave={clave} />
           <ChipPrioridad fila={tarea} />
           {tarea.lote && <span className="tarea-lote">Lote {tarea.lote}</span>}

@@ -63,3 +63,13 @@ const ESTADOS_OLA_PAUSADA: ReadonlySet<EstadoTanque> = new Set(['pausada', 'env_
 export function olaPausada(estado: EstadoTanque): boolean {
   return ESTADOS_OLA_PAUSADA.has(estado)
 }
+
+/**
+ * Ocupado de verdad (061): con una fabricación en marcha, en control o para envasar. Un tanque en 'cola'
+ * solo tiene órdenes esperando: está libre. Una orden en cola igual puede ir a un tanque ocupado.
+ */
+export const tanqueOcupado = (estado: string): boolean => estado !== 'libre' && estado !== 'cola'
+
+/** Texto de la opción del selector de tanque: «T-03 · 2000 L», con «(ocupado)» si lo está. */
+export const opcionTanque = (t: { codigo: string; capacidad_l: number; estado: string }): string =>
+  `${t.codigo} · ${t.capacidad_l} L${tanqueOcupado(t.estado) ? ' (ocupado)' : ''}`

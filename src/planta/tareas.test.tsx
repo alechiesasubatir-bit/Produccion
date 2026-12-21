@@ -27,7 +27,7 @@ function tarea(over: Partial<Tarea> = {}): Tarea {
     consumibles_total: 0,
     consumibles_con_lote: 0,
     vencimiento: null,
-    vida_util_meses: null, orden_cola: null, prioritaria: false,
+    vida_util_meses: null, orden_cola: null, prioritaria: false, tanque_ocupado: false,
     tanque_codigo: 'T-01',
     presentacion: null,
     cantidad: null,
@@ -71,6 +71,13 @@ describe('MisTareas', () => {
     render(<MisTareas {...base} tareas={tareas} tanque="T-03" />)
     const disponibles = screen.getByRole('region', { name: 'Disponibles para tomar' })
     expect(within(disponibles).getAllByRole('article')[0]).toHaveTextContent('T-03')
+  })
+
+  it('en cola con el tanque todavía ocupado, la tarjeta lo dice (061)', () => {
+    render(<MisTareas {...base} tareas={[tarea({ tanque_codigo: 'T-03', tanque_ocupado: true }), tarea({ tanque_codigo: 'T-04' })]} />)
+    const [ocupada, libre] = within(screen.getByRole('region', { name: 'Disponibles para tomar' })).getAllByRole('article')
+    expect(within(ocupada).getByText('Tanque T-03 ocupado')).toBeInTheDocument()
+    expect(within(libre).queryByText(/ocupado/)).toBeNull()
   })
 
   it('muestra el aviso como alerta', () => {

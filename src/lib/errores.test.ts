@@ -47,6 +47,13 @@ describe('mensajeError', () => {
     ).toEqual({ codigo: 'TANQUE_OCUPADO', texto: 'Ese tanque ya tiene una orden abierta.' })
   })
 
+  it('tanque ocupado al iniciar (061): nombra el tanque', () => {
+    expect(mensajeError({ ok: false, codigo: 'TANQUE_OCUPADO', detalle: 'T-3' })).toEqual({
+      codigo: 'TANQUE_OCUPADO',
+      texto: 'El tanque T-3 todavía está ocupado.',
+    })
+  })
+
   it('operaria duplicada', () => {
     expect(
       mensajeError({ code: '23505', message: 'duplicate key value violates unique constraint "operarias_pkey"' }).texto,

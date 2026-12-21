@@ -98,11 +98,15 @@ describe('NuevaOrden · fabricación', () => {
     expect(screen.getByRole('button', { name: 'Crear orden' })).toBeDisabled()
   })
 
-  it('solo ofrece tanques libres', async () => {
+  it('ofrece todos los tanques: los ocupados, marcados, porque la orden espera en cola (061)', async () => {
     await abrir()
     const opciones = within(campo('Tanque')).getAllByRole('option').map((o) => o.textContent)
-    expect(opciones.some((t) => t?.includes('T-01'))).toBe(true)
-    expect(opciones.some((t) => t?.includes('T-02') || t?.includes('T-03'))).toBe(false)
+    expect(opciones).toContain('T-01 · 2000 L')
+    expect(opciones).toContain('T-02 · 2000 L (ocupado)')
+    expect(opciones).toContain('T-03 · 2000 L (ocupado)')
+    cambiar('Tanque', 't2')
+    expect(screen.queryByText('Ese tanque no está libre.')).not.toBeInTheDocument()
+    expect(screen.getByText(/T-02 está ocupado: la orden queda en cola/)).toBeInTheDocument()
   })
 
   it('tanque ocupado por otra orden: mensaje humano', async () => {
@@ -209,6 +213,21 @@ describe('NuevaOrden · cargar envasado de la fabricación recién creada', () =
 })
 
 describe('NuevaOrden · PDF de fórmula', () => {
+  it('la tarjeta ofrece también los tanques ocupados (marcados) y dos tarjetas pueden ir al mismo (061)', async () => {
+    const fr = bactipro as Fragmento[]
+    m.extraer.mockResolvedValue([...fr, ...fr.map((f) => ({ ...f, pagina: 2, str: f.str === '17702' ? '17703' : f.str }))])
+    await abrir()
+    fireEvent.click(screen.getByRole('button', { name: 'Subir PDF de fórmula' }))
+    const archivo = new File(['%PDF'], 'B.pdf', { type: 'application/pdf' })
+    await act(async () => fireEvent.change(campo('PDF de la fórmula'), { target: { files: [archivo] } }))
+    const a = screen.getByRole('region', { name: /Lote 17702/ })
+    const b = screen.getByRole('region', { name: /Lote 17703/ })
+    fireEvent.change(within(a).getByLabelText('Tanque'), { target: { value: 't2' } })
+    const opciones = within(b).getAllByRole('option').map((o) => o.textContent)
+    expect(opciones).toContain('T-02 · 2000 L (ocupado)')
+    expect(opciones).toContain('T-01 · 2000 L')
+  })
+
   it('en Fabricación alterna entre el formulario y la subida del PDF', async () => {
     await abrir()
     fireEvent.click(screen.getByRole('button', { name: 'Subir PDF de fórmula' }))

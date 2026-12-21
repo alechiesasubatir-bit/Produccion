@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FilaFlujo } from '../domain/flujo'
+import { tanqueOcupado } from '../domain/tanque'
 import { unidadDeProducto } from '../domain/unidades'
 import { asignarTanque } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
@@ -9,8 +10,8 @@ import { Modal } from './Modal'
 const SACAR = 'sacar'
 
 // Elegir (o cambiar, o sacar) el tanque de una fabricación en cola. Solo el administrador (029).
-// Se ven todos los tanques: los libres que alcanzan se eligen; los ocupados o chicos aparecen
-// deshabilitados con el motivo, para que se entienda por qué no se puede.
+// Se ven todos los tanques. Los ocupados también se eligen, marcados: la orden espera en cola y se
+// inicia cuando el tanque se libere (061). Los chicos aparecen deshabilitados con el motivo.
 export function AsignarTanque({ fila, onCerrar, onHecho }: { fila: FilaFlujo; onCerrar: () => void; onHecho: () => void }) {
   const [tanques, setTanques] = useState<TanqueElegible[] | null>(null)
   const [elegido, setElegido] = useState<string | null>(null)
@@ -34,10 +35,13 @@ export function AsignarTanque({ fila, onCerrar, onHecho }: { fila: FilaFlujo; on
     }
   }, [])
 
-  const motivo = (t: TanqueElegible) => (t.estado !== 'libre' ? 'ocupado' : t.capacidad_l < litros ? 'no entra' : null)
-  // los que se pueden elegir primero, en el orden de la planta
-  const lista = [...(tanques ?? [])].sort((a, b) => Number(motivo(a) !== null) - Number(motivo(b) !== null))
-  const hayLibre = lista.some((t) => motivo(t) === null)
+  const motivo = (t: TanqueElegible) => (t.capacidad_l < litros ? 'no entra' : null)
+  const nota = (t: TanqueElegible) => motivo(t) ?? (tanqueOcupado(t.estado) ? 'ocupado' : null)
+  // los que se pueden elegir primero (libres antes que ocupados), en el orden de la planta
+  const rango = (t: TanqueElegible) => (motivo(t) ? 2 : tanqueOcupado(t.estado) ? 1 : 0)
+  const lista = [...(tanques ?? [])].sort((a, b) => rango(a) - rango(b))
+  const hayLugar = lista.some((t) => motivo(t) === null)
+  const elegidoOcupado = lista.some((t) => t.tanque_id === elegido && tanqueOcupado(t.estado))
   const elegidoCodigo = lista.find((t) => t.tanque_id === elegido)?.codigo
 
   const confirmar = async () => {
@@ -69,10 +73,11 @@ export function AsignarTanque({ fila, onCerrar, onHecho }: { fila: FilaFlujo; on
         <p className="operarias-vacio">Cargando tanques…</p>
       ) : (
         <>
-          {!hayLibre && <p className="at-nota">No hay tanques libres con lugar ahora: la orden puede seguir en cola sin tanque.</p>}
+          {!hayLugar && <p className="at-nota">Ningún tanque tiene lugar para esta orden: puede seguir en cola sin tanque.</p>}
           <div className="at-tanques" role="radiogroup" aria-label="Tanques">
             {lista.map((t) => {
               const no = motivo(t)
+              const n = nota(t)
               return (
                 <button
                   key={t.tanque_id}
@@ -84,7 +89,7 @@ export function AsignarTanque({ fila, onCerrar, onHecho }: { fila: FilaFlujo; on
                   onClick={() => setElegido(t.tanque_id)}
                 >
                   <span className="at-codigo">{t.codigo}</span>
-                  <span className="at-capacidad">{no ? `${t.capacidad_l} L · ${no}` : `${t.capacidad_l} L`}</span>
+                  <span className="at-capacidad">{n ? `${t.capacidad_l} L · ${n}` : `${t.capacidad_l} L`}</span>
                 </button>
               )
             })}
@@ -103,6 +108,7 @@ export function AsignarTanque({ fila, onCerrar, onHecho }: { fila: FilaFlujo; on
           </div>
         </>
       )}
+      {elegidoOcupado && <p className="at-nota">Ese tanque está ocupado: la orden queda en cola y se inicia cuando se libere.</p>}
       <div className="at-pie">
         <button type="button" className="boton" disabled={!elegido || enviando} onClick={() => void confirmar()}>
           {elegido === SACAR ? 'Dejar sin tanque' : elegidoCodigo ? `Asignar ${elegidoCodigo}` : 'Asignar'}

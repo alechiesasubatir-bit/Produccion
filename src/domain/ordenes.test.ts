@@ -6,16 +6,16 @@ const fab = { tanque_id: 't1', producto_id: 'p1', litros: 1000, lote: '', operar
 
 describe('validarFabricacion', () => {
   it('no deja pasar la capacidad', () => {
-    expect(validarFabricacion({ ...fab, litros: 2500 }, { capacidad: 2000, tanqueLibre: true }).litros).toBe('Máximo 2000 L.')
+    expect(validarFabricacion({ ...fab, litros: 2500 }, { capacidad: 2000 }).litros).toBe('Máximo 2000 L.')
   })
-  it('el tanque tiene que estar libre', () => {
-    expect(validarFabricacion(fab, { capacidad: 2000, tanqueLibre: false }).tanque_id).toBe('Ese tanque no está libre.')
+  it('un tanque ocupado también vale: la orden queda en cola hasta que se libere (061)', () => {
+    expect(validarFabricacion(fab, { capacidad: 2000 })).toEqual({})
   })
   it('una orden válida no tiene errores', () => {
-    expect(validarFabricacion(fab, { capacidad: 2000, tanqueLibre: true })).toEqual({})
+    expect(validarFabricacion(fab, { capacidad: 2000 })).toEqual({})
   })
   it('producto y litros requeridos', () => {
-    const e = validarFabricacion({ ...fab, producto_id: '', litros: 0 }, { capacidad: 2000, tanqueLibre: true })
+    const e = validarFabricacion({ ...fab, producto_id: '', litros: 0 }, { capacidad: 2000 })
     expect(e.producto_id).toBe('Elegí un producto.')
     expect(e.litros).toBe('Tiene que ser mayor a 0.')
   })
@@ -74,7 +74,7 @@ describe('etiquetado Sí/No', () => {
 })
 
 const formula = { ...fab, lote: '17702', vencimiento: '2028-10-21', fecha_formula: '2026-10-21', codigo_producto: 'F8' }
-const ctxFormula = { capacidad: 2000, tanqueLibre: true, loteExiste: false }
+const ctxFormula = { capacidad: 2000, loteExiste: false }
 
 describe('validarFabricacionFormula', () => {
   it('una fórmula completa no tiene errores', () => {
@@ -116,11 +116,11 @@ describe('validarEnvasadoDocumento', () => {
 
 describe('fabricación sin tanque (029)', () => {
   const fab = { tanque_id: SIN_TANQUE, producto_id: 'p', litros: 9000, lote: '', operaria_id: null }
-  it('no pide tanque libre ni capacidad', () => {
-    expect(validarFabricacion(fab, { capacidad: null, tanqueLibre: false })).toEqual({})
+  it('no pide capacidad', () => {
+    expect(validarFabricacion(fab, { capacidad: null })).toEqual({})
   })
   it('sin elegir nada sigue pidiendo una opción', () => {
-    expect(validarFabricacion({ ...fab, tanque_id: '' }, { capacidad: null, tanqueLibre: false }).tanque_id).toBe('Elegí un tanque o dejala sin tanque.')
+    expect(validarFabricacion({ ...fab, tanque_id: '' }, { capacidad: null }).tanque_id).toBe('Elegí un tanque o dejala sin tanque.')
   })
   it('se guarda como null y se nombra «Sin tanque»', () => {
     expect(tanqueParaGuardar(SIN_TANQUE)).toBeNull()

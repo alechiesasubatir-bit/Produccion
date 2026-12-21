@@ -89,14 +89,11 @@ export const tanqueParaGuardar = (id: string): string | null => (id === SIN_TANQ
 export const tanqueDe = (datos: { tanques: { tanque_id: string; codigo: string }[] } | null | undefined, tanqueId: string | null): string =>
   (tanqueId && datos?.tanques.find((t) => t.tanque_id === tanqueId)?.codigo) || 'Sin tanque'
 
-export function validarFabricacion(
-  d: NuevaFabricacion,
-  ctx: { capacidad: number | null; tanqueLibre: boolean },
-): Errores<NuevaFabricacion> {
+// Cualquier tanque activo vale aunque esté ocupado: la orden queda en cola y se inicia cuando se libere (061).
+export function validarFabricacion(d: NuevaFabricacion, ctx: { capacidad: number | null }): Errores<NuevaFabricacion> {
   const e: Errores<NuevaFabricacion> = {}
   const sinTanque = d.tanque_id === SIN_TANQUE
   if (!d.tanque_id) e.tanque_id = 'Elegí un tanque o dejala sin tanque.'
-  else if (!sinTanque && !ctx.tanqueLibre) e.tanque_id = 'Ese tanque no está libre.'
   if (!d.producto_id) e.producto_id = 'Elegí un producto.'
   if (!(d.litros > 0)) e.litros = 'Tiene que ser mayor a 0.'
   else if (!sinTanque && ctx.capacidad !== null && d.litros > ctx.capacidad) e.litros = `Máximo ${litros(ctx.capacidad)} L.`
@@ -107,7 +104,7 @@ export function validarFabricacion(
 // vencimiento posterior a la fecha de la fórmula y lote sin otra fabricación abierta.
 export function validarFabricacionFormula(
   d: NuevaFabricacionFormula,
-  ctx: { capacidad: number | null; tanqueLibre: boolean; loteExiste: boolean },
+  ctx: { capacidad: number | null; loteExiste: boolean },
 ): Errores<NuevaFabricacionFormula> {
   const e: Errores<NuevaFabricacionFormula> = validarFabricacion(d, ctx)
   if (!d.lote.trim()) e.lote = 'Poné el lote'

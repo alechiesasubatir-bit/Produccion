@@ -7,6 +7,9 @@ import { marcarLeida, posponerAlerta } from './datosAlertas'
 import { useModoPanel } from '../modo'
 import { guardarSonido, sonarAlerta, sonidoActivado } from './sonido'
 
+// Alertas que abren su orden (?orden=<entidad>:<id>) en lugar de solo el flujo.
+const CON_ORDEN = new Set(['sin_operaria', 'operaria_libre', 'tanque_libre', 'granel_excedido', 'liberar', 'pallet'])
+
 const POSPONER: Array<[number, string]> = [
   [1, '1 hora'],
   [4, '4 horas'],
@@ -68,7 +71,7 @@ export function Alertas({ todas, recargar, base = '/panel' }: { todas: Alerta[];
               <span className="apagado">{hace(a.creada)}</span>
             </div>
             <div className="alerta-acciones">
-              {(a.tipo === 'sin_operaria' || a.tipo === 'operaria_libre' || a.tipo === 'granel_excedido' || a.tipo === 'liberar' || a.tipo === 'pallet') && a.entidad && a.entidad_id ? (
+              {CON_ORDEN.has(a.tipo) && a.entidad && a.entidad_id ? (
                 <button
                   type="button"
                   className="boton-mini"
@@ -76,7 +79,7 @@ export function Alertas({ todas, recargar, base = '/panel' }: { todas: Alerta[];
                     navegar(`${base}?orden=${a.entidad}:${encodeURIComponent(a.entidad_id!)}${a.tipo === 'liberar' ? '&liberar=1' : ''}`)
                   }
                 >
-                  {a.tipo === 'sin_operaria' ? 'Asignar' : a.tipo === 'operaria_libre' ? 'Ir a la orden' : a.tipo === 'granel_excedido' ? 'Corregir' : a.tipo === 'pallet' ? 'Ver pallets' : 'Liberar'}
+                  {a.tipo === 'sin_operaria' ? 'Asignar' : a.tipo === 'operaria_libre' || a.tipo === 'tanque_libre' ? 'Ir a la orden' : a.tipo === 'granel_excedido' ? 'Corregir' : a.tipo === 'pallet' ? 'Ver pallets' : 'Liberar'}
                 </button>
               ) : (
                 <button type="button" className="boton-mini" onClick={() => navegar(base)}>

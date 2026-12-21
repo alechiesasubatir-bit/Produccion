@@ -69,6 +69,8 @@
 
 .alerta-sin_control { border-left-color: var(--etapa-control-tinta); }
 
+.alerta-tanque_libre { border-left-color: var(--verde-600); }
+
 .alerta-texto {
   display: flex;
   flex-direction: column;

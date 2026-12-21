@@ -13,6 +13,7 @@ import {
 } from '../domain/ordenes'
 import { proyeccionEnvasado, proyeccionFabricacion, textoProyeccion } from '../domain/proyecciones'
 import { parsearCantidad } from '../domain/tareas'
+import { opcionTanque, tanqueOcupado } from '../domain/tanque'
 import { agregarMp } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
 import { useEnLinea } from '../lib/useEnLinea'
@@ -143,7 +144,6 @@ export function NuevaOrden({
   if (!abierta) return null
 
   const tanques = datos?.tanques ?? []
-  const libres = tanques.filter((t) => t.estado === 'libre')
   const aEnvasar = tanques.filter((t) => PARA_ENVASAR.includes(t.estado) && t.fabricacion_id)
   const tanqueFab = tanques.find((t) => t.tanque_id === fab.tanque_id)
   const tanqueEnv = aEnvasar.find((t) => t.fabricacion_id === env.fabricacion_id)
@@ -164,10 +164,7 @@ export function NuevaOrden({
   const minFab = proyeccionFabricacion(fab.litros, stdFab)
   const minEnv = proyeccionEnvasado(env.cantidad, stdEnv)
 
-  const erroresFab = validarFabricacion(fab, {
-    capacidad: tanqueFab?.capacidad_l ?? null,
-    tanqueLibre: tanqueFab?.estado === 'libre',
-  })
+  const erroresFab = validarFabricacion(fab, { capacidad: tanqueFab?.capacidad_l ?? null })
   const { errores: erroresEnv, advertencia } = validarEnvasado(env, {
     litrosRestantes: tanqueEnv ? sinAsignar(tanqueEnv.fabricacion_id, tanqueEnv.litros_restantes) : (fabEnv?.sinAsignar ?? null),
     litrosEquiv: presentacion?.litros_equiv ?? null,
@@ -356,15 +353,18 @@ export function NuevaOrden({
                       tocar('tanque_id')
                     }}
                   >
-                    <option value="">— Elegí un tanque libre —</option>
+                    <option value="">— Elegí un tanque —</option>
                     <option value={SIN_TANQUE}>Sin tanque: queda en cola y se asigna después</option>
-                    {libres.map((t) => (
+                    {tanques.map((t) => (
                       <option key={t.tanque_id} value={t.tanque_id}>
-                        {t.codigo} · {t.capacidad_l} L
+                        {opcionTanque(t)}
                       </option>
                     ))}
                   </select>
                 </Campo>
+                {tanqueFab && tanqueOcupado(tanqueFab.estado) && (
+                  <p className="proyeccion">{tanqueFab.codigo} está ocupado: la orden queda en cola y se inicia cuando se libere.</p>
+                )}
                 {fab.tanque_id === SIN_TANQUE && (
                   <p className="proyeccion">La tablet no la muestra hasta que le asignes un tanque desde el Flujo.</p>
                 )}

@@ -145,7 +145,8 @@ export function TarjetaFlujo({
             <Chip estado={fila.entidad === 'fraccionado' && fila.estado === 'activo' ? 'fraccionado' : fila.estado} clave={clave} />
             <ChipPrioridad fila={fila} />
             {['cola', 'activo', 'pausado'].includes(fila.estado) && !modoDemo && <ChipEspera asignadas={fila.asignadas} />}
-            {fila.tanque_codigo && <span className="mono">{fila.tanque_codigo}</span>}
+            {fila.tanque_codigo && !fila.tanque_ocupado && <span className="mono">{fila.tanque_codigo}</span>}
+            {fila.tanque_codigo && fila.tanque_ocupado && <span className="tf-tanque-ocupado">Tanque {fila.tanque_codigo} ocupado</span>}
             {sinTanque && <span className="tf-sin-tanque">Sin tanque</span>}
             {esperandoLiberacion && <span className="tf-esperando">Falta firma de liberación</span>}
             {exceso && <span className="tf-granel">No coincide con el granel</span>}

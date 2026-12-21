@@ -110,6 +110,18 @@ describe('Alertas sin_operaria y modo encargada', () => {
     expect(screen.getByTestId('ubicacion')).toHaveTextContent('/panel?orden=envasado:E9')
   })
 
+  it('tanque_libre (061): «Ir a la orden» abre la fabricación que puede iniciar', () => {
+    montarModo(
+      [sinOperaria({ id: 'TL1', tipo: 'tanque_libre', entidad: 'fabricacion', entidad_id: 'F7', texto: 'T-3 quedó libre: podés iniciar Lavandina (lote 17702).' })],
+      'admin',
+      '/panel',
+    )
+    expect(screen.getByText('Tanque libre')).toBeInTheDocument()
+    expect(screen.getByText('T-3 quedó libre: podés iniciar Lavandina (lote 17702).')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a la orden' }))
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/panel?orden=fabricacion:F7')
+  })
+
   it('falta_envasado no ofrece Asignar', () => {
     montarModo([alerta({ tipo: 'falta_envasado', entidad: 'fabricacion' })], 'admin', '/panel')
     expect(screen.queryByRole('button', { name: 'Asignar' })).not.toBeInTheDocument()

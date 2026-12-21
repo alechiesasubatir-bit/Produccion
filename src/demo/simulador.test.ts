@@ -55,6 +55,36 @@ describe('simulador de la demo', () => {
     expect(s.asignarTanque(id, null)).toMatchObject({ ok: false, codigo: 'TRANSICION_INVALIDA' })
   })
 
+  it('varias en cola comparten un tanque ocupado; se inicia recién con el tanque libre (061)', () => {
+    const s = crearSimulador({ inicio: INICIO, semilla: 11, calentar: 0, autonomo: false })
+    const tq = tanques(s).find((t) => t.estado === 'libre')!
+    s.insertar('fabricaciones', { tanque_id: tq.tanque_id, producto_id: 'dp1', litros: 300, lote: 'L-A' })
+    const a = flujo(s).find((f) => f.lote === 'L-A')!.id
+    expect(s.accion('fabricacion', a, 'iniciar')).toMatchObject({ ok: true })
+    // en cola, a un tanque ocupado: al crearla, desde la fórmula y con asignarTanque
+    expect(() => s.insertar('fabricaciones', { tanque_id: tq.tanque_id, producto_id: 'dp1', litros: 300, lote: 'L-B' })).not.toThrow()
+    expect(s.crearFormula({ tanque_id: tq.tanque_id, producto_id: 'dp1', litros: 300, lote: 'L-C' }, [])).toMatchObject({ ok: true })
+    s.insertar('fabricaciones', { tanque_id: null, producto_id: 'dp1', litros: 300, lote: 'L-D' })
+    const d = flujo(s).find((f) => f.lote === 'L-D')!.id
+    expect(s.asignarTanque(d, tq.tanque_id)).toEqual({ ok: true })
+    const b = flujo(s).find((f) => f.lote === 'L-B')!
+    expect(b.tanque_ocupado).toBe(true)
+    expect(flujo(s).find((f) => f.id === a)!.tanque_ocupado).toBe(false)
+    expect((s.consultar('v_tareas') as { id: string; tanque_ocupado: boolean }[]).find((t) => t.id === b.id)?.tanque_ocupado).toBe(true)
+    // el tanque muestra a la que lo ocupa, una sola vez
+    expect(tanques(s).filter((t) => t.tanque_id === tq.tanque_id)).toEqual([expect.objectContaining({ estado: 'fabricando', fabricacion_id: a })])
+    // no se inicia ni se verifica con el tanque ocupado; el granel de stock tampoco entra
+    expect(s.accion('fabricacion', b.id, 'iniciar')).toMatchObject({ ok: false, codigo: 'TANQUE_OCUPADO', detalle: tq.codigo })
+    expect(s.verificarTanqueLimpio(b.id, 'do1')).toMatchObject({ ok: false, codigo: 'TANQUE_OCUPADO', detalle: tq.codigo })
+    expect(s.crearGranelStock({ tanque_id: tq.tanque_id, producto_id: 'dp1', litros: 10, lote: null })).toMatchObject({ ok: false, codigo: 'TANQUE_OCUPADO' })
+    // se libera: la primera de la cola se inicia y las demás vuelven a esperar
+    expect(s.accion('fabricacion', a, 'cancelar')).toMatchObject({ ok: true })
+    expect(flujo(s).find((f) => f.id === b.id)!.tanque_ocupado).toBe(false)
+    expect(tanques(s).filter((t) => t.tanque_id === tq.tanque_id)).toEqual([expect.objectContaining({ estado: 'cola', fabricacion_id: b.id })])
+    expect(s.accion('fabricacion', b.id, 'iniciar')).toMatchObject({ ok: true })
+    expect(flujo(s).find((f) => f.id === d)!.tanque_ocupado).toBe(true)
+  })
+
   it('cola con prioridad y orden manual (030): la prioritaria entra primera y ordenarCola guarda el orden', () => {
     const s = crearSimulador({ inicio: INICIO, semilla: 11, calentar: 0, autonomo: false })
     const cola = () => flujo(s).filter((f) => f.entidad === 'fabricacion' && f.estado === 'cola').sort((a, b) => (a.orden_cola ?? 0) - (b.orden_cola ?? 0))
@@ -149,14 +179,6 @@ describe('simulador de la demo', () => {
     s.avanzar(3)
     expect(flujo(s).find((f) => f.id === id)!.min_efectivos).toBe(8)
     expect(s.accion('fabricacion', 'no-existe', 'iniciar')).toMatchObject({ ok: false, codigo: 'NO_ENCONTRADO' })
-  })
-
-  it('no deja abrir dos fabricaciones en el mismo tanque', () => {
-    const s = crearSimulador({ inicio: INICIO, semilla: 5, calentar: 0, autonomo: false })
-    s.insertar('fabricaciones', { tanque_id: 'dt4', producto_id: 'dp4', litros: 500, lote: 'L-4' })
-    expect(() => s.insertar('fabricaciones', { tanque_id: 'dt4', producto_id: 'dp4', litros: 500, lote: 'L-5' })).toThrow(
-      /fabricaciones_tanque_abierta_uk/,
-    )
   })
 
   it('solo, la planta no para: con el tiempo se terminan tareas y se arrancan nuevas', () => {

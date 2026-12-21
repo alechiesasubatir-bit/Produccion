@@ -240,13 +240,16 @@ describe('SubirFormula', () => {
     expect(within(t).getByLabelText('Producto')).toHaveValue('')
   })
 
-  it('solo ofrece tanques libres', async () => {
+  it('ofrece también los tanques ocupados, marcados: la orden espera en cola (061)', async () => {
     await subir()
-    const opciones = within(within(tarjeta('17702')).getByLabelText('Tanque'))
+    const t = tarjeta('17702')
+    const opciones = within(within(t).getByLabelText('Tanque'))
       .getAllByRole('option')
       .map((o) => o.textContent)
-    expect(opciones.some((o) => o?.includes('T-01'))).toBe(true)
-    expect(opciones.some((o) => o?.includes('T-03'))).toBe(false)
+    expect(opciones).toContain('T-01 · 2000 L')
+    expect(opciones.some((o) => o?.startsWith('T-03') && o.endsWith('(ocupado)'))).toBe(true)
+    cambiar(t, 'Tanque', 't3')
+    expect(within(t).getByText(/T-03 está ocupado: queda en cola/)).toBeInTheDocument()
   })
 
   it('Crear queda deshabilitado hasta elegir tanque; el vencimiento es opcional pero, si va, válido', async () => {
@@ -304,13 +307,13 @@ describe('SubirFormula', () => {
     expect(within(t).getByRole('button', { name: 'Crear' })).toBeDisabled()
   })
 
-  it('un tanque elegido en una tarjeta desaparece de las otras', async () => {
+  it('un tanque elegido en una tarjeta se puede elegir también en otra: esperan en cola (061)', async () => {
     await subir(base, dosFormulas)
     cambiar(tarjeta('17702'), 'Tanque', 't1')
     const opciones = within(within(tarjeta('17703')).getByLabelText('Tanque'))
       .getAllByRole('option')
       .map((o) => o.textContent)
-    expect(opciones.some((o) => o?.includes('T-01'))).toBe(false)
+    expect(opciones.some((o) => o?.includes('T-01'))).toBe(true)
     expect(opciones.some((o) => o?.includes('T-02'))).toBe(true)
   })
 

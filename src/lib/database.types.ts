@@ -461,7 +461,7 @@ export type Database = {
       alertas: Tabla<
         {
           id: Uuid
-          tipo: 'exceso_9h' | 'desvio_estandar' | 'pausa_larga' | 'falta_envasado' | 'sin_operaria' | 'sin_control' | 'granel_excedido' | 'liberar' | 'pallet' | 'operaria_libre'
+          tipo: 'exceso_9h' | 'desvio_estandar' | 'pausa_larga' | 'falta_envasado' | 'sin_operaria' | 'sin_control' | 'granel_excedido' | 'liberar' | 'pallet' | 'operaria_libre' | 'tanque_libre'
           entidad: EntidadEvento | null
           entidad_id: Uuid | null
           texto: string
@@ -605,6 +605,8 @@ export type Database = {
         vencimiento: string | null
         /** Operarias esperando en la orden (047); [] en fabricaciones. */
         asignadas: { empleado_id: Uuid; nombre: string; ocupada_en: string | null }[] | null
+        /** Fabricación en cola cuyo tanque todavía ocupa otra (061): no se puede iniciar. */
+        tanque_ocupado: boolean
       }>
       v_etiquetados: Vista<{
         id: Uuid
@@ -664,6 +666,8 @@ export type Database = {
         /** Posición en la cola (solo fabricaciones; menor = antes): la tablet sigue el orden del panel. */
         orden_cola: number | null
         prioritaria: boolean
+        /** Fabricación en cola cuyo tanque todavía ocupa otra (061): no se puede iniciar. */
+        tanque_ocupado: boolean
       }>
       v_historial: Vista<{
         /** 'etiquetado' desde la 058: el etiquetado como orden propia (sin litros; lote/producto de su origen). */

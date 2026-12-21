@@ -48,7 +48,7 @@ describe('fetch de la demo (contrato PostgREST sobre el simulador)', () => {
     expect(fuera.data).toEqual([])
   })
 
-  it('una nueva orden aparece en el flujo; el tanque ocupado da el error de la base', async () => {
+  it('una nueva orden aparece en el flujo; otra en cola puede compartir el tanque (061)', async () => {
     const onCambio = vi.fn()
     const { db } = cliente(onCambio)
     const alta = { tanque_id: 'dt2', producto_id: 'dp2', litros: 800, lote: 'L-77' }
@@ -56,8 +56,8 @@ describe('fetch de la demo (contrato PostgREST sobre el simulador)', () => {
     expect(onCambio).toHaveBeenCalled()
     const flujo = await db.from('v_flujo').select('*')
     expect(flujo.data).toEqual([expect.objectContaining({ lote: 'L-77', estado: 'cola', tanque_codigo: 'T-02' })])
-    const repetida = await db.from('fabricaciones').insert(alta as never)
-    expect(mensajeError(repetida.error).codigo).toBe('TANQUE_OCUPADO')
+    const otra = await db.from('fabricaciones').insert({ ...alta, lote: 'L-78' } as never)
+    expect(otra.error).toBeNull()
   })
 
   it('las acciones van por rpc/accion con la respuesta del RPC real', async () => {
@@ -92,8 +92,9 @@ describe('fetch de la demo (contrato PostgREST sobre el simulador)', () => {
 
     const lote = await db.rpc('crear_fabricacion_formula', { p_fab: { ...fab, tanque_id: 'dt5' }, p_mp: mp } as never)
     expect(lote.data).toMatchObject({ ok: false, codigo: 'LOTE_DUPLICADO' })
+    // otra en cola en el mismo tanque: se crea igual (061)
     const tanque = await db.rpc('crear_fabricacion_formula', { p_fab: { ...fab, lote: '17703' }, p_mp: mp } as never)
-    expect(tanque.data).toMatchObject({ ok: false, codigo: 'TANQUE_OCUPADO' })
+    expect(tanque.data).toMatchObject({ ok: true })
     const mal = await db.rpc('crear_fabricacion_formula', { p_fab: { ...fab, tanque_id: 'dt6', lote: '17704', litros: 0 }, p_mp: mp } as never)
     expect(mal.data).toMatchObject({ ok: false, codigo: 'DATOS_INVALIDOS' })
   })

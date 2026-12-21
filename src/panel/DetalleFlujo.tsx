@@ -259,6 +259,9 @@ export function DetalleFlujo({
               {onAsignarTanque ? 'Asignale un tanque para que la tablet la muestre y se pueda iniciar.' : 'Sin tanque: el administrador se lo asigna.'}
             </p>
           )}
+          {fila.tanque_ocupado && fila.tanque_codigo && (
+            <p className="df-sin-tanque">Tanque {fila.tanque_codigo} ocupado: se inicia cuando se libere.</p>
+          )}
           <div className="detalle-acciones">
             {onAsignarTanque && (
               <button type="button" className={`boton-mini${sinTanque ? ' principal' : ''}`} disabled={!habilitado} onClick={onAsignarTanque}>

@@ -3,6 +3,7 @@ import { coincidir } from '../domain/escaneo'
 import { tipoDeHoja } from '../domain/envasadoPdf'
 import { leerFormulas, type Formula } from '../domain/formulaPdf'
 import { validarFabricacionFormula, type NuevaFabricacionFormula, SIN_TANQUE } from '../domain/ordenes'
+import { opcionTanque, tanqueOcupado } from '../domain/tanque'
 import { useEnLinea } from '../lib/useEnLinea'
 import { CrearProducto } from './CrearProducto'
 import { CasillaPrioridad } from './CasillaPrioridad'
@@ -193,7 +194,6 @@ export function SubirFormula({
     const tq = tanque(t.fab.tanque_id)
     return validarFabricacionFormula(t.fab, {
       capacidad: tq?.capacidad_l ?? null,
-      tanqueLibre: tq?.estado === 'libre',
       loteExiste: datos.lotesAbiertos.includes(t.fab.lote.trim()),
     })
   }
@@ -222,7 +222,6 @@ export function SubirFormula({
     for (const [i, t] of aCrear) await crear(i, t)
   }
 
-  const libres = datos.tanques.filter((t) => t.estado === 'libre')
   const creando = tarjetas.some((t) => t.estado === 'creando')
 
   return (
@@ -255,10 +254,10 @@ export function SubirFormula({
         const bloqueada = t.estado !== 'pendiente'
         const loteEditable = !t.formula.lote
         const fechaEditable = !t.formula.fecha
-        // Un tanque elegido en otra tarjeta no se ofrece acá.
         // Lo que falta y todavía no muestra su propio error (campo sin tocar): se avisa junto a «Crear».
         const falta = ETIQUETAS.filter(([c]) => e[c] && !t.tocados.has(c) && !(c === 'lote' && !loteEditable)).map(([, n]) => n)
-        const opcionesTanque = libres.filter((tq) => !tarjetas.some((o, j) => j !== i && o.fab.tanque_id === tq.tanque_id))
+        // Todos los tanques: uno ocupado (o elegido en otra tarjeta) también vale, la orden espera en cola (061).
+        const tqElegido = tanque(t.fab.tanque_id)
         return (
           <section key={id} className="formula" aria-labelledby={`${id}-titulo`}>
             <header className="formula-cabecera">
@@ -361,14 +360,17 @@ export function SubirFormula({
               <div className="campo">
                 <label htmlFor={`${id}-tanque`}>Tanque</label>
                 <select id={`${id}-tanque`} value={t.fab.tanque_id} onChange={(ev) => cambiar(i, { tanque_id: ev.target.value })}>
-                  <option value="">— Elegí un tanque libre —</option>
+                  <option value="">— Elegí un tanque —</option>
                   <option value={SIN_TANQUE}>Sin tanque: queda en cola y se asigna después</option>
-                  {opcionesTanque.map((tq) => (
+                  {datos.tanques.map((tq) => (
                     <option key={tq.tanque_id} value={tq.tanque_id}>
-                      {tq.codigo} · {tq.capacidad_l} L
+                      {opcionTanque(tq)}
                     </option>
                   ))}
                 </select>
+                {tqElegido && tanqueOcupado(tqElegido.estado) && (
+                  <span className="proyeccion">{tqElegido.codigo} está ocupado: queda en cola hasta que se libere.</span>
+                )}
                 {t.tocados.has('tanque_id') && (e.tanque_id || e.litros) && <span className="campo-error">{e.tanque_id ?? e.litros}</span>}
               </div>
               <div className="campo">

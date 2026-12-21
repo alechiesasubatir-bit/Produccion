@@ -60,7 +60,7 @@ const suya: Tarea = {
   consumibles_total: 0,
   consumibles_con_lote: 0,
   vencimiento: null,
-  vida_util_meses: null, orden_cola: null, prioritaria: false,
+  vida_util_meses: null, orden_cola: null, prioritaria: false, tanque_ocupado: false,
 }
 
 const tanqueT01 = {
