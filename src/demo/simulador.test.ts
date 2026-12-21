@@ -1000,14 +1000,17 @@ describe('etiquetados en la demo', () => {
     return { s, env }
   }
 
-  it('un envasado con etiqueta genera su etiquetado en cola; sin etiqueta, no', () => {
+  it('todo envasado genera su etiquetado en cola, con o sin etiqueta (062)', () => {
     const { s, env } = conEnvasado()
     expect(etqs(s)).toHaveLength(1)
     expect(etqs(s)[0]).toMatchObject({
       estado: 'cola', origen_entidad: 'envasado', origen_id: env, etiqueta: 'Etiqueta Demo A', producto: 'Limpiador Prueba (Granel)',
       presentacion: '500mL', lote: 'S-77', cantidad: 50, hecho: 0, corriendo: false, operarias: [], asignadas: [], participaciones: [],
     })
-    expect(etqs(conEnvasado(null).s)).toEqual([])
+    // sin etiqueta también (062): se muestra producto · presentación
+    expect(etqs(conEnvasado(null).s)).toEqual([
+      expect.objectContaining({ estado: 'cola', cantidad: 50, etiqueta: 'Limpiador Prueba (Granel) · 500mL' }),
+    ])
     // fraccionado con etiqueta: su lote y su descripción
     const f = s.crearFraccionadoDocumento({ producto_id: null, presentacion_id: null, cantidad: 30, lote: 'FX-1', codigo: null, descripcion: 'Polvo X', etiqueta_id: 'det2' }, [])
     expect(f.ok).toBe(true)

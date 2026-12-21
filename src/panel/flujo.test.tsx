@@ -408,6 +408,14 @@ describe('Flujo', () => {
   const envasadoTerminado = () =>
     fila({ id: 'env1', entidad: 'envasado', estado: 'finalizado', fabricacion_id: 'F1', tanque_codigo: null, cantidad: 100, fin: '2026-12-18T11:00:00Z' })
 
+  it('el botón de la barra se llama «Etiquetado»', () => {
+    m.filas = []
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const boton = screen.getByRole('button', { name: /^Etiquetado: 0 pendientes/ })
+    expect(boton).toHaveTextContent('Etiquetado')
+    expect(boton).not.toHaveTextContent('Etiquetas')
+  })
+
   it('escucha los etiquetados (y sus participaciones y asignaciones)', () => {
     m.filas = []
     render(<MemoryRouter><Flujo /></MemoryRouter>)
@@ -428,6 +436,20 @@ describe('Flujo', () => {
     expect(screen.queryByRole('dialog', { name: /^Detalle de / })).toBeNull()
   })
 
+  it('envasado terminado con el etiquetado pendiente dice «Falta etiquetado» (063)', () => {
+    m.filas = [envasadoTerminado()]
+    m.etiquetados = [etq({ estado: 'activo' })]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(within(columna('Envasado')).getByRole('article')).toHaveTextContent('Falta etiquetado')
+  })
+
+  it('envasado en marcha con etiquetado en cola no dice «Falta etiquetado»', () => {
+    m.filas = [fila({ id: 'env1', entidad: 'envasado', estado: 'activo', fabricacion_id: 'F1', tanque_codigo: null, cantidad: 100, corriendo: true })]
+    m.etiquetados = [etq()]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    expect(screen.queryByText('Falta etiquetado')).toBeNull()
+  })
+
   it('con el etiquetado terminado el envasado pasa a Terminadas hoy', () => {
     m.filas = [envasadoTerminado()]
     m.etiquetados = [etq({ estado: 'finalizado', hecho: 100 })]
@@ -435,15 +457,16 @@ describe('Flujo', () => {
     expect(within(columna('Envasado')).queryAllByRole('article')).toHaveLength(0)
     fireEvent.click(botonTerminadas())
     expect(within(columna('Terminadas hoy')).getAllByRole('article')).toHaveLength(1)
+    expect(screen.queryByText('Falta etiquetado')).toBeNull()
   })
 
   it('el botón Etiquetas muestra los pendientes y su cajón abre el detalle de la orden de origen', () => {
     m.filas = [envasadoTerminado()]
     m.etiquetados = [etq()]
     render(<MemoryRouter><Flujo /></MemoryRouter>)
-    const boton = screen.getByRole('button', { name: /^Etiquetas: 1 pendiente/ })
+    const boton = screen.getByRole('button', { name: /^Etiquetado: 1 pendiente/ })
     fireEvent.click(boton)
-    const cajon = screen.getByRole('region', { name: 'Etiquetas: Pendientes' })
+    const cajon = screen.getByRole('region', { name: 'Etiquetado: Pendientes' })
     fireEvent.click(within(cajon).getByRole('button', { name: /Lavandina/ }))
     expect(screen.getByRole('dialog', { name: /^Detalle de / })).toBeInTheDocument()
   })
@@ -454,9 +477,9 @@ describe('Flujo', () => {
     render(<MemoryRouter><Flujo /></MemoryRouter>)
     fireEvent.click(botonTerminadas())
     expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'true')
-    fireEvent.click(screen.getByRole('button', { name: /^Etiquetas: 1 pendiente/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Etiquetado: 1 pendiente/ }))
     expect(botonTerminadas()).toHaveAttribute('aria-expanded', 'false')
-    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetas: Pendientes' })).getByRole('button', { name: /Lavandina/ }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetado: Pendientes' })).getByRole('button', { name: /Lavandina/ }))
     const dialogo = await screen.findByRole('dialog', { name: /^Detalle de / })
     expect(within(dialogo).getByRole('button', { name: 'Editar' })).toBeInTheDocument()
   })
@@ -465,8 +488,8 @@ describe('Flujo', () => {
     m.filas = []
     m.etiquetados = [etq({ estado: 'activo', corriendo: true, operarias: [{ empleado_id: 'E1', nombre: 'Laura Paz', desde: '2026-12-18T09:00:00Z' }] })]
     render(<MemoryRouter><Flujo /></MemoryRouter>)
-    fireEvent.click(screen.getByRole('button', { name: /^Etiquetas: 0 pendientes/ }))
-    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetas: En curso' })).getByRole('button', { name: /Lavandina/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Etiquetado: 0 pendientes/ }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetado: En curso' })).getByRole('button', { name: /Lavandina/ }))
     const d = screen.getByRole('dialog', { name: 'Etiquetado de Lavandina' })
     expect(within(d).getByRole('button', { name: 'Pausar' })).toBeInTheDocument()
     expect(within(d).getByRole('button', { name: 'Terminar' })).toBeInTheDocument()
@@ -479,8 +502,8 @@ describe('Flujo', () => {
     m.filas = [fila({ id: 'env1', entidad: 'envasado', estado: 'cola', fabricacion_id: null, tanque_codigo: null, cantidad: 100 })]
     m.etiquetados = [etq()]
     render(<MemoryRouter><Flujo /></MemoryRouter>)
-    fireEvent.click(screen.getByRole('button', { name: /^Etiquetas: 1 pendiente/ }))
-    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetas: Pendientes' })).getByRole('button', { name: /Lavandina/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Etiquetado: 1 pendiente/ }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Etiquetado: Pendientes' })).getByRole('button', { name: /Lavandina/ }))
     expect(screen.getByRole('dialog', { name: 'Etiquetado de Lavandina' })).toBeInTheDocument()
   })
 
@@ -736,6 +759,20 @@ describe('Flujo', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
+    it('«Falta etiquetado» de una orden que ya salió de la línea (otro día) abre su etiquetado (063)', async () => {
+      m.filas = []
+      m.etiquetados = [etq()]
+      render(
+        <MemoryRouter initialEntries={['/panel?orden=envasado:env1']}>
+          <Flujo />
+          <Ubicacion />
+        </MemoryRouter>,
+      )
+      await act(async () => {})
+      expect(screen.getByRole('dialog', { name: 'Etiquetado de Lavandina' })).toBeInTheDocument()
+      expect(screen.getByTestId('url')).not.toHaveTextContent('orden=')
+    })
+
     it('si la orden no está en el tablero, el parámetro se descarta de la URL', async () => {
       m.filas = [fila({ entidad: 'envasado', id: 'x', estado: 'cola', fabricacion_id: 'fab', presentacion: '1 L', cantidad: 10, tanque_codigo: null })]
       render(
@@ -899,6 +936,34 @@ describe('Flujo por lote: arreglos de la revisión', () => {
       fila({ entidad: 'envasado', id: `VR${i}`, estado, fabricacion_id: 'FR', producto: 'Pino', lote: '200', descripcion: `Pino x ${i + 1} L`, cantidad: 10, presentacion: `${i + 1} L`, peso_presentacion: i + 1, fin: estado === 'finalizado' ? new Date().toISOString() : null }),
     ),
   ]
+
+  const etqDe = (origen: string, estado = 'activo') => ({
+    id: `q-${origen}`, estado, origen_entidad: 'envasado', origen_id: origen, etiqueta: 'Pino · 1 L', producto: 'Pino', color: null,
+    presentacion: '1 L', lote: '200', cantidad: 10, hecho: 0, inicio: null, fin: null, created_at: '2026-12-18T09:00:00Z',
+    min_efectivos: null, corriendo: false, operarias: [], asignadas: [], participaciones: [],
+  })
+
+  it('la tarjeta del lote marca «Falta etiquetado» en el envasado terminado sin etiquetar (063)', () => {
+    m.filas = lote(['finalizado', 'cola'])
+    m.etiquetados = [etqDe('VR0'), etqDe('VR1', 'cola')]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const t = screen.getByRole('article', { name: 'Lote 200 · Pino' })
+    const items = within(t).getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('Falta etiquetado')
+    expect(items[1]).not.toHaveTextContent('Falta etiquetado')
+    m.etiquetados = []
+  })
+
+  it('el tanque marca «Falta etiquetado» en su envasado terminado sin etiquetar (063)', () => {
+    m.filas = lote(['finalizado', 'activo'], 'para_envasar')
+    m.etiquetados = [etqDe('VR0'), etqDe('VR1', 'cola')]
+    render(<MemoryRouter><Flujo /></MemoryRouter>)
+    const tanque = within(columna('Envasado')).getByRole('article')
+    const conAviso = within(tanque).getAllByRole('listitem').filter((li) => li.textContent?.includes('Falta etiquetado'))
+    expect(conAviso).toHaveLength(1)
+    expect(conAviso[0]).toHaveTextContent('Pino x 1 L')
+    m.etiquetados = []
+  })
 
   it('«Últimas terminadas» cuenta cada orden terminada, aunque vayan juntas en una tarjeta', () => {
     m.filas = lote(['finalizado', 'finalizado', 'finalizado'], 'para_envasar')

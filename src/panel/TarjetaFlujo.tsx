@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Accion } from '../domain/acciones'
 import type { ExcesoGranel } from '../domain/alertas'
-import type { Etiquetado } from '../domain/etiquetado'
+import { faltaEtiquetado as falta, type Etiquetado } from '../domain/etiquetado'
 import type { FilaFlujo } from '../domain/flujo'
 import { tituloTarea } from '../domain/tareas'
 import { modoDemo } from '../lib/modoDemo'
@@ -120,6 +120,8 @@ export function TarjetaFlujo({
   const titulo = tituloTarea(fila)
   const etapas = etapasDe(fila.entidad, fila.estado)
   const enControl = fila.entidad === 'fabricacion' && fila.estado === 'en_control'
+  // Terminó la orden pero no su etiquetado (063): la tarjeta sigue en la línea y lo dice.
+  const faltaEtiquetado = falta(fila, etiquetados)
   const sinTanque = fila.entidad === 'fabricacion' && !fila.tanque_codigo
   // En cola el administrador le pone, cambia o saca el tanque (029).
   const tanqueAsignable = fila.entidad === 'fabricacion' && fila.estado === 'cola'
@@ -149,6 +151,7 @@ export function TarjetaFlujo({
             {fila.tanque_codigo && fila.tanque_ocupado && <span className="tf-tanque-ocupado">Tanque {fila.tanque_codigo} ocupado</span>}
             {sinTanque && <span className="tf-sin-tanque">Sin tanque</span>}
             {esperandoLiberacion && <span className="tf-esperando">Falta firma de liberación</span>}
+            {faltaEtiquetado && <span className="tf-falta-etq">Falta etiquetado</span>}
             {exceso && <span className="tf-granel">No coincide con el granel</span>}
             {palletUnidades > 0 && <BotonPallet tipo={tipoPallet(fila.producto_tipo)} chico unidades={palletUnidades} />}
           </span>

@@ -69,13 +69,19 @@ export function Flujo() {
   const [abrirOrden, setAbrirOrden] = useState(() => params.get('orden'))
   // …y con &liberar=1 (alerta «Falta firma de liberación») se abre directo la liberación.
   const [abrirLiberar] = useState(() => params.get('liberar') === '1')
+  // Envasado o fraccionado que ya no está en el flujo: el aviso se resuelve con su etiquetado.
+  const porEtiquetado = useCallback(
+    (clave: string) => /^(envasado|fraccionado):/.test(clave) && !flujo.datos.some((f) => `${f.entidad}:${f.id}` === clave),
+    [flujo.datos],
+  )
   useEffect(() => {
     // Tras la primera carga la tarjeta ya se montó (o no existe): el parámetro se descarta en los dos casos.
     // Un etiquetado (etiquetado:<id>, de un aviso) lo resuelve el efecto de abajo, cuando cargan los etiquetados.
-    if (!abrirOrden || !flujo.cargado || abrirOrden.startsWith('etiquetado:')) return
+    // También una orden que ya no está en el flujo (063: «Falta etiquetado» de un envasado de otro día): se abre su etiquetado.
+    if (!abrirOrden || !flujo.cargado || abrirOrden.startsWith('etiquetado:') || porEtiquetado(abrirOrden)) return
     setAbrirOrden(null)
     setParams((p) => (p.delete('orden'), p.delete('liberar'), p), { replace: true })
-  }, [abrirOrden, flujo.cargado, setParams])
+  }, [abrirOrden, flujo.cargado, porEtiquetado, setParams])
   const tanques = useTanques()
   const estadosTanque = useMemo(() => tanques.datos.map((t) => t.estado), [tanques.datos])
   const tanquesEnUso = estadosTanque.filter((e) => e !== 'libre').length
@@ -149,12 +155,15 @@ export function Flujo() {
     abrirEtiquetadoRef.current = abrirEtiquetado
   })
   useEffect(() => {
-    if (!abrirOrden?.startsWith('etiquetado:') || !flujo.cargado || !etiquetados.cargado) return
-    const e = etiquetados.datos.find((x) => `etiquetado:${x.id}` === abrirOrden)
+    if (!abrirOrden || !flujo.cargado || !etiquetados.cargado) return
+    if (!abrirOrden.startsWith('etiquetado:') && !porEtiquetado(abrirOrden)) return
+    const e = abrirOrden.startsWith('etiquetado:')
+      ? etiquetados.datos.find((x) => `etiquetado:${x.id}` === abrirOrden)
+      : etiquetados.datos.find((x) => claveOrigen(x) === abrirOrden && pendiente(x))
     if (e) abrirEtiquetadoRef.current(e)
     else setAbrirOrden(null)
     setParams((p) => (p.delete('orden'), p.delete('liberar'), p), { replace: true })
-  }, [abrirOrden, flujo.cargado, etiquetados.cargado, etiquetados.datos, setParams])
+  }, [abrirOrden, flujo.cargado, porEtiquetado, etiquetados.cargado, etiquetados.datos, setParams])
   const [aviso, setAviso] = useState<string | null>(null)
   const [nuevaAbierta, setNuevaAbierta] = useState(false)
   // "Cargar envasado" de una fabricación lista: Nueva orden → Envasado con ese tanque.
@@ -245,6 +254,7 @@ export function Flujo() {
         key={`tanque-${f.id}`}
         fila={f}
         envasados={suyos}
+        etiquetados={suyos.flatMap((m) => etiquetadosDe.get(claveOrigen({ origen_entidad: m.entidad, origen_id: m.id })) ?? [])}
         nombres={nombres}
         habilitado={flujo.conectado}
         cargadoEn={cargadoEn}

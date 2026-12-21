@@ -31,7 +31,7 @@ create function pg_temp._eventos(p_origen text, p_accion text) returns int langu
   select count(*)::int from produccion.eventos where entidad = 'etiquetado' and entidad_id = pg_temp._etq(p_origen) and accion = p_accion $$;
 create function pg_temp._alertas(p_origen text) returns int language sql as $$
   select count(*)::int from produccion.alertas where entidad = 'etiquetado' and entidad_id = pg_temp._etq(p_origen) $$;
-insert into _tap (l) select is((select count(*)::int from _et), 6, 'cada orden con etiqueta tiene su etiquetado');
+insert into _tap (l) select is((select count(*)::int from _et), 7, 'cada orden tiene su etiquetado, también la que no trae etiqueta (062)');
 
 -- 1. borrar la orden con el etiquetado en curso ------------------------------------------------------------
 update produccion.etiquetados set estado = 'activo', inicio = now() where id = pg_temp._etq('a1');

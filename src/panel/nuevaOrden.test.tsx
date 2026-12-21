@@ -20,7 +20,6 @@ const datos: DatosOrden = {
     { id: 'p2', nombre: 'Cloro-test', color: '#65a30d', codigo: null, tipo: 'polvo' },
   ],
   presentaciones: [{ id: 'pr1', nombre: '5L', litros_equiv: 5 }],
-  etiquetas: [{ id: 'et1', nombre: 'Etiqueta test' }],
   operarias: [
     { empleado_id: 'E1', nombre: 'Laura Paz', rol: 'fabricante' },
     { empleado_id: 'E2', nombre: 'Rosa Díaz', rol: 'operaria' },
@@ -316,66 +315,38 @@ describe('NuevaOrden · abierta desde un tanque listo', () => {
   })
 })
 
-describe('NuevaOrden · etiquetado Sí/No', () => {
-  for (const [tipo, extra] of [['envasado', 'Fabricación a envasar'], ['fraccionado', 'Tipo']] as const) {
-    it(`${tipo}: No por defecto, Sí pide etiqueta activa`, async () => {
+describe('NuevaOrden · todo renglón lleva su etiquetado (062)', () => {
+  for (const tipo of ['envasado', 'fraccionado'] as const) {
+    it(`${tipo}: no pregunta Sí / No ni etiqueta y lo explica`, async () => {
       await abrir({ tipoInicial: tipo })
-      const grupo = screen.getByRole('group', { name: 'Etiquetado' })
-      expect(within(grupo).getByRole('radio', { name: 'No' })).toBeChecked()
+      expect(screen.queryByRole('group', { name: 'Etiquetado' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('radio', { name: 'Sí' })).not.toBeInTheDocument()
       expect(screen.queryByLabelText('Etiqueta')).not.toBeInTheDocument()
-      fireEvent.click(within(grupo).getByRole('radio', { name: 'Sí' }))
-      const opciones = within(campo('Etiqueta')).getAllByRole('option').map((o) => o.textContent)
-      expect(opciones).toEqual(['Elegí una etiqueta', 'Etiqueta test'])
-      expect(screen.getByText('Elegí una etiqueta.')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Crear orden' })).toBeDisabled()
-      expect(extra).toBeTruthy()
+      expect(screen.getByText('Cada renglón lleva su etiquetado')).toBeInTheDocument()
     })
   }
 
-  it('envasado con etiqueta inserta etiqueta_id y no etiquetar', async () => {
+  it('envasado: el insert no manda etiqueta_id ni etiquetar', async () => {
     m.crearOrden.mockResolvedValue({ error: null })
     await abrir({ tipoInicial: 'envasado' })
     cambiar('Fabricación a envasar', 'fab3')
     cambiar('Presentación', 'pr1')
     cambiar('Cantidad', '10')
-    fireEvent.click(screen.getByRole('radio', { name: 'Sí' }))
-    cambiar('Etiqueta', 'et1')
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
     const [, datosIns] = m.crearOrden.mock.lastCall as [string, Record<string, unknown>]
-    expect(datosIns.etiqueta_id).toBe('et1')
+    expect(datosIns).not.toHaveProperty('etiqueta_id')
     expect(datosIns).not.toHaveProperty('etiquetar')
-    expect(datosIns).not.toHaveProperty('etiquetado')
   })
 
-  for (const tipo of ['envasado', 'fraccionado'] as const) {
-    it(`${tipo}: con Sí se ve el texto de ayuda; con No no`, async () => {
-      await abrir({ tipoInicial: tipo })
-      const ayuda = 'Se crea la orden de etiquetado con esta presentación y cantidad.'
-      expect(screen.queryByText(ayuda)).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('radio', { name: 'Sí' }))
-      expect(screen.getByText(ayuda)).toBeInTheDocument()
-    })
-  }
-
-  it('sin etiquetado manda etiqueta_id null', async () => {
+  it('fraccionado: el insert no manda etiqueta_id ni etiquetar', async () => {
     m.crearOrden.mockResolvedValue({ error: null })
     await abrir({ tipoInicial: 'fraccionado' })
     cambiar('Tipo', 'Sachet')
     cambiar('Cantidad', '5')
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
     const [, datosIns] = m.crearOrden.mock.lastCall as [string, Record<string, unknown>]
-    expect(datosIns.etiqueta_id).toBeNull()
-  })
-
-  it('ETIQUETA_INACTIVA del servidor se muestra', async () => {
-    m.crearOrden.mockResolvedValue({ error: { code: 'PC001', message: 'ETIQUETA_INACTIVA' } })
-    await abrir({ tipoInicial: 'fraccionado' })
-    cambiar('Tipo', 'Sachet')
-    cambiar('Cantidad', '5')
-    fireEvent.click(screen.getByRole('radio', { name: 'Sí' }))
-    cambiar('Etiqueta', 'et1')
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
-    expect(screen.getByRole('alert')).toHaveTextContent('Esa etiqueta está desactivada.')
+    expect(datosIns).not.toHaveProperty('etiqueta_id')
+    expect(datosIns).not.toHaveProperty('etiquetar')
   })
 })
 

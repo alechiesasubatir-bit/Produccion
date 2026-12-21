@@ -8,7 +8,7 @@ import { useModoPanel } from '../modo'
 import { guardarSonido, sonarAlerta, sonidoActivado } from './sonido'
 
 // Alertas que abren su orden (?orden=<entidad>:<id>) en lugar de solo el flujo.
-const CON_ORDEN = new Set(['sin_operaria', 'operaria_libre', 'tanque_libre', 'granel_excedido', 'liberar', 'pallet'])
+const CON_ORDEN = new Set(['sin_operaria', 'operaria_libre', 'tanque_libre', 'granel_excedido', 'liberar', 'pallet', 'falta_etiquetado'])
 
 const POSPONER: Array<[number, string]> = [
   [1, '1 hora'],
@@ -79,7 +79,7 @@ export function Alertas({ todas, recargar, base = '/panel' }: { todas: Alerta[];
                     navegar(`${base}?orden=${a.entidad}:${encodeURIComponent(a.entidad_id!)}${a.tipo === 'liberar' ? '&liberar=1' : ''}`)
                   }
                 >
-                  {a.tipo === 'sin_operaria' ? 'Asignar' : a.tipo === 'operaria_libre' || a.tipo === 'tanque_libre' ? 'Ir a la orden' : a.tipo === 'granel_excedido' ? 'Corregir' : a.tipo === 'pallet' ? 'Ver pallets' : 'Liberar'}
+                  {a.tipo === 'sin_operaria' ? 'Asignar' : a.tipo === 'operaria_libre' || a.tipo === 'tanque_libre' || a.tipo === 'falta_etiquetado' ? 'Ir a la orden' : a.tipo === 'granel_excedido' ? 'Corregir' : a.tipo === 'pallet' ? 'Ver pallets' : 'Liberar'}
                 </button>
               ) : (
                 <button type="button" className="boton-mini" onClick={() => navegar(base)}>

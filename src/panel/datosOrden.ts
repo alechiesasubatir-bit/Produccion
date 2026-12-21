@@ -30,7 +30,6 @@ export type DatosOrden = {
   tanques: TanqueOrden[]
   productos: { id: string; nombre: string; color: string; codigo: string | null; tipo?: string | null }[]
   presentaciones: { id: string; nombre: string; litros_equiv: number }[]
-  etiquetas: { id: string; nombre: string }[]
   /** Activas con su rol: la fabricación la inicia una fabricante; envasado y fraccionado, operarias (031). */
   operarias: { empleado_id: string; nombre: string; rol: string }[]
   /** Litros ya comprometidos por envasados en cola/activos/pausados, por fabricación. */
@@ -119,7 +118,7 @@ export async function cargarProductosPorCodigo(codigos: string[]): Promise<Map<s
 // Catálogos activos para armar una orden (pocas filas: no hace falta paginar) y lo que crece con el
 // tiempo, consultado con filtro o paginado (PostgREST corta en 1000 filas).
 export async function cargarDatosOrden(): Promise<DatosOrden> {
-  const [tanques, productos, presentaciones, etiquetas, operarias, estandares, fabs, lotesFabs] = await Promise.all([
+  const [tanques, productos, presentaciones, operarias, estandares, fabs, lotesFabs] = await Promise.all([
     filas<TanqueOrden>(
       db.from('v_tanque_estado').select('tanque_id, codigo, capacidad_l, estado, fabricacion_id, producto, litros_restantes').order('orden'),
     ),
@@ -127,7 +126,6 @@ export async function cargarDatosOrden(): Promise<DatosOrden> {
     filas<DatosOrden['presentaciones'][number]>(
       db.from('presentaciones').select('id, nombre, litros_equiv').eq('activo', true).order('nombre'),
     ),
-    filas<DatosOrden['etiquetas'][number]>(db.from('etiquetas').select('id, nombre').eq('activo', true).order('nombre')),
     filas<DatosOrden['operarias'][number]>(db.from('v_operarias').select('empleado_id, nombre, rol').order('nombre')),
     cargarEstandares(),
     filas<{ id: string; lote: string | null; producto_id: string; tanque_id: string | null; litros: number; estado: string }>(
@@ -170,7 +168,7 @@ export async function cargarDatosOrden(): Promise<DatosOrden> {
       estado: f.estado,
       sinAsignar: Math.max(0, f.litros - (envasadoTotal[f.id] ?? 0)),
     }))
-  return { tanques, productos, presentaciones, etiquetas, operarias, asignados, estandares, lotesAbiertos, fabricacionesAbiertas }
+  return { tanques, productos, presentaciones, operarias, asignados, estandares, lotesAbiertos, fabricacionesAbiertas }
 }
 
 const TABLA = { fabricacion: 'fabricaciones', envasado: 'envasados', fraccionado: 'fraccionados' } as const

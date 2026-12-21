@@ -3,7 +3,7 @@ import { tituloOrden } from '../domain/sobranteMerma'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Accion } from '../domain/acciones'
 import type { ExcesoGranel } from '../domain/alertas'
-import { progreso, type Etiquetado } from '../domain/etiquetado'
+import { faltaEtiquetado, progreso, type Etiquetado } from '../domain/etiquetado'
 import type { FilaFlujo, Lote } from '../domain/flujo'
 import { tituloTarea } from '../domain/tareas'
 import { unidadDeProducto } from '../domain/unidades'
@@ -157,6 +157,7 @@ export function TarjetaLote({
             <span className="tl-nombre">{tituloTarea(m)}</span>
             <Chip estado={chipDe(m)} clave={`${m.entidad}-${m.id}`} />
             {['cola', 'activo', 'pausado'].includes(m.estado) && !modoDemo && <ChipEspera asignadas={m.asignadas} />}
+            {faltaEtiquetado(m, etiquetados) && <span className="tf-falta-etq">Falta etiquetado</span>}
           </li>
         ))}
       </ul>

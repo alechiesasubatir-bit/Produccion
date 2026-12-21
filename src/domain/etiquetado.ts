@@ -18,6 +18,16 @@ export function porOrigen(lista: Etiquetado[]): Map<string, Etiquetado[]> {
 
 export const pendiente = (e: Etiquetado): boolean => e.estado === 'cola' || e.estado === 'activo' || e.estado === 'pausado'
 
+/** Nombre de la etiqueta del catálogo, o null si la vista puso el genérico «producto · presentación» (062). */
+export const etiquetaPropia = (e: Pick<Etiquetado, 'etiqueta' | 'producto' | 'presentacion'>): string | null => {
+  const generico = [e.producto, e.presentacion].filter(Boolean).join(' · ') || 'Etiquetado'
+  return e.etiqueta && e.etiqueta !== generico ? e.etiqueta : null
+}
+
+/** La orden terminó y su etiquetado no (063): «Falta etiquetado». */
+export const faltaEtiquetado = (orden: { entidad: string; id: string; estado: string }, etiquetados: Etiquetado[]): boolean =>
+  orden.estado === 'finalizado' && etiquetados.some((e) => e.origen_entidad === orden.entidad && e.origen_id === orden.id && pendiente(e))
+
 /** Suma de lo hecho y lo pedido; las canceladas no cuentan. */
 export function progreso(lista: Etiquetado[]): { hecho: number; total: number } {
   let hecho = 0
