@@ -103,8 +103,9 @@
 
 .tf-meta {
   display: flex;
+  flex-wrap: wrap; /* con varios avisos («Falta firma de liberación»…) bajan de línea, no se salen de la tarjeta */
   align-items: center;
-  gap: 6px;
+  gap: 3px 6px;
   color: var(--apagado);
   font-size: 11px;
   white-space: nowrap;
