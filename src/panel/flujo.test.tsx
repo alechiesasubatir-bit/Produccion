@@ -759,6 +759,20 @@ describe('Flujo', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
+    it('«Falta etiquetado» de una orden que ya salió de la línea (otro día) abre su etiquetado (063)', async () => {
+      m.filas = []
+      m.etiquetados = [etq()]
+      render(
+        <MemoryRouter initialEntries={['/panel?orden=envasado:env1']}>
+          <Flujo />
+          <Ubicacion />
+        </MemoryRouter>,
+      )
+      await act(async () => {})
+      expect(screen.getByRole('dialog', { name: 'Etiquetado de Lavandina' })).toBeInTheDocument()
+      expect(screen.getByTestId('url')).not.toHaveTextContent('orden=')
+    })
+
     it('si la orden no está en el tablero, el parámetro se descarta de la URL', async () => {
       m.filas = [fila({ entidad: 'envasado', id: 'x', estado: 'cola', fabricacion_id: 'fab', presentacion: '1 L', cantidad: 10, tanque_codigo: null })]
       render(
