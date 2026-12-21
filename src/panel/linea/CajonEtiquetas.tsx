@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, type ReactNode } from 'react'
-import type { Etiquetado, resumenEtiquetas } from '../../domain/etiquetado'
+import { etiquetaPropia, type Etiquetado, type resumenEtiquetas } from '../../domain/etiquetado'
 import { duracionMin, horaMontevideo } from '../../lib/hora'
 
 export type ResumenEtiquetas = ReturnType<typeof resumenEtiquetas>
@@ -58,7 +58,7 @@ function Fila({ e, onAbrir, children }: { e: Etiquetado; onAbrir: () => void; ch
       <button type="button" className="etq-fila" onClick={onAbrir}>
         <span className="etq-prod">
           <b>{e.producto ?? 'Sin producto'}</b>
-          <span>{[e.presentacion, e.etiqueta].filter(Boolean).join(' · ')}</span>
+          <span>{[e.presentacion, etiquetaPropia(e)].filter(Boolean).join(' · ')}</span>
           {e.lote && <span className="mono">{`Lote ${e.lote}`}</span>}
         </span>
         {children}

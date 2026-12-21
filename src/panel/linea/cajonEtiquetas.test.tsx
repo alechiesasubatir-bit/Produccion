@@ -78,3 +78,11 @@ test('Escape y el clic afuera cierran; cerrado no escucha', () => {
   fireEvent.pointerDown(screen.getByRole('region', { name: 'Etiquetado: En curso' }))
   expect(onCerrar).toHaveBeenCalledTimes(2)
 })
+
+test('sin etiqueta propia (062) la fila no repite producto ni presentación', () => {
+  const sinEtiqueta = et({ id: 'x', origen_id: 'ox', producto: 'Lavandina', presentacion: '5L', etiqueta: 'Lavandina · 5L' })
+  render(<CajonEtiquetas resumen={resumenEtiquetas([sinEtiqueta], '2026-12-18')} abierta onAbrir={() => {}} onCerrar={() => {}} />)
+  const fila = within(screen.getByRole('region', { name: 'Etiquetado: Pendientes' })).getByRole('button', { name: /Lavandina/ })
+  expect(fila.textContent?.match(/5L/g)).toHaveLength(1)
+  expect(fila.textContent?.match(/Lavandina/g)).toHaveLength(1)
+})
