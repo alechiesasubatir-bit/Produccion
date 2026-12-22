@@ -1,6 +1,6 @@
 -- Vida útil por producto (023): fecha, set_vencimiento_orden, v_tareas y accion() al iniciar.
 -- Ejecutar: begin; + _fixtures.sql + este archivo.
-insert into _tap (l) select plan(31);
+insert into _tap (l) select plan(35);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop
     execute format('grant all on pg_temp.%I to public', r.relname);
@@ -95,6 +95,27 @@ insert into _tap (l) select is(
   produccion.set_vencimiento_orden('fraccionado', '00000000-0000-0000-0000-0000000003a3', '2027-06-01',
     '00000000-0000-0000-0000-0000000000e1')->>'codigo',
   'TRANSICION_INVALIDA', 'fraccionado cancelado: TRANSICION_INVALIDA');
+
+-- 068: la encargada carga el vencimiento de un fraccionado (en cola o durante) firmando ella; solo fraccionados
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
+insert into _tap (l) select is(
+  produccion.set_vencimiento_orden('fraccionado', '00000000-0000-0000-0000-0000000003a2', '2027-08-01')->>'codigo',
+  'NO_AUTORIZADO', 'encargada sin p_registra: NO_AUTORIZADO');
+select set_config('t.r', produccion.set_vencimiento_orden('fraccionado', '00000000-0000-0000-0000-0000000003a2', '2027-08-01',
+  p_registra => '00000000-0000-0000-0000-0000000000e4')::text, true);
+insert into _tap (l) select is(
+  (current_setting('t.r')::jsonb->>'ok') || '/' ||
+  (select vencimiento::text from produccion.fraccionados where id = '00000000-0000-0000-0000-0000000003a2'),
+  'true/2027-08-01', 'la encargada firmando carga el vencimiento de un fraccionado activo');
+insert into _tap (l) select is(
+  (select e.registra_empleado::text from produccion.eventos e
+   where e.entidad = 'fraccionado' and e.entidad_id = '00000000-0000-0000-0000-0000000003a2' and e.datos ? 'vencimiento'),
+  '00000000-0000-0000-0000-0000000000e4', 'el evento queda a nombre de la encargada');
+insert into _tap (l) select is(
+  produccion.set_vencimiento_orden('envasado', '00000000-0000-0000-0000-0000000002a2', '2027-08-01',
+    p_registra => '00000000-0000-0000-0000-0000000000e4')->>'codigo',
+  'ROL_NO_PERMITIDO', 'la encargada no carga vencimiento de un envasado');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
 -- 14-16. v_tareas: vencimiento efectivo y vida_util_meses
 reset role;

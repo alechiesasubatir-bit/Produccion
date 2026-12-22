@@ -18,6 +18,7 @@ import { AvisoGranel } from './AvisoGranel'
 import { modoDemo } from '../lib/modoDemo'
 import { ControlesOrden } from './ControlesOrden'
 import { PalletsOrden } from './PalletsOrden'
+import { VencimientoOrden } from './VencimientoOrden'
 import { SobranteMermaOrden } from './SobranteMermaOrden'
 import { useGestionOperarias } from './GestionOperarias'
 import { useIniciarFabricacion } from './IniciarFabricacion'
@@ -212,11 +213,21 @@ export function DetalleFlujo({
               </dd>
             </>
           )}
-          {fila.vencimiento && (
-            <>
-              <dt>Vencimiento</dt>
-              <dd className="mono">{fechaVence(fila.vencimiento)}</dd>
-            </>
+          {fila.entidad === 'fraccionado' ? (
+            <VencimientoOrden
+              id={fila.id}
+              vencimiento={fila.vencimiento}
+              editable={!modoDemo && ['cola', 'activo', 'pausado'].includes(fila.estado)}
+              habilitado={habilitado}
+              onCambio={onCambio}
+            />
+          ) : (
+            fila.vencimiento && (
+              <>
+                <dt>Vencimiento</dt>
+                <dd className="mono">{fechaVence(fila.vencimiento)}</dd>
+              </>
+            )
           )}
           {fila.inicio && (
             <>

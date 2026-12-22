@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { borrarPallet, editarPallet } from '../lib/acciones'
+import { borrarPallet, editarPallet, type Resultado } from '../lib/acciones'
 import { unidadesPallet } from '../domain/unidadesPallet'
+import { useModoPanel } from './modo'
 
-// Solo el admin (039, 066): editar las unidades de un pallet declarado o borrarlo (pide confirmar).
-// Lo usan la ficha del Flujo (PalletsOrden) y la del Historial (PalletsFicha).
+// Admin o encargada (039, 066, 067): editar las unidades de un pallet declarado o borrarlo (pide confirmar).
+// La encargada firma con su nombre. Lo usan la ficha del Flujo (PalletsOrden) y la del Historial (PalletsFicha).
 export function AccionesPallet({
   pallet,
   habilitado,
@@ -19,24 +20,31 @@ export function AccionesPallet({
   const [nuevas, setNuevas] = useState('')
   const [borrando, setBorrando] = useState(false)
   const [enviando, setEnviando] = useState(false)
+  const modo = useModoPanel()
+  const registra = modo.modo === 'encargada' ? modo.encargada.empleado_id : undefined
+  // la encargada que ya no es válida (baja, otro rol) vuelve a elegir quién es, como al declarar
+  const resultado = (r: Resultado) => {
+    if (!r.ok && r.codigo === 'NO_AUTORIZADO' && modo.modo === 'encargada') return modo.olvidar()
+    onError(r.ok ? null : r.texto)
+  }
 
   const guardar = async () => {
     const n = unidadesPallet(nuevas)
     if (!n) return onError('Escribí las unidades del pallet (un número entero mayor que 0).')
     setEnviando(true)
-    const r = await editarPallet({ id: pallet.id, unidades: n })
+    const r = await editarPallet({ id: pallet.id, unidades: n, ...(registra && { registra }) })
     setEnviando(false)
-    onError(r.ok ? null : r.texto)
+    resultado(r)
     if (r.ok) setEditando(false)
     onCambio()
   }
 
   const borrar = async () => {
     setEnviando(true)
-    const r = await borrarPallet(pallet.id)
+    const r = await borrarPallet({ id: pallet.id, ...(registra && { registra }) })
     setEnviando(false)
     setBorrando(false)
-    onError(r.ok ? null : r.texto)
+    resultado(r)
     onCambio()
   }
 

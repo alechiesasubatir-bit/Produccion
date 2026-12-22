@@ -4,13 +4,12 @@ import { palletsDe, type Pallet } from '../datosPallets'
 import { mensajeError } from '../../lib/errores'
 import { AccionesPallet } from '../AccionesPallet'
 import { guardarEtiquetaPallet } from '../etiquetaPallet'
-import { useModoPanel } from '../modo'
 
 const fechaHora = (iso: string) =>
   new Date(iso).toLocaleString('es-UY', { timeZone: 'America/Montevideo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
 
 // Historial (039): los pallets de un envasado o fraccionado, con su etiqueta para guardar de nuevo.
-// El admin edita unidades o borra (066), como en la ficha del Flujo.
+// Admin y encargada editan unidades o borran (066, 067), como en la ficha del Flujo.
 export function PalletsFicha({
   orden,
 }: {
@@ -26,7 +25,6 @@ export function PalletsFicha({
 }) {
   const [pallets, setPallets] = useState<Pallet[]>([])
   const [error, setError] = useState<string | null>(null)
-  const esAdmin = useModoPanel().modo === 'admin'
   const [vuelta, setVuelta] = useState(0)
   const recargar = useCallback(() => setVuelta((n) => n + 1), [])
   useEffect(() => {
@@ -72,7 +70,7 @@ export function PalletsFicha({
               <td>{fechaHora(p.declarado_at)}</td>
               <td>
                 <span className="pallets-acciones">
-                  {esAdmin && <AccionesPallet pallet={p} habilitado onCambio={recargar} onError={setError} />}
+                  <AccionesPallet pallet={p} habilitado onCambio={recargar} onError={setError} />
                   <button
                     type="button"
                     className="boton-mini"

@@ -348,6 +348,25 @@ describe('NuevaOrden · todo renglón lleva su etiquetado (062)', () => {
     expect(datosIns).not.toHaveProperty('etiqueta_id')
     expect(datosIns).not.toHaveProperty('etiquetar')
   })
+
+  it('fraccionado: sin vencimiento, va null (068)', async () => {
+    m.crearOrden.mockResolvedValue({ error: null })
+    await abrir({ tipoInicial: 'fraccionado' })
+    cambiar('Tipo', 'Sachet')
+    cambiar('Cantidad', '5')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
+    expect((m.crearOrden.mock.lastCall as [string, Record<string, unknown>])[1].vencimiento).toBeNull()
+  })
+
+  it('fraccionado: con vencimiento cargado al crearlo, va en el insert (068)', async () => {
+    m.crearOrden.mockResolvedValue({ error: null })
+    await abrir({ tipoInicial: 'fraccionado' })
+    cambiar('Tipo', 'Sachet')
+    cambiar('Cantidad', '5')
+    cambiar('Vencimiento (opcional)', '2027-08-01')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Crear orden' })))
+    expect((m.crearOrden.mock.lastCall as [string, Record<string, unknown>])[1].vencimiento).toBe('2027-08-01')
+  })
 })
 
 describe('NuevaOrden · fabricación a mano con materias primas (038)', () => {

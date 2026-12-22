@@ -361,8 +361,12 @@ describe('pallets (039)', () => {
     expect(rpc).toHaveBeenLastCalledWith('retirar_pallet', { p_id: 'P1' })
     await editarPallet({ id: 'P1', unidades: 90 })
     expect(rpc).toHaveBeenLastCalledWith('editar_pallet', { p_id: 'P1', p_unidades: 90 })
-    await borrarPallet('P1')
+    await borrarPallet({ id: 'P1' })
     expect(rpc).toHaveBeenLastCalledWith('borrar_pallet', { p_id: 'P1' })
+    await editarPallet({ id: 'P1', unidades: 90, registra: 'E4' })
+    expect(rpc).toHaveBeenLastCalledWith('editar_pallet', { p_id: 'P1', p_unidades: 90, p_registra: 'E4' })
+    await borrarPallet({ id: 'P1', registra: 'E4' })
+    expect(rpc).toHaveBeenLastCalledWith('borrar_pallet', { p_id: 'P1', p_registra: 'E4' })
   })
 })
 

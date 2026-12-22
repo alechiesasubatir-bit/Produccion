@@ -1,6 +1,6 @@
 -- Ejecutar: begin; + _fixtures.sql + este archivo (execute_sql no soporta \i).
 -- Pallets disponibles (039); sin seguimiento del retiro (041).
-insert into _tap (l) select plan(29);
+insert into _tap (l) select plan(33);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop
     execute format('grant all on pg_temp.%I to public', r.relname);
@@ -52,16 +52,19 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","r
 insert into _tap (l) select is(produccion.retirar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and numero = 1),
   '00000000-0000-0000-0000-0000000000e4')->>'codigo', 'SIN_CAMBIOS', 'retirar uno ya retirado: SIN_CAMBIOS');
 
--- 3. editar
+-- 3. editar: panel, o encargada firmando (067)
 insert into _tap (l) select is(produccion.editar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and numero = 2), 100)->>'codigo',
-  'NO_AUTORIZADO', 'la encargada no edita unidades');
+  'NO_AUTORIZADO', 'la encargada sin p_registra no edita unidades');
+insert into _tap (l) select is((produccion.editar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and numero = 2), 110,
+  '00000000-0000-0000-0000-0000000000e4')->>'ok')::boolean, true, 'la encargada firmando edita unidades');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 insert into _tap (l) select is((produccion.editar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and numero = 2), 100)->>'ok')::boolean,
   true, 'el panel edita las unidades');
 reset role;
 insert into _tap (l) select is((select count(*)::int from produccion.alertas where tipo = 'pallet'), 0, 'editar no crea alerta');
-insert into _tap (l) select is((select datos->'pallet'->>'antes' || '>' || (datos->'pallet'->>'despues') from produccion.eventos
-  where entidad_id = '00000000-0000-0000-0000-0000000039e1' and datos ? 'pallet'), '120>100', 'queda en el historial');
+insert into _tap (l) select is((select array_agg(datos->'pallet'->>'antes' || '>' || (datos->'pallet'->>'despues') || '/' || coalesce(registra_empleado::text, 'panel') order by datos->'pallet'->>'despues' desc) from produccion.eventos
+  where entidad_id = '00000000-0000-0000-0000-0000000039e1' and datos ? 'pallet'),
+  array['120>110/00000000-0000-0000-0000-0000000000e4', '110>100/panel'], 'queda en el historial con quién firmó');
 
 -- 5. fraccionado
 set local role authenticated;
@@ -75,11 +78,17 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","r
 insert into _tap (l) select is((select count(*)::int from produccion.pallets), 0, 'la tablet de planta no lee los pallets');
 reset role;
 
--- 6. borrar (066): solo el panel; queda en el historial y los demás conservan su número
+-- 6. borrar (066, 067): panel o encargada firmando; queda en el historial y los demás conservan su número
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
 insert into _tap (l) select is(produccion.borrar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and numero = 2))->>'codigo',
-  'NO_AUTORIZADO', 'la encargada no borra pallets');
+  'NO_AUTORIZADO', 'la encargada sin p_registra no borra');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
+insert into _tap (l) select is(produccion.borrar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039f1' and numero = 1),
+  '00000000-0000-0000-0000-0000000000e4')->>'codigo', 'NO_AUTORIZADO', 'la tablet de planta no borra');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
+insert into _tap (l) select is((produccion.borrar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039f1' and numero = 1),
+  '00000000-0000-0000-0000-0000000000e4')->>'ok')::boolean, true, 'la encargada firmando borra');
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 insert into _tap (l) select is((produccion.borrar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and numero = 2))->>'ok')::boolean,
   true, 'el panel borra el pallet 2');
@@ -91,6 +100,9 @@ insert into _tap (l) select is((select (datos->'pallet'->>'numero') || ':' || (d
   where entidad_id = '00000000-0000-0000-0000-0000000039e1' and datos->'pallet' ? 'despues' and datos->'pallet'->'despues' = 'null'::jsonb),
   '2:100>borrado', 'el borrado queda en el historial');
 insert into _tap (l) select is((select count(*)::int from produccion.alertas where tipo = 'pallet'), 0, 'borrar no crea alerta');
+insert into _tap (l) select is((select registra_empleado::text from produccion.eventos
+  where entidad_id = '00000000-0000-0000-0000-0000000039f1' and datos->'pallet'->'despues' = 'null'::jsonb),
+  '00000000-0000-0000-0000-0000000000e4', 'el borrado de la encargada queda a su nombre');
 
 -- revisión: declarar devuelve la hora del servidor (para la primera etiqueta) y en cancelado no se declara
 set local role authenticated;

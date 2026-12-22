@@ -36,6 +36,8 @@ export type NuevoFraccionado = {
   cantidad: number
   lote: string
   operaria_id: string | null
+  /** Opcional al crearlo (068); si no, se carga en cola o durante, o lo pone el plazo del producto al iniciar. */
+  vencimiento: string | null
 }
 
 // Envasado/fraccionado creado desde la hoja del PDF. El tanque (fabricacion_id) es opcional:

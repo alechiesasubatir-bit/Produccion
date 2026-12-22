@@ -1017,6 +1017,14 @@
   width: 72px;
 }
 
+/* Vencimiento del fraccionado (068): se carga o cambia desde la ficha. */
+.df-vencimiento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 .pallets-confirmar {
   align-self: center;
   font-size: 12px;

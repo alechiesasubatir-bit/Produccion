@@ -766,7 +766,7 @@ export type Database = {
         Returns: Json
       }
       set_vencimiento_orden: {
-        Args: { p_entidad: EntidadEvento; p_id: Uuid; p_fecha: string; p_empleado_id?: Uuid }
+        Args: { p_entidad: EntidadEvento; p_id: Uuid; p_fecha: string; p_empleado_id?: Uuid; p_registra?: Uuid }
         Returns: Json
       }
       registrar_control: {
@@ -855,11 +855,11 @@ export type Database = {
         Returns: Json
       }
       editar_pallet: {
-        Args: { p_id: Uuid; p_unidades: number }
+        Args: { p_id: Uuid; p_unidades: number; p_registra?: Uuid }
         Returns: Json
       }
       borrar_pallet: {
-        Args: { p_id: Uuid }
+        Args: { p_id: Uuid; p_registra?: Uuid }
         Returns: Json
       }
       registrar_sobrante_merma: {

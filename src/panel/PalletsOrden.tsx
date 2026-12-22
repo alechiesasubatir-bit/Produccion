@@ -15,11 +15,10 @@ const hora = (iso: string) =>
   new Date(iso).toLocaleString('es-UY', { timeZone: 'America/Montevideo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
 
 // Pallets disponibles de un envasado o fraccionado (039): declarar (admin y encargada), editar unidades
-// o borrar (solo admin, 066) y la etiqueta de 10 × 10 cm. Sin seguimiento del retiro: al declararlo queda retirado (041).
+// o borrar (admin y encargada, 066, 067) y la etiqueta de 10 × 10 cm. Sin seguimiento del retiro: al declararlo queda retirado (041).
 export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado: boolean }) {
   const modo = useModoPanel()
   const registra = modo.modo === 'encargada' ? modo.encargada.empleado_id : undefined
-  const esAdmin = modo.modo === 'admin'
   const entidad = fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado'
   const [pallets, setPallets] = useState<Pallet[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -108,7 +107,7 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
               <span className="pallets-dato">{`Nº ${p.numero} · ${p.unidades.toLocaleString('es-UY')} u`}</span>
               <span className="apagado">{`Declarado ${hora(p.declarado_at)}`}</span>
               <span className="pallets-acciones">
-                {esAdmin && <AccionesPallet pallet={p} habilitado={habilitado} onCambio={cargar} onError={setError} />}
+                <AccionesPallet pallet={p} habilitado={habilitado} onCambio={cargar} onError={setError} />
                 <button type="button" className="boton-mini" onClick={() => etiqueta(p)}>
                   Etiqueta
                 </button>

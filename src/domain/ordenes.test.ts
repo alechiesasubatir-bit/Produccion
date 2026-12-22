@@ -51,6 +51,7 @@ describe('validarFraccionado', () => {
       cantidad: 0,
       lote: '',
       operaria_id: null,
+      vencimiento: null,
     })
     expect(e.tipo).toBe('Indicá el tipo.')
     expect(e.cantidad).toBe('Tiene que ser un número entero mayor a 0.')

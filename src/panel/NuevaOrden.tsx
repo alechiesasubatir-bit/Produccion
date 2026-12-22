@@ -56,6 +56,7 @@ const vacioFrac = (): NuevoFraccionado => ({
   cantidad: 0,
   lote: '',
   operaria_id: null,
+  vencimiento: null,
 })
 
 const num = (v: string) => (v === '' ? 0 : Number(v))
@@ -588,6 +589,14 @@ export function NuevaOrden({
                 </Campo>
                 <Campo id="o-flote" etiqueta="Lote">
                   <input id="o-flote" value={frac.lote} onChange={(e) => setFrac({ ...frac, lote: e.target.value })} />
+                </Campo>
+                <Campo id="o-fvenc" etiqueta="Vencimiento (opcional)">
+                  <input
+                    id="o-fvenc"
+                    type="date"
+                    value={frac.vencimiento ?? ''}
+                    onChange={(e) => setFrac({ ...frac, vencimiento: opcional(e.target.value) })}
+                  />
                 </Campo>
                 <p className="ayuda">Cada renglón lleva su etiquetado</p>
                 <Campo id="o-fop" etiqueta="Operaria (opcional)">

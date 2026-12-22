@@ -56,11 +56,16 @@ describe('PalletsOrden (039)', () => {
     expect(m.declarar).toHaveBeenCalledTimes(1)
   })
 
-  it('la encargada declara firmando ella y no ve «Editar unidades»', async () => {
+  it('la encargada declara, edita y borra firmando ella (067)', async () => {
     m.pallets.mockResolvedValue([pallet()])
     await montar(fila(), true)
-    expect(screen.queryByRole('button', { name: 'Editar unidades' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Borrar' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Editar unidades' }))
+    fireEvent.change(screen.getByLabelText('Unidades del pallet 1'), { target: { value: '90' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Guardar' })))
+    expect(m.editar).toHaveBeenCalledWith({ id: 'P1', unidades: 90, registra: 'E4' })
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar' }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sí, borrar' })))
+    expect(m.borrar).toHaveBeenCalledWith({ id: 'P1', registra: 'E4' })
     fireEvent.click(screen.getByRole('button', { name: /Pallet disponible/ }))
     fireEvent.change(screen.getByLabelText('Unidades del pallet'), { target: { value: '10' } })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Declarar' })))
@@ -93,7 +98,7 @@ describe('PalletsOrden (039)', () => {
     fireEvent.click(within(fila2()).getByRole('button', { name: 'Borrar' }))
     m.pallets.mockResolvedValue([pallet()])
     await act(async () => fireEvent.click(within(fila2()).getByRole('button', { name: 'Sí, borrar' })))
-    expect(m.borrar).toHaveBeenCalledWith('P2')
+    expect(m.borrar).toHaveBeenCalledWith({ id: 'P2' })
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
   })
 

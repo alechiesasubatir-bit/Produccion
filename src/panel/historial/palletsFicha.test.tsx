@@ -46,21 +46,27 @@ describe('PalletsFicha (Historial, 039)', () => {
     fireEvent.click(within(fila(1)).getByRole('button', { name: 'Borrar' }))
     m.pallets.mockResolvedValue([{ id: 'P1', numero: 1, unidades: 1100, declarado_at: '2026-12-09T13:05:00Z' }])
     await act(async () => fireEvent.click(within(fila(1)).getByRole('button', { name: 'Sí, borrar' })))
-    expect(m.borrar).toHaveBeenCalledWith('P2')
+    expect(m.borrar).toHaveBeenCalledWith({ id: 'P2' })
     expect(within(screen.getByRole('region', { name: 'Pallets' })).getAllByRole('row')).toHaveLength(2)
   })
 
-  it('la encargada no edita ni borra', async () => {
+  it('la encargada edita y borra firmando ella (067)', async () => {
     m.pallets.mockResolvedValue([{ id: 'P1', numero: 1, unidades: 10, declarado_at: '2026-12-09T13:05:00Z' }])
+    m.editar.mockResolvedValue({ ok: true })
+    m.borrar.mockResolvedValue({ ok: true })
     render(
       <ModoPanelProvider valor={{ modo: 'encargada', encargada: { empleado_id: 'E4', nombre: 'Marta' }, olvidar: vi.fn() }}>
         <PalletsFicha orden={orden} />
       </ModoPanelProvider>,
     )
     await act(async () => {})
-    expect(screen.queryByRole('button', { name: 'Borrar' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Editar unidades' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Etiqueta' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Editar unidades' }))
+    fireEvent.change(screen.getByLabelText('Unidades del pallet 1'), { target: { value: '12' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Guardar' })))
+    expect(m.editar).toHaveBeenCalledWith({ id: 'P1', unidades: 12, registra: 'E4' })
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar' }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sí, borrar' })))
+    expect(m.borrar).toHaveBeenCalledWith({ id: 'P1', registra: 'E4' })
   })
 
   it('sin pallets no ocupa lugar', async () => {
