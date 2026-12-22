@@ -858,6 +858,10 @@ export type Database = {
         Args: { p_id: Uuid; p_unidades: number }
         Returns: Json
       }
+      borrar_pallet: {
+        Args: { p_id: Uuid }
+        Returns: Json
+      }
       registrar_sobrante_merma: {
         Args: { p_entidad: string; p_id: Uuid; p_tipo: string; p_renglones: Json; p_registra?: Uuid }
         Returns: Json

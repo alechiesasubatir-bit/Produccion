@@ -1,10 +1,12 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ModoPanelProvider } from '../modo'
 import { PalletsFicha } from './PalletsFicha'
 
-const m = vi.hoisted(() => ({ pallets: vi.fn(), guardar: vi.fn().mockResolvedValue(undefined) }))
+const m = vi.hoisted(() => ({ pallets: vi.fn(), guardar: vi.fn().mockResolvedValue(undefined), editar: vi.fn(), borrar: vi.fn() }))
 vi.mock('../datosPallets', () => ({ palletsDe: m.pallets }))
 vi.mock('../etiquetaPallet', () => ({ guardarEtiquetaPallet: m.guardar }))
+vi.mock('../../lib/acciones', () => ({ editarPallet: m.editar, borrarPallet: m.borrar }))
 
 const orden = { entidad: 'envasado' as const, id: 'V1', producto: 'Lavandina', presentacion: '5 L', descripcion: null, lote: '18015', lote_doc: null }
 
@@ -25,6 +27,40 @@ describe('PalletsFicha (Historial, 039)', () => {
     expect(screen.queryByText(/Pendiente|Retirado/)).toBeNull()
     fireEvent.click(within(filas[0]).getByRole('button', { name: 'Etiqueta' }))
     expect(m.guardar).toHaveBeenCalledWith(expect.objectContaining({ numero: 1, unidades: 1200, lote: '18015', titulo: 'Lavandina 5 L' }))
+  })
+
+  it('el admin edita unidades y borra (066)', async () => {
+    m.pallets.mockResolvedValue([
+      { id: 'P1', numero: 1, unidades: 1200, declarado_at: '2026-12-09T13:05:00Z' },
+      { id: 'P2', numero: 2, unidades: 80, declarado_at: '2026-12-09T14:00:00Z' },
+    ])
+    m.editar.mockResolvedValue({ ok: true })
+    m.borrar.mockResolvedValue({ ok: true })
+    render(<PalletsFicha orden={orden} />)
+    await act(async () => {})
+    const fila = (i: number) => within(screen.getByRole('region', { name: 'Pallets' })).getAllByRole('row')[i + 1]
+    fireEvent.click(within(fila(0)).getByRole('button', { name: 'Editar unidades' }))
+    fireEvent.change(within(fila(0)).getByLabelText('Unidades del pallet 1'), { target: { value: '1100' } })
+    await act(async () => fireEvent.click(within(fila(0)).getByRole('button', { name: 'Guardar' })))
+    expect(m.editar).toHaveBeenCalledWith({ id: 'P1', unidades: 1100 })
+    fireEvent.click(within(fila(1)).getByRole('button', { name: 'Borrar' }))
+    m.pallets.mockResolvedValue([{ id: 'P1', numero: 1, unidades: 1100, declarado_at: '2026-12-09T13:05:00Z' }])
+    await act(async () => fireEvent.click(within(fila(1)).getByRole('button', { name: 'Sí, borrar' })))
+    expect(m.borrar).toHaveBeenCalledWith('P2')
+    expect(within(screen.getByRole('region', { name: 'Pallets' })).getAllByRole('row')).toHaveLength(2)
+  })
+
+  it('la encargada no edita ni borra', async () => {
+    m.pallets.mockResolvedValue([{ id: 'P1', numero: 1, unidades: 10, declarado_at: '2026-12-09T13:05:00Z' }])
+    render(
+      <ModoPanelProvider valor={{ modo: 'encargada', encargada: { empleado_id: 'E4', nombre: 'Marta' }, olvidar: vi.fn() }}>
+        <PalletsFicha orden={orden} />
+      </ModoPanelProvider>,
+    )
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'Borrar' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Editar unidades' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Etiqueta' })).toBeInTheDocument()
   })
 
   it('sin pallets no ocupa lugar', async () => {

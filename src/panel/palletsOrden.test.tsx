@@ -4,9 +4,9 @@ import type { FilaFlujo } from '../domain/flujo'
 import { ModoPanelProvider } from './modo'
 import { PalletsOrden } from './PalletsOrden'
 
-const m = vi.hoisted(() => ({ pallets: vi.fn(), declarar: vi.fn(), editar: vi.fn(), guardar: vi.fn() }))
+const m = vi.hoisted(() => ({ pallets: vi.fn(), declarar: vi.fn(), editar: vi.fn(), borrar: vi.fn(), guardar: vi.fn() }))
 vi.mock('./datosPallets', () => ({ palletsDe: m.pallets }))
-vi.mock('../lib/acciones', () => ({ declararPallet: m.declarar, editarPallet: m.editar }))
+vi.mock('../lib/acciones', () => ({ declararPallet: m.declarar, editarPallet: m.editar, borrarPallet: m.borrar }))
 vi.mock('./etiquetaPallet', () => ({ guardarEtiquetaPallet: m.guardar }))
 
 const fila = (over: Partial<FilaFlujo> = {}) =>
@@ -31,6 +31,7 @@ describe('PalletsOrden (039)', () => {
     m.pallets.mockResolvedValue([])
     m.declarar.mockResolvedValue({ ok: true, id: 'P9', numero: 1, suma: 120, cantidadOrden: 200, declaradoAt: '2026-12-09T13:05:00Z' })
     m.editar.mockResolvedValue({ ok: true })
+    m.borrar.mockResolvedValue({ ok: true })
     m.guardar.mockResolvedValue(undefined)
   })
 
@@ -59,6 +60,7 @@ describe('PalletsOrden (039)', () => {
     m.pallets.mockResolvedValue([pallet()])
     await montar(fila(), true)
     expect(screen.queryByRole('button', { name: 'Editar unidades' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Borrar' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /Pallet disponible/ }))
     fireEvent.change(screen.getByLabelText('Unidades del pallet'), { target: { value: '10' } })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Declarar' })))
@@ -78,6 +80,30 @@ describe('PalletsOrden (039)', () => {
     expect(m.editar).toHaveBeenCalledWith({ id: 'P2', unidades: 90 })
     await act(async () => fireEvent.click(within(filas[0]).getByRole('button', { name: 'Etiqueta' })))
     expect(m.guardar).toHaveBeenLastCalledWith(expect.objectContaining({ numero: 1, unidades: 120 }))
+  })
+
+  it('el admin borra un pallet confirmando (066); con «No» no se borra', async () => {
+    m.pallets.mockResolvedValue([pallet(), pallet({ id: 'P2', numero: 2, unidades: 80 })])
+    await montar()
+    const fila2 = () => screen.getAllByRole('listitem')[1]
+    fireEvent.click(within(fila2()).getByRole('button', { name: 'Borrar' }))
+    expect(within(fila2()).getByText('¿Borrar el pallet Nº 2?')).toBeInTheDocument()
+    fireEvent.click(within(fila2()).getByRole('button', { name: 'No' }))
+    expect(m.borrar).not.toHaveBeenCalled()
+    fireEvent.click(within(fila2()).getByRole('button', { name: 'Borrar' }))
+    m.pallets.mockResolvedValue([pallet()])
+    await act(async () => fireEvent.click(within(fila2()).getByRole('button', { name: 'Sí, borrar' })))
+    expect(m.borrar).toHaveBeenCalledWith('P2')
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('si la base rechaza el borrado, avisa', async () => {
+    m.pallets.mockResolvedValue([pallet()])
+    m.borrar.mockResolvedValue({ ok: false, codigo: 'NO_AUTORIZADO', texto: 'No tenés permiso.' })
+    await montar()
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar' }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sí, borrar' })))
+    expect(screen.getByRole('alert')).toHaveTextContent('No tenés permiso.')
   })
 
   it('en cola no se puede declarar', async () => {

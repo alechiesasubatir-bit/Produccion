@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { datosEtiqueta, tipoPallet } from '../domain/etiquetaPallet'
 import type { FilaFlujo } from '../domain/flujo'
-import { declararPallet, editarPallet } from '../lib/acciones'
+import { unidadesPallet } from '../domain/unidadesPallet'
+import { declararPallet } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
 import { BotonPallet } from '../ui/BotonPallet'
+import { AccionesPallet } from './AccionesPallet'
 import { palletsDe, type Pallet } from './datosPallets'
 import { guardarEtiquetaPallet } from './etiquetaPallet'
 import { useModoPanel } from './modo'
@@ -11,11 +13,9 @@ import { useModoPanel } from './modo'
 const DECLARABLE = ['activo', 'pausado', 'finalizado']
 const hora = (iso: string) =>
   new Date(iso).toLocaleString('es-UY', { timeZone: 'America/Montevideo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
-// entero positivo que entra en la base (int de Postgres)
-const entero = (t: string): number | null => (/^\d+$/.test(t.trim()) && Number(t) > 0 && Number(t) <= 2_147_483_647 ? Number(t) : null)
 
 // Pallets disponibles de un envasado o fraccionado (039): declarar (admin y encargada), editar unidades
-// (solo admin) y la etiqueta de 10 × 10 cm. Sin seguimiento del retiro: al declararlo queda retirado (041).
+// o borrar (solo admin, 066) y la etiqueta de 10 × 10 cm. Sin seguimiento del retiro: al declararlo queda retirado (041).
 export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado: boolean }) {
   const modo = useModoPanel()
   const registra = modo.modo === 'encargada' ? modo.encargada.empleado_id : undefined
@@ -26,8 +26,6 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
   const [declarando, setDeclarando] = useState(false)
   const [unidades, setUnidades] = useState('')
   const [exceso, setExceso] = useState<string | null>(null)
-  const [editando, setEditando] = useState<string | null>(null)
-  const [nuevas, setNuevas] = useState('')
   const [enviando, setEnviando] = useState(false)
 
   const cargar = useCallback(() => {
@@ -41,7 +39,7 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
     void guardarEtiquetaPallet(datosEtiqueta(fila, p)).catch((e: unknown) => setError(mensajeError(e).texto))
 
   const declarar = async (aunqueSePase: boolean) => {
-    const n = entero(unidades)
+    const n = unidadesPallet(unidades)
     if (!n) return setError('Escribí las unidades del pallet (un número entero mayor que 0).')
     const suma = pallets.reduce((a, p) => a + p.unidades, 0) + n
     if (!aunqueSePase && fila.cantidad && suma > fila.cantidad) {
@@ -58,15 +56,6 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
     setExceso(null)
     setDeclarando(false)
     setUnidades('')
-    cargar()
-  }
-
-  const guardarEdicion = async (p: Pallet) => {
-    const n = entero(nuevas)
-    if (!n) return setError('Escribí las unidades del pallet (un número entero mayor que 0).')
-    const r = await editarPallet({ id: p.id, unidades: n })
-    setError(r.ok ? null : r.texto)
-    if (r.ok) setEditando(null)
     cargar()
   }
 
@@ -119,25 +108,7 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
               <span className="pallets-dato">{`Nº ${p.numero} · ${p.unidades.toLocaleString('es-UY')} u`}</span>
               <span className="apagado">{`Declarado ${hora(p.declarado_at)}`}</span>
               <span className="pallets-acciones">
-                {esAdmin &&
-                  (editando === p.id ? (
-                    <>
-                      <input
-                        className="pallets-editar"
-                        aria-label={`Unidades del pallet ${p.numero}`}
-                        inputMode="numeric"
-                        value={nuevas}
-                        onChange={(e) => setNuevas(e.target.value)}
-                      />
-                      <button type="button" className="boton-mini principal" disabled={!habilitado} onClick={() => void guardarEdicion(p)}>
-                        Guardar
-                      </button>
-                    </>
-                  ) : (
-                    <button type="button" className="boton-mini" onClick={() => (setEditando(p.id), setNuevas(String(p.unidades)))}>
-                      Editar unidades
-                    </button>
-                  ))}
+                {esAdmin && <AccionesPallet pallet={p} habilitado={habilitado} onCambio={cargar} onError={setError} />}
                 <button type="button" className="boton-mini" onClick={() => etiqueta(p)}>
                   Etiqueta
                 </button>

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { accionPanel, borrarSobranteMerma, declararMacrosoft, editarSobranteMerma, guardarArticulo, guardarConsumibles, registrarSobranteMerma, agregarMp, declararPallet, editarPallet, retirarPallet, borrarEnvasadosExcedidos, enviarParametros, quitarMp, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden, asignarEnEspera, quitarAsignacion } from './acciones'
+import { accionPanel, borrarSobranteMerma, declararMacrosoft, editarSobranteMerma, guardarArticulo, guardarConsumibles, registrarSobranteMerma, agregarMp, declararPallet, editarPallet, borrarPallet, retirarPallet, borrarEnvasadosExcedidos, enviarParametros, quitarMp, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden, asignarEnEspera, quitarAsignacion } from './acciones'
 
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ db: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -361,6 +361,8 @@ describe('pallets (039)', () => {
     expect(rpc).toHaveBeenLastCalledWith('retirar_pallet', { p_id: 'P1' })
     await editarPallet({ id: 'P1', unidades: 90 })
     expect(rpc).toHaveBeenLastCalledWith('editar_pallet', { p_id: 'P1', p_unidades: 90 })
+    await borrarPallet('P1')
+    expect(rpc).toHaveBeenLastCalledWith('borrar_pallet', { p_id: 'P1' })
   })
 })
 

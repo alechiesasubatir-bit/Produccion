@@ -1,6 +1,6 @@
 -- Ejecutar: begin; + _fixtures.sql + este archivo (execute_sql no soporta \i).
 -- Pallets disponibles (039); sin seguimiento del retiro (041).
-insert into _tap (l) select plan(23);
+insert into _tap (l) select plan(29);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop
     execute format('grant all on pg_temp.%I to public', r.relname);
@@ -74,6 +74,23 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 insert into _tap (l) select is((select count(*)::int from produccion.pallets), 0, 'la tablet de planta no lee los pallets');
 reset role;
+
+-- 6. borrar (066): solo el panel; queda en el historial y los demás conservan su número
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}';
+insert into _tap (l) select is(produccion.borrar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and numero = 2))->>'codigo',
+  'NO_AUTORIZADO', 'la encargada no borra pallets');
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+insert into _tap (l) select is((produccion.borrar_pallet((select id from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1' and numero = 2))->>'ok')::boolean,
+  true, 'el panel borra el pallet 2');
+insert into _tap (l) select is(produccion.borrar_pallet('00000000-0000-0000-0000-000000000000')->>'codigo', 'NO_ENCONTRADO', 'borrar uno que no existe: NO_ENCONTRADO');
+reset role;
+insert into _tap (l) select is((select array_agg(numero order by numero) from produccion.pallets where entidad_id = '00000000-0000-0000-0000-0000000039e1'),
+  array[1, 3], 'los demás conservan su número');
+insert into _tap (l) select is((select (datos->'pallet'->>'numero') || ':' || (datos->'pallet'->>'antes') || '>' || coalesce(datos->'pallet'->>'despues', 'borrado') from produccion.eventos
+  where entidad_id = '00000000-0000-0000-0000-0000000039e1' and datos->'pallet' ? 'despues' and datos->'pallet'->'despues' = 'null'::jsonb),
+  '2:100>borrado', 'el borrado queda en el historial');
+insert into _tap (l) select is((select count(*)::int from produccion.alertas where tipo = 'pallet'), 0, 'borrar no crea alerta');
 
 -- revisión: declarar devuelve la hora del servidor (para la primera etiqueta) y en cancelado no se declara
 set local role authenticated;

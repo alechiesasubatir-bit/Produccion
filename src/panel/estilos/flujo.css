@@ -1017,6 +1017,13 @@
   width: 72px;
 }
 
+.pallets-confirmar {
+  align-self: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--error-tinta);
+}
+
 /* Sobrante y merma (042): al lado de Pallets. */
 .boton-sm {
   padding: 8px 14px;

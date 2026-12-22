@@ -36,6 +36,7 @@ async function llamar(
     | 'declarar_pallet'
     | 'retirar_pallet'
     | 'editar_pallet'
+    | 'borrar_pallet'
     | 'registrar_sobrante_merma'
     | 'editar_sobrante_merma'
     | 'borrar_sobrante_merma'
@@ -329,7 +330,7 @@ export async function quitarMp(id: string): Promise<Resultado> {
   return r && 'codigo' in r ? r : { ok: true }
 }
 
-// Pallets disponibles (039): admin o encargada (con `registra`) declaran y retiran; solo el admin edita.
+// Pallets disponibles (039): admin o encargada (con `registra`) declaran y retiran; solo el admin edita o borra (066).
 export async function declararPallet(p: {
   entidad: 'envasado' | 'fraccionado'
   id: string
@@ -361,6 +362,11 @@ export async function retirarPallet(p: { id: string; registra?: string }): Promi
 
 export async function editarPallet(p: { id: string; unidades: number }): Promise<Resultado> {
   const r = await llamar('editar_pallet', { p_id: p.id, p_unidades: p.unidades })
+  return r && 'codigo' in r ? r : { ok: true }
+}
+
+export async function borrarPallet(id: string): Promise<Resultado> {
+  const r = await llamar('borrar_pallet', { p_id: id })
   return r && 'codigo' in r ? r : { ok: true }
 }
 
