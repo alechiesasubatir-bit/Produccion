@@ -137,7 +137,7 @@ export function crearFetchDemo(sim: Simulador, onCambio: () => void): typeof fet
       } else if (ruta === 'rpc/cargar_consumible') {
         r = sim.cargarConsumible(String(args.p_id), texto('p_lote'), texto('p_empleado_id'), texto('p_registra'))
       } else if (ruta === 'rpc/pausa_general') {
-        r = sim.pausaGeneral((args.p_cantidades ?? null) as Fila[] | null)
+        r = sim.pausaGeneral((args.p_cantidades ?? null) as Fila[] | null, (args.p_sin_cantidad ?? null) as string[] | null)
       } else if (ruta === 'rpc/arranque_general') {
         r = sim.arranqueGeneral((args.p_ordenes ?? null) as Fila[] | null)
       } else if (ruta === 'rpc/agregar_mp') {

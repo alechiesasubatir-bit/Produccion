@@ -960,7 +960,7 @@ export type Database = {
         Returns: Json
       }
       pausa_general: {
-        Args: { p_cantidades: { entidad: EntidadEvento; entidad_id: Uuid; empleado_id: Uuid; cantidad: number; unidad: 'L' | 'kg' }[] }
+        Args: { p_cantidades: { entidad: EntidadEvento; entidad_id: Uuid; empleado_id: Uuid; cantidad: number; unidad: 'L' | 'kg' }[]; p_sin_cantidad?: Uuid[] }
         Returns: Json
       }
       arranque_general: {

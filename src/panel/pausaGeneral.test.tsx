@@ -279,6 +279,41 @@ describe('BotonPausaGeneral', () => {
       ])
     })
 
+    it('un fraccionado tildado «Pausar sin declarar cantidad» no pide cantidades (069)', async () => {
+      m.flujo = [
+        fila({ entidad: 'fraccionado', id: 'r1', estado: 'activo', producto: 'Soda', operarias: [op('e1', 'Ana'), op('e2', 'Bea')] }),
+        fila({ entidad: 'envasado', id: 'v1', estado: 'activo', producto: 'Lavandina', operarias: [op('e3', 'Caro')] }),
+      ]
+      await montar(null)
+      await abrir('Pausa General')
+      const dialogo = screen.getByRole('dialog', { name: 'Pausa General' })
+      // el envasado no tiene la opción: solo los fraccionados
+      expect(within(dialogo).getAllByRole('checkbox', { name: 'Pausar sin declarar cantidad' })).toHaveLength(1)
+      const confirmar = within(dialogo).getByRole('button', { name: 'Confirmar pausa' })
+      fireEvent.change(within(dialogo).getByLabelText('Cantidad de Caro'), { target: { value: '30' } })
+      expect(confirmar).toBeDisabled()
+      fireEvent.click(within(dialogo).getByRole('checkbox', { name: 'Pausar sin declarar cantidad' }))
+      expect(within(dialogo).queryByLabelText('Cantidad de Ana')).not.toBeInTheDocument()
+      expect(within(dialogo).getByText('Ana, Bea')).toBeInTheDocument()
+      expect(confirmar).toBeEnabled()
+      await act(async () => {
+        fireEvent.click(confirmar)
+      })
+      expect(m.pausaGeneral).toHaveBeenCalledWith([{ entidad: 'envasado', id: 'v1', empleadoId: 'e3', cantidad: 30, unidad: 'u' }], ['r1'])
+    })
+
+    it('destildar vuelve a pedir las cantidades del fraccionado (069)', async () => {
+      m.flujo = [fila({ entidad: 'fraccionado', id: 'r1', estado: 'activo', producto: 'Soda', operarias: [op('e1', 'Ana')] })]
+      await montar(null)
+      await abrir('Pausa General')
+      const dialogo = screen.getByRole('dialog', { name: 'Pausa General' })
+      const tilde = within(dialogo).getByRole('checkbox', { name: 'Pausar sin declarar cantidad' })
+      fireEvent.click(tilde)
+      fireEvent.click(tilde)
+      expect(within(dialogo).getByLabelText('Cantidad de Ana')).toBeInTheDocument()
+      expect(within(dialogo).getByRole('button', { name: 'Confirmar pausa' })).toBeDisabled()
+    })
+
     it('un fraccionado sin producto se nombra por su descripción', async () => {
       m.flujo = [
         fila({ entidad: 'fraccionado', id: 'r1', estado: 'activo', producto: null, descripcion: 'Pulidor pote', operarias: [op('e1', 'Ana')] }),

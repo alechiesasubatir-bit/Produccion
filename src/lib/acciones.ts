@@ -225,7 +225,8 @@ export async function ordenarCola(ids: string[]): Promise<Resultado> {
 }
 
 // Pausa General: pausa todas las órdenes en marcha; las cantidades son las de las operarias que salen.
-export async function pausaGeneral(cantidades: CantidadOrden[]): Promise<Resultado<{ pausaId: string }>> {
+// `sinCantidad`: fraccionados que se pausan sin declarar cantidad (069): sus operarias salen sin cantidad.
+export async function pausaGeneral(cantidades: CantidadOrden[], sinCantidad: string[] = []): Promise<Resultado<{ pausaId: string }>> {
   const r = await llamar('pausa_general', {
     p_cantidades: cantidades.map((c) => ({
       entidad: c.entidad,
@@ -235,6 +236,7 @@ export async function pausaGeneral(cantidades: CantidadOrden[]): Promise<Resulta
       unidad: c.unidad,
       ...(c.cantidad === 0 && c.motivo ? { motivo: c.motivo } : {}),
     })),
+    ...(sinCantidad.length > 0 && { p_sin_cantidad: sinCantidad }),
   })
   if (r && 'codigo' in r) return r
   return { ok: true, pausaId: String((r as { pausa_id?: string } | null)?.pausa_id ?? '') }

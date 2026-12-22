@@ -772,6 +772,24 @@ describe('simulador de la demo', () => {
       expect(s.consultar('pausa_general_ordenes')).toContainEqual({ pausa_id: ok.pausa_id, entidad: 'fabricacion', entidad_id: fab, estaba: 'pausada', operarias: ['do1'] })
     })
 
+    it('fraccionado en p_sin_cantidad: sale sin cantidad y el evento lo dice (069)', () => {
+      const { s, env, frac } = planta()
+      const sinFrac = cantidades(env, frac).filter((c) => c.entidad !== 'fraccionado')
+      expect(s.pausaGeneral(sinFrac)).toMatchObject({ ok: false, codigo: 'CANTIDAD_REQUERIDA' })
+      const r = s.pausaGeneral(sinFrac, [frac]) as { ok: true; pausa_id: string }
+      expect(r.ok).toBe(true)
+      expect(estado(s, frac)).toBe('pausado')
+      expect(partes(s).find((p) => p.entidad_id === frac)).toMatchObject({ empleado_id: 'do4', cantidad: null, hasta: expect.any(String) })
+      const ev = (s.consultar('eventos') as Ev[]).find((e) => e.datos.pausa_general === r.pausa_id && e.accion === 'salir' && e.empleado_id === 'do4')
+      expect(ev?.datos).toEqual({ pausa_general: r.pausa_id, sin_cantidad: true })
+    })
+
+    it('un envasado en p_sin_cantidad igual pide su cantidad (069: solo fraccionados)', () => {
+      const { s, env, frac } = planta()
+      const r = s.pausaGeneral(cantidades(env, frac).filter((c) => c.entidad !== 'envasado'), [env])
+      expect(r).toMatchObject({ ok: false, codigo: 'CANTIDAD_REQUERIDA' })
+    })
+
     it('cantidad 0 con motivo: se acepta y el motivo queda en la participación y en el evento', () => {
       const { s, env, frac } = planta()
       const r = s.pausaGeneral(

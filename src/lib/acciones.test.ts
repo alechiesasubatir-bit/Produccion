@@ -349,6 +349,16 @@ describe('materias primas a mano (038)', () => {
   })
 })
 
+describe('pausa general: fraccionados sin cantidad (069)', () => {
+  it('manda p_sin_cantidad solo si hay alguno', async () => {
+    rpc.mockResolvedValue({ data: { ok: true, pausa_id: 'P1' }, error: null })
+    await pausaGeneral([])
+    expect(rpc).toHaveBeenLastCalledWith('pausa_general', { p_cantidades: [] })
+    await pausaGeneral([], ['R1'])
+    expect(rpc).toHaveBeenLastCalledWith('pausa_general', { p_cantidades: [], p_sin_cantidad: ['R1'] })
+  })
+})
+
 describe('pallets (039)', () => {
   it('declarar, retirar y editar llaman a sus RPC (registra solo si hay)', async () => {
     rpc.mockResolvedValue({ data: { ok: true, id: 'P1', numero: 2, suma: 240, cantidad_orden: 200, declarado_at: '2026-12-09T13:05:00Z' }, error: null })

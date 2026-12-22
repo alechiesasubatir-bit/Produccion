@@ -303,6 +303,7 @@
 .pg-unidad:focus-visible,
 .pg-sumar:focus-visible,
 .pg-reanudar input:focus-visible,
+.pg-sin-cantidad input:focus-visible,
 .pg-operaria input:focus-visible {
   outline: 2px solid var(--foco);
   outline-offset: 1px;
@@ -323,6 +324,22 @@
   height: 16px;
   margin: 0;
   accent-color: var(--arranque);
+}
+
+/* Pausa General (069): un fraccionado se puede pausar sin declarar cantidad. */
+.pg-sin-cantidad {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.pg-sin-cantidad input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
 }
 
 .pg-operarias-arranque {

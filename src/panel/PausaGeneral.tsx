@@ -148,6 +148,9 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
   const [textos, setTextos] = useState<Record<string, string>>({})
   // Motivo de cada cantidad en 0 (misma clave que textos): sin motivo, el 0 no cuenta como declarado.
   const [motivos, setMotivos] = useState<Record<string, string>>({})
+  // 069: fraccionados tildados «Pausar sin declarar cantidad» (ids): sus operarias salen sin cantidad
+  const [sinCantidad, setSinCantidad] = useState<ReadonlySet<string>>(new Set())
+  const exento = (o: { entidad: EntidadAccion; id: string }) => o.entidad === 'fraccionado' && sinCantidad.has(o.id)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -168,7 +171,7 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
   }, [])
 
   const lista = ordenes ?? []
-  const cantidades: CantidadOrden[] = lista.filter(pideCantidad).flatMap((o) =>
+  const cantidades: CantidadOrden[] = lista.filter((o) => pideCantidad(o) && !exento(o)).flatMap((o) =>
     o.operarias.flatMap((op) => {
       const k = `${clave(o)}:${op.empleado_id}`
       const n = parsearCantidad(textos[k] ?? '', true)
@@ -178,7 +181,8 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
       return [{ entidad: o.entidad, id: o.id, empleadoId: op.empleado_id, cantidad: n, unidad: unidadPorDefecto(), ...(n === 0 ? { motivo } : {}) }]
     }),
   )
-  const puedeConfirmar = lista.length > 0 && faltanCantidades(lista, cantidades).length === 0 && !enviando
+  const puedeConfirmar =
+    lista.length > 0 && faltanCantidades(lista.filter((o) => !exento(o)), cantidades).length === 0 && !enviando
   const sucio =
     Object.values(textos).some((t) => t.trim() !== '') ||
     Object.values(motivos).some((t) => t.trim() !== '')
@@ -187,7 +191,8 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
   const confirmar = async () => {
     setEnviando(true)
     setError(null)
-    const r = await pausaGeneral(cantidades)
+    const sin = lista.filter(exento).map((o) => o.id)
+    const r = await (sin.length > 0 ? pausaGeneral(cantidades, sin) : pausaGeneral(cantidades))
     setEnviando(false)
     if (r.ok) onListo()
     else setError(r.texto)
@@ -200,7 +205,7 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
       {lista.length > 0 && (
         <p className="pg-nota">
           Se pausan todas las órdenes en marcha y salen las operarias. En envasado, fraccionado y etiquetado, cargá
-          cuánto hizo cada una.
+          cuánto hizo cada una (un fraccionado se puede pausar sin declarar cantidad).
         </p>
       )}
       {GRUPOS_PAUSA.map((g) => {
@@ -219,7 +224,24 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
                       {o.enCurso ? 'En curso' : 'Pausada'}
                     </span>
                   </div>
-                  {!pideCantidad(o) || o.operarias.length === 0 ? (
+                  {o.entidad === 'fraccionado' && o.operarias.length > 0 && (
+                    <label className="pg-sin-cantidad">
+                      <input
+                        type="checkbox"
+                        checked={sinCantidad.has(o.id)}
+                        onChange={(e) =>
+                          setSinCantidad((s) => {
+                            const n = new Set(s)
+                            if (e.target.checked) n.add(o.id)
+                            else n.delete(o.id)
+                            return n
+                          })
+                        }
+                      />
+                      Pausar sin declarar cantidad
+                    </label>
+                  )}
+                  {!pideCantidad(o) || o.operarias.length === 0 || exento(o) ? (
                     <p className="pg-operarias">
                       {o.operarias.length > 0 ? o.operarias.map((op) => op.nombre).join(', ') : 'Sin operarias'}
                     </p>

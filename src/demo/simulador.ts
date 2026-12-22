@@ -236,7 +236,8 @@ export type Simulador = {
   /** Update directo de un envasado, validado como el trigger envasados_validar_edicion. */
   editarEnvasado(id: string, cambios: Fila): { ok: true } | Rechazo
   /** Como la RPC pausa_general: pausa todo lo que está en marcha y saca a las operarias con su cantidad. */
-  pausaGeneral(cantidades: Fila[] | null): { ok: true; pausa_id: string; ordenes: number } | Rechazo
+  /** `sinCantidad`: fraccionados que se pausan sin declarar cantidad (069). */
+  pausaGeneral(cantidades: Fila[] | null, sinCantidad?: string[] | null): { ok: true; pausa_id: string; ordenes: number } | Rechazo
   /** Como la RPC arranque_general: reanuda las elegidas con sus operarias y cierra la pausa. */
   arranqueGeneral(ordenes: Fila[] | null): { ok: true; reanudadas: number } | Rechazo
 }
@@ -723,7 +724,7 @@ export function crearSimulador(opts: {
     return [producto(r.producto_id)?.nombre ?? r.descripcion ?? 'fraccionado', presOpc(r.presentacion_id)?.nombre].filter(Boolean).join(' ')
   }
 
-  function pausaGeneral(cantidades: Fila[] | null): { ok: true; pausa_id: string; ordenes: number } | Rechazo {
+  function pausaGeneral(cantidades: Fila[] | null, sinCantidad: string[] | null = null): { ok: true; pausa_id: string; ordenes: number } | Rechazo {
     if (cantidades !== null && !Array.isArray(cantidades)) return rech('CANTIDAD_REQUERIDA')
     if (pausaAbierta()) return rech('PAUSA_GENERAL_ACTIVA')
     const enAlcance = (['envasado', 'fabricacion', 'fraccionado', 'etiquetado'] as const).flatMap((entidad) =>
@@ -736,6 +737,8 @@ export function crearSimulador(opts: {
     const declarado = new Map<Participacion, { cantidad: number; unidad: Unidad; motivo: string | null }>()
     for (const { entidad, x, ps } of enAlcance) {
       if (entidad === 'fabricacion') continue
+      // 069: el fraccionado tildado sale sin cantidad, como la fabricación
+      if (entidad === 'fraccionado' && (sinCantidad ?? []).includes(x.id)) continue
       for (const p of ps) {
         const c = (cantidades ?? []).find(
           (y) => y !== null && typeof y === 'object' && y.entidad === entidad && y.entidad_id === x.id && y.empleado_id === p.empleado_id,
@@ -771,7 +774,11 @@ export function crearSimulador(opts: {
           x.id,
           'salir',
           p.empleado_id,
-          d ? { ...datos, cantidad: d.cantidad, unidad: d.unidad, ...(d.motivo ? { motivo: d.motivo } : {}) } : datos,
+          d
+            ? { ...datos, cantidad: d.cantidad, unidad: d.unidad, ...(d.motivo ? { motivo: d.motivo } : {}) }
+            : entidad === 'fraccionado'
+              ? { ...datos, sin_cantidad: true }
+              : datos,
           ENCARGADA.id,
         )
       }
