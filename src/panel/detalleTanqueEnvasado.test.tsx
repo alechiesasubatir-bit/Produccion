@@ -72,10 +72,25 @@ describe('DetalleTanque: envasado de la encargada', () => {
     m.participaciones = [part('e1', 'Vieja Salida', '2026-10-21T09:00:00Z'), part('e2', 'Laura Paz'), part('e5', 'Inés Gil')]
   })
 
-  it('pausa por la primera operaria activa de la orden (no por accionPanel)', async () => {
+  it('pausa declarando lo de cada una (072), por la primera operaria activa (no por accionPanel)', async () => {
     montar('envasando')
     await clic('Pausar')
-    expect(m.accionPorOperaria).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', accion: 'pausar', empleadoId: 'e2', registra: 'E1' })
+    const c = screen.getByRole('dialog', { name: 'Antes de pausar: ¿Cuántas unidades envasó cada una?' })
+    const campos = within(c).getAllByRole('textbox')
+    fireEvent.change(campos[0], { target: { value: '10' } })
+    fireEvent.change(campos[1], { target: { value: '7' } })
+    await act(async () => fireEvent.click(within(c).getByRole('button', { name: 'Confirmar' })))
+    expect(m.accionPorOperaria).toHaveBeenCalledWith({
+      entidad: 'envasado',
+      id: 'v1',
+      accion: 'pausar',
+      empleadoId: 'e2',
+      registra: 'E1',
+      cantidades: [
+        { empleadoId: 'e2', cantidad: 10, unidad: 'u' },
+        { empleadoId: 'e5', cantidad: 7, unidad: 'u' },
+      ],
+    })
     expect(m.accionPanel).not.toHaveBeenCalled()
   })
 
@@ -147,8 +162,17 @@ describe('DetalleTanque: envasado de la encargada', () => {
     expect(m.accionPanel).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', accion: 'finalizar' })
   })
 
-  it('el administrador pausa por el panel, sin operaria', async () => {
+  it('el administrador también declara al pausar (072)', async () => {
     m.accionPanel.mockResolvedValue(OK)
+    montar('envasando', { modo: 'admin' })
+    await clic('Pausar')
+    expect(screen.getByRole('dialog', { name: 'Antes de pausar: ¿Cuántas unidades envasó cada una?' })).toBeInTheDocument()
+    expect(m.accionPanel).not.toHaveBeenCalled()
+  })
+
+  it('el administrador pausa por el panel si no hay nadie trabajando', async () => {
+    m.accionPanel.mockResolvedValue(OK)
+    m.participaciones = []
     montar('envasando', { modo: 'admin' })
     await clic('Pausar')
     expect(m.accionPanel).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', accion: 'pausar' })

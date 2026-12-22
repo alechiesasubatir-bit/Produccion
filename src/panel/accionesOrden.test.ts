@@ -4,9 +4,11 @@ import { accionPrincipal, porOperaria } from './accionesOrden'
 
 describe('porOperaria (la misma regla que el detalle de una orden)', () => {
   const env = { entidad: 'envasado' as const }
-  it('la encargada pausa por una operaria; el panel no', () => {
+  it('pausar con operarias pide sus cantidades (072); sin nadie, el panel pausa directo', () => {
     expect(porOperaria({ ...env, accion: 'pausar', activas: 1, esEncargada: true })).toBe(true)
-    expect(porOperaria({ ...env, accion: 'pausar', activas: 1, esEncargada: false })).toBe(false)
+    expect(porOperaria({ ...env, accion: 'pausar', activas: 1, esEncargada: false })).toBe(true)
+    expect(porOperaria({ entidad: 'fraccionado', accion: 'pausar', activas: 2, esEncargada: false })).toBe(true)
+    expect(porOperaria({ ...env, accion: 'pausar', activas: 0, esEncargada: false })).toBe(false)
   })
   it('reanudar sin nadie va por una operaria', () => {
     expect(porOperaria({ ...env, accion: 'reanudar', activas: 0, esEncargada: false })).toBe(true)

@@ -302,7 +302,26 @@ describe('simulador de la demo', () => {
       const { env } = chico(s)
       s.accion('envasado', env, 'iniciar', 'do1')
       expect(s.accion('envasado', env, 'pausar', 'do2')).toMatchObject({ ok: false, codigo: 'NO_PARTICIPA' })
-      expect(s.accion('envasado', env, 'pausar', 'do1')).toMatchObject({ ok: true })
+      expect(s.accion('envasado', env, 'pausar', 'do1', [{ empleado_id: 'do1', cantidad: 4, unidad: 'u' }])).toMatchObject({ ok: true })
+    })
+
+    it('pausar un envasado pide la cantidad de cada una; su tramo se cierra y sigue en la orden (072)', () => {
+      const s = nuevo()
+      const { env } = chico(s)
+      s.accion('envasado', env, 'iniciar', 'do1')
+      s.accion('envasado', env, 'sumarse', 'do2')
+      expect(s.accion('envasado', env, 'pausar')).toMatchObject({ ok: false, codigo: 'CANTIDAD_REQUERIDA' })
+      expect(s.accion('envasado', env, 'pausar', null, [{ empleado_id: 'do1', cantidad: 5, unidad: 'u' }])).toMatchObject({ ok: false, codigo: 'CANTIDAD_REQUERIDA' })
+      expect(
+        s.accion('envasado', env, 'pausar', null, [
+          { empleado_id: 'do1', cantidad: 5, unidad: 'u' },
+          { empleado_id: 'do2', cantidad: 3, unidad: 'u' },
+        ]),
+      ).toMatchObject({ ok: true })
+      const ps = partes(s).filter((p) => p.entidad_id === env)
+      expect(ps.filter((p) => p.hasta !== null).map((p) => [p.empleado_id, p.cantidad])).toEqual([['do1', 5], ['do2', 3]])
+      expect(ps.filter((p) => p.hasta === null).map((p) => p.empleado_id).sort()).toEqual(['do1', 'do2'])
+      expect(s.accion('envasado', env, 'reanudar')).toMatchObject({ ok: true })
     })
 
     it('OPERARIA_OCUPADA solo si está en otro envasado activo (los pausados no bloquean)', () => {
@@ -312,7 +331,7 @@ describe('simulador de la demo', () => {
       const otro = flujo(s).filter((f) => f.entidad === 'envasado').find((f) => f.id !== env)!.id
       s.accion('envasado', env, 'iniciar', 'do1')
       expect(s.accion('envasado', otro, 'iniciar', 'do1')).toMatchObject({ ok: false, codigo: 'OPERARIA_OCUPADA' })
-      s.accion('envasado', env, 'pausar', 'do1')
+      s.accion('envasado', env, 'pausar', 'do1', [{ empleado_id: 'do1', cantidad: 4, unidad: 'u' }])
       expect(s.accion('envasado', otro, 'iniciar', 'do1')).toMatchObject({ ok: true })
       // reanudar el pausado: do1 está activa en el otro
       expect(s.accion('envasado', env, 'reanudar', 'do1')).toMatchObject({ ok: false, codigo: 'OPERARIA_OCUPADA' })

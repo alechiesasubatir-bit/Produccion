@@ -45,7 +45,7 @@ type Paso =
       /** Las ocupadas se pueden elegir y la orden queda en espera de ellas. */
       ocupadas?: boolean
     }
-  | { tipo: 'cantidad'; que: 'sacar' | 'finalizar'; personas: OperariaEnOrden[] }
+  | { tipo: 'cantidad'; que: 'sacar' | 'finalizar' | 'pausar'; personas: OperariaEnOrden[] }
   // (045) lo declarado no coincide con el PDF: falta cargar la diferencia antes de finalizar
   | { tipo: 'diferencia'; dif: Diferencia; empleadoId: string; cantidades: Cantidad[] }
   // etiquetado: al finalizar no llega a la cantidad: ¿sacar solo a las operarias (queda en pausa) o cerrarlo?
@@ -64,6 +64,7 @@ export function useGestionOperarias({
   sinOperarias,
   asignadas = [],
   permitirEspera = true,
+  pausarSinNadie,
 }: {
   orden: OrdenEnvasable
   activas: OperariaEnOrden[] | (() => Promise<OperariaEnOrden[]>)
@@ -74,6 +75,8 @@ export function useGestionOperarias({
   asignadas?: Asignada[]
   /** false: sin asignar en espera (el detalle del tanque no conoce las asignadas de la orden). */
   permitirEspera?: boolean
+  /** Pausar un envasado/fraccionado sin nadie trabajando: no hay qué declarar, el administrador lo pausa por el panel. */
+  pausarSinNadie?: () => void
 }): { ejecutar: (a: AccionOperarias) => Promise<void>; sumarA: (empleadoId: string) => Promise<void>; aviso: string | null; abierto: boolean; dialogos: ReactNode } {
   const modo = useModoPanel()
   const registra = modo.modo === 'encargada' ? modo.encargada.empleado_id : undefined
@@ -105,7 +108,10 @@ export function useGestionOperarias({
     try {
       const quienes = await leerActivas()
       if (a === 'pausar') {
+        if (quienes.length === 0 && orden.entidad !== 'etiquetado' && pausarSinNadie) return pausarSinNadie()
         if (quienes.length === 0) return setAviso('No hay operarias trabajando en esta orden.')
+        // envasado/fraccionado: cada una declara lo hecho antes de pausar (072); el etiquetado no
+        if (orden.entidad !== 'etiquetado') return setPaso({ tipo: 'cantidad', que: 'pausar', personas: quienes })
         return terminar(await llamar('pausar', quienes[0].empleado_id))
       }
       if (a === 'finalizar') {
@@ -194,6 +200,8 @@ export function useGestionOperarias({
 
   const confirmarCantidades = async (p: Extract<Paso, { tipo: 'cantidad' }>, cantidades: Cantidad[], motivo?: string) => {
     setPaso(null)
+    // pausar (072): la base cierra el tramo de cada una con lo declarado y las deja en la orden
+    if (p.que === 'pausar') return terminar(await llamar('pausar', p.personas[0].empleado_id, cantidades, motivo))
     if (p.que === 'finalizar') {
       // etiquetado que no llega a su cantidad: antes de cerrarlo, preguntar (puede ser que solo se vaya ella)
       const total = (orden.esperado?.hecho ?? 0) + cantidades.reduce((a, c) => a + c.cantidad, 0)
@@ -241,9 +249,12 @@ export function useGestionOperarias({
           <DeclararCantidad
             personas={paso.personas}
             unidad="u"
-            titulo={preguntaCantidad(orden.entidad, 'u', paso.que === 'sacar' ? paso.personas[0].nombre : 'cada una')}
+            titulo={
+              (paso.que === 'pausar' ? 'Antes de pausar: ' : '') +
+              preguntaCantidad(orden.entidad, 'u', paso.que === 'sacar' || (paso.que === 'pausar' && paso.personas.length === 1) ? paso.personas[0].nombre : 'cada una')
+            }
             aviso={paso.que === 'finalizar' && orden.esperado ? avisoEsperado(orden.esperado) : undefined}
-            permitirCero={paso.que === 'sacar'}
+            permitirCero={paso.que === 'sacar' || paso.que === 'pausar'}
             onConfirmar={(c, motivo) => void confirmarCantidades(paso, c, motivo)}
             onCancelar={() => setPaso(null)}
           />

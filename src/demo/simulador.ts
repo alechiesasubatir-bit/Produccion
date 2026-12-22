@@ -971,7 +971,19 @@ export function crearSimulador(opts: {
     }
 
     // cantidades declaradas: envasado/fraccionado al salir o finalizar (obligatorias solo desde la tablet)
+    // y al pausar (072: obligatorias también desde el panel)
     const declarado = new Map<string, CantidadDeclarada>()
+    const pausaDeclara = a === 'pausar' && (entidad === 'envasado' || entidad === 'fraccionado')
+    if (pausaDeclara) {
+      if (cantidades !== null && !Array.isArray(cantidades)) return rechazo('CANTIDAD_REQUERIDA')
+      // como en la base, quien acciona desde la tablet sin nadie en la orden también declara
+      const deben = abreQuienAcciona && empleadoId ? [empleadoId] : en.map((p) => p.empleado_id)
+      for (const q of deben) {
+        const c = (cantidades ?? []).find((y) => y.empleado_id === q)
+        if (!cantidadValida(c, entidad)) return rechazo('CANTIDAD_REQUERIDA')
+        declarado.set(q, c as CantidadDeclarada)
+      }
+    }
     if (a === 'salir' || a === 'finalizar' || a === 'cancelar') {
       if (cantidades !== null && !Array.isArray(cantidades)) return rechazo('CANTIDAD_REQUERIDA')
       // envasado/fraccionado al salir o finalizar; la fabricación, solo quien sale (032)
@@ -1013,6 +1025,12 @@ export function crearSimulador(opts: {
     } else if (a === 'pausar') {
       x.estado = fab ? 'pausada' : 'pausado'
       x.reanudarEn = t + entre(6, 18) * MIN
+      if (pausaDeclara) {
+        // 072: cada tramo se cierra con lo declarado y se abre otro: siguen en la orden y vuelven al reanudar
+        const siguen = abiertas(entidad, id).map((p) => p.empleado_id)
+        cerrarPartes(entidad, id, declarado)
+        for (const q of siguen) abrirParte(entidad, id, q)
+      }
     } else if (a === 'reanudar') {
       x.estado = fab ? 'fabricando' : 'activo'
       x.reanudarEn = null
@@ -1052,7 +1070,7 @@ export function crearSimulador(opts: {
     const datos: Fila =
       a === 'salir' && propia
         ? { cantidad: propia.cantidad, unidad: propia.unidad }
-        : a === 'finalizar' && declarado.size
+        : (a === 'finalizar' || pausaDeclara) && declarado.size
           ? { cantidades: [...declarado.values()].map((c) => ({ empleado_id: c.empleado_id, cantidad: c.cantidad, unidad: c.unidad })) }
           : {}
     evento(entidad, id, a, empleadoId, datos, null, registra)
@@ -1327,7 +1345,13 @@ export function crearSimulador(opts: {
     encargadaControla()
     // alguna pausa de vez en cuando
     for (const f of fabs) if (f.estado === 'fabricando' && azar() < 0.006) accion('fabricacion', f.id, 'pausar')
-    for (const e of envs) if (e.estado === 'activo' && azar() < 0.006) accion('envasado', e.id, 'pausar')
+    for (const e of envs) {
+      if (e.estado !== 'activo' || azar() >= 0.006) continue
+      // 072: al pausar, cada una declara lo hecho hasta ahí
+      const en = abiertas('envasado', e.id)
+      const parte = Math.max(1, Math.round(e.cantidad / 4 / Math.max(1, en.length)))
+      accion('envasado', e.id, 'pausar', null, en.map((p) => ({ empleado_id: p.empleado_id, cantidad: parte, unidad: 'u' })))
+    }
     // tanques listos: cargar el envasado de lo que falta
     for (const f of fabs) {
       // el granel de stock se envasa solo desde un PDF o a mano: el piloto no lo toca

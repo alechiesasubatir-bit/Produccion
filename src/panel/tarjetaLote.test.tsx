@@ -118,8 +118,10 @@ describe('TarjetaLote', () => {
     expect(within(filas[0]).getByRole('button', { name: 'Asignar operarias' })).toBeInTheDocument()
     await act(async () => fireEvent.click(within(filas[0]).getByRole('button', { name: 'Asignar operarias' })))
     expect(m.ejecutar).toHaveBeenCalledWith('asignar')
+    // pausar con operarias declara lo hecho (072): va por el diálogo de operarias
     await act(async () => fireEvent.click(within(filas[1]).getByRole('button', { name: 'Pausar' })))
-    expect(onAccion).toHaveBeenCalledWith(lote.miembros[1], 'pausar')
+    expect(m.ejecutar).toHaveBeenCalledWith('pausar')
+    expect(onAccion).not.toHaveBeenCalledWith(lote.miembros[1], 'pausar')
   })
 
   it('en cola con asignadas y ninguna libre, el botón principal espera a que se liberen', async () => {

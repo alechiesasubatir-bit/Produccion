@@ -351,11 +351,41 @@ describe('detalle de envasado: pausar y reanudar', () => {
     m.cargarCandidatas.mockResolvedValue([{ empleado_id: 'e6', nombre: 'Ana Rey', ocupadaEn: null }])
   })
 
-  it('la encargada pausa por la primera operaria activa', async () => {
+  it('la encargada pausa declarando lo de cada una (072), por la primera operaria activa', async () => {
     montar(fila({ estado: 'activo', operarias: [laura, ines] }), encargada())
     await clic('Pausar')
-    expect(m.accionPorOperaria).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', accion: 'pausar', empleadoId: 'e2', registra: 'E1' })
+    expect(m.accionPorOperaria).not.toHaveBeenCalled()
+    const c = dialogo(/Antes de pausar: ¿Cuántas unidades envasó cada una/)
+    const campos = within(c).getAllByRole('textbox')
+    fireEvent.change(campos[0], { target: { value: '30' } })
+    fireEvent.change(campos[1], { target: { value: '0' } })
+    expect(within(c).getByRole('button', { name: 'Confirmar' })).toBeDisabled()
+    fireEvent.change(within(c).getByRole('textbox', { name: 'Por qué 0' }), { target: { value: 'Recién llegó' } })
+    await clic('Confirmar', c)
+    expect(m.accionPorOperaria).toHaveBeenCalledWith({
+      entidad: 'envasado',
+      id: 'v1',
+      accion: 'pausar',
+      empleadoId: 'e2',
+      registra: 'E1',
+      cantidades: [
+        { empleadoId: 'e2', cantidad: 30, unidad: 'u' },
+        { empleadoId: 'e5', cantidad: 0, unidad: 'u' },
+      ],
+      motivo: 'Recién llegó',
+    })
     expect(m.accionPanel).not.toHaveBeenCalled()
+  })
+
+  it('el administrador también declara al pausar', async () => {
+    montar(fila({ estado: 'activo', operarias: [laura] }))
+    await clic('Pausar')
+    const c = dialogo(/Antes de pausar: ¿Cuántas unidades envasó Laura Paz/)
+    fireEvent.change(within(c).getByRole('textbox'), { target: { value: '12' } })
+    await clic('Confirmar', c)
+    expect(m.accionPorOperaria).toHaveBeenCalledWith({
+      entidad: 'envasado', id: 'v1', accion: 'pausar', empleadoId: 'e2', cantidades: [{ empleadoId: 'e2', cantidad: 12, unidad: 'u' }],
+    })
   })
 
   it('la encargada reanuda eligiendo quién (nadie sigue activa en una orden pausada)', async () => {
@@ -408,6 +438,9 @@ describe('detalle de envasado: pausar y reanudar', () => {
     m.accionPorOperaria.mockResolvedValue({ ok: false, codigo: 'NO_AUTORIZADO', texto: 'No tenés permiso para esta acción.' })
     montar(fila({ estado: 'activo', operarias: [laura] }), encargada(olvidar))
     await clic('Pausar')
+    const c = dialogo(/Antes de pausar/)
+    fireEvent.change(within(c).getByRole('textbox'), { target: { value: '5' } })
+    await clic('Confirmar', c)
     expect(olvidar).toHaveBeenCalled()
   })
 })

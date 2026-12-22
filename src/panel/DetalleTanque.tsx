@@ -96,6 +96,7 @@ function Acciones({
     // Sin operarias, solo el administrador cierra por el panel: la encargada sin empleado recibiría
     // NO_AUTORIZADO y volvería a «¿Quién sos?».
     sinOperarias: () => (esEncargada ? onHecho('Asigná operarias primero.') : void accionar('finalizar')),
+    pausarSinNadie: esEncargada ? undefined : () => void accionar('pausar'),
   })
   // Una fabricación no se inicia sin fabricante (031): el panel pregunta quién la fabrica.
   const iniciar = useIniciarFabricacion({ id, tanque: tanqueCodigo, asignada, onHecho })
@@ -123,7 +124,8 @@ function Acciones({
       return iniciar.pedir()
     }
     // reanudar envasado/fraccionado va siempre por una operaria: si quedó sin nadie, se elige quién (033)
-    if (esOperaria && (a === 'finalizar' || a === 'reanudar' || (esEncargada && a === 'pausar'))) {
+    // pausar declara lo hecho por cada una (072)
+    if (esOperaria && (a === 'finalizar' || a === 'reanudar' || a === 'pausar')) {
       setConfirmando(null)
       return gestion.ejecutar(a as 'pausar' | 'reanudar' | 'finalizar')
     }
