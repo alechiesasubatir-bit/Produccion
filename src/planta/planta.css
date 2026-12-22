@@ -681,6 +681,27 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Sacar a una operaria con 0 (070): el motivo, en letra normal. */
+.declarar-motivo {
+  min-height: 48px;
+  padding: 0 12px;
+  border: 2px solid var(--tinta);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 18px;
+}
+
+.declarar-motivo:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: 2px;
+}
+
+.declarar-ayuda {
+  margin: 0;
+  font-size: 14px;
+  color: var(--tinta-2);
+}
+
 /* Aviso que no bloquea (lo declarado no llega a la cantidad de la orden). */
 .declarar-aviso {
   margin: 0;

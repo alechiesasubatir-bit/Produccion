@@ -72,6 +72,30 @@ describe('useGestionOperarias: sacar con la lectura de las activas caída', () =
   })
 })
 
+describe('useGestionOperarias: sacar a quien no llegó a hacer nada (070)', () => {
+  beforeEach(() => {
+    m.accionPorOperaria.mockReset().mockResolvedValue({ ok: true })
+    m.cargarCandidatas.mockReset().mockResolvedValue([])
+  })
+
+  it('acepta 0 con el motivo y lo manda al salir', async () => {
+    render(<Prueba activas={async () => [ana, rosa]} />)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sacar' })))
+    const d = screen.getByRole('dialog', { name: 'Sacar operaria' })
+    fireEvent.click(within(d).getByRole('radio', { name: /Rosa Díaz/ }))
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Confirmar' })))
+    const cant = screen.getByRole('dialog', { name: /Rosa Díaz/ })
+    fireEvent.change(within(cant).getByLabelText('Rosa Díaz'), { target: { value: '0' } })
+    const confirmar = within(cant).getByRole('button', { name: 'Confirmar' })
+    expect(confirmar).toBeDisabled()
+    fireEvent.change(within(cant).getByLabelText('Por qué 0'), { target: { value: 'No llegó a hacer nada' } })
+    await act(async () => fireEvent.click(confirmar))
+    expect(m.accionPorOperaria).toHaveBeenCalledWith(
+      expect.objectContaining({ accion: 'salir', empleadoId: rosa.empleado_id, motivo: 'No llegó a hacer nada', cantidades: [expect.objectContaining({ cantidad: 0 })] }),
+    )
+  })
+})
+
 describe('useGestionOperarias: al finalizar ya no pregunta «¿Sobró o faltó?»', () => {
   beforeEach(() => {
     m.accionPorOperaria.mockReset()
@@ -159,5 +183,66 @@ describe('useGestionOperarias: lo declarado no coincide con el PDF (045)', () =>
     expect(m.accionPorOperaria).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('alert')).toHaveTextContent('faltan declarar 330 L como sobrante')
     expect(screen.getByRole('button', { name: 'Finalizar' })).toBeInTheDocument()
+  })
+})
+
+// Etiquetado que no llega a su cantidad al finalizar: pregunta antes de cerrarlo (hoy se cerró uno con 178 de 400)
+function PruebaEtiquetado({ activas }: { activas: () => Promise<OperariaEnOrden[]> }) {
+  const g = useGestionOperarias({
+    orden: { entidad: 'etiquetado', id: 'q1', estado: 'activo', producto_tipo: null, titulo: 'Frente 5 L', esperado: { cantidad: 400, hecho: 0 } },
+    activas,
+    onCambio: () => {},
+  })
+  return (
+    <>
+      <button type="button" onClick={() => void g.ejecutar('finalizar')}>
+        Finalizar
+      </button>
+      {g.aviso && <p role="alert">{g.aviso}</p>}
+      {g.dialogos}
+    </>
+  )
+}
+
+describe('useGestionOperarias: etiquetado que no llega a su cantidad', () => {
+  beforeEach(() => {
+    m.accionPorOperaria.mockReset().mockResolvedValue({ ok: true })
+  })
+
+  async function declarar(valor: string) {
+    render(<PruebaEtiquetado activas={async () => [ana]} />)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalizar' })))
+    fireEvent.change(screen.getByLabelText('Ana Rey'), { target: { value: valor } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar' })))
+  }
+
+  it('con menos de lo pedido pregunta; «Sacar solo a Ana» la saca con lo suyo y no finaliza', async () => {
+    await declarar('178')
+    const d = screen.getByRole('dialog', { name: 'Faltan unidades' })
+    expect(within(d).getByText('Faltan 222 u (178 de 400)')).toBeInTheDocument()
+    expect(m.accionPorOperaria).not.toHaveBeenCalled()
+    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Sacar solo a Ana Rey' })))
+    expect(m.accionPorOperaria).toHaveBeenCalledTimes(1)
+    expect(m.accionPorOperaria).toHaveBeenCalledWith(
+      expect.objectContaining({ entidad: 'etiquetado', accion: 'salir', empleadoId: 'e1', cantidades: [expect.objectContaining({ cantidad: 178 })] }),
+    )
+  })
+
+  it('«Finalizar igual» lo cierra como antes', async () => {
+    await declarar('178')
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalizar igual' })))
+    expect(m.accionPorOperaria).toHaveBeenCalledWith(expect.objectContaining({ accion: 'finalizar', empleadoId: 'e1' }))
+  })
+
+  it('«Cancelar» no manda nada', async () => {
+    await declarar('178')
+    await act(async () => fireEvent.click(within(screen.getByRole('dialog', { name: 'Faltan unidades' })).getByRole('button', { name: 'Cancelar' })))
+    expect(m.accionPorOperaria).not.toHaveBeenCalled()
+  })
+
+  it('si completa la cantidad, finaliza directo', async () => {
+    await declarar('400')
+    expect(screen.queryByRole('dialog', { name: 'Faltan unidades' })).not.toBeInTheDocument()
+    expect(m.accionPorOperaria).toHaveBeenCalledWith(expect.objectContaining({ accion: 'finalizar' }))
   })
 })

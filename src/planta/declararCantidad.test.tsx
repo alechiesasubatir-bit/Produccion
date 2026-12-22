@@ -51,4 +51,21 @@ describe('DeclararCantidad', () => {
     fireEvent.change(screen.getByLabelText('Ana'), { target: { value: valor } })
     expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
   })
+
+  it('sin permitirCero, 0 no se acepta (planta)', () => {
+    render(<DeclararCantidad personas={[personas[0]]} unidad="u" titulo="t" onConfirmar={() => {}} onCancelar={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Ana'), { target: { value: '0' } })
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
+    expect(screen.queryByLabelText('Por qué 0')).toBeNull()
+  })
+
+  it('con permitirCero, 0 pide el motivo y lo devuelve (070)', () => {
+    const onConfirmar = vi.fn()
+    render(<DeclararCantidad personas={[personas[0]]} unidad="u" titulo="t" permitirCero onConfirmar={onConfirmar} onCancelar={() => {}} />)
+    fireEvent.change(screen.getByLabelText('Ana'), { target: { value: '0' } })
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Por qué 0'), { target: { value: ' cambio de operaria ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+    expect(onConfirmar).toHaveBeenCalledWith([{ empleadoId: 'E1', cantidad: 0, unidad: 'u' }], 'cambio de operaria')
+  })
 })

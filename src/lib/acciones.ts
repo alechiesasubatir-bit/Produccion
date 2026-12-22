@@ -108,6 +108,8 @@ export function accionPorOperaria(p: {
   empleadoId: string
   registra?: string
   cantidades?: Cantidad[]
+  /** Salir con 0: por qué no llegó a hacer nada (070). */
+  motivo?: string
 }): Promise<Resultado<{ fabricacionCerrada: boolean }>> {
   return ejecutarAccion(p)
 }

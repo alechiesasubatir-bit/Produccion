@@ -11,6 +11,7 @@ export function DeclararCantidad({
   unidad,
   titulo,
   aviso,
+  permitirCero = false,
   onConfirmar,
   onCancelar,
 }: {
@@ -19,18 +20,24 @@ export function DeclararCantidad({
   titulo: string
   /** Aviso con todo cargado (p. ej. lo declarado no llega a la cantidad): no bloquea confirmar. */
   aviso?: (total: number) => string | null
-  onConfirmar: (c: Cantidad[]) => void
+  /** Sacar a una operaria (070): acepta 0 si se escribe por qué (no llegó a hacer nada). */
+  permitirCero?: boolean
+  onConfirmar: (c: Cantidad[], motivo?: string) => void
   onCancelar: () => void
 }) {
   const [textos, setTextos] = useState<Record<string, string>>({})
+  const [motivo, setMotivo] = useState('')
 
-  const valores = personas.map((p) => parsearCantidad(textos[p.empleado_id] ?? ''))
-  const completo = valores.every((v) => v !== null)
+  const valores = personas.map((p) => parsearCantidad(textos[p.empleado_id] ?? '', permitirCero))
+  const hayCero = valores.some((v) => v === 0)
+  const completo = valores.every((v) => v !== null) && (!hayCero || motivo.trim() !== '')
   const textoAviso = completo && aviso ? aviso(valores.reduce<number>((a, v) => a + (v ?? 0), 0)) : null
 
   function confirmar() {
     if (!completo) return
-    onConfirmar(personas.map((p, i) => ({ empleadoId: p.empleado_id, cantidad: valores[i] as number, unidad })))
+    const c = personas.map((p, i) => ({ empleadoId: p.empleado_id, cantidad: valores[i] as number, unidad }))
+    if (hayCero) onConfirmar(c, motivo.trim())
+    else onConfirmar(c)
   }
 
   return (
@@ -55,6 +62,21 @@ export function DeclararCantidad({
           </span>
         </label>
       ))}
+      {permitirCero && !hayCero && <p className="declarar-ayuda">Si no llegó a hacer nada, poné 0.</p>}
+      {hayCero && (
+        <label className="declarar-campo">
+          <span className="declarar-nombre">¿Por qué 0?</span>
+          <input
+            className="declarar-motivo"
+            aria-label="Por qué 0"
+            type="text"
+            autoComplete="off"
+            placeholder="Por ejemplo: no llegó a hacer nada, cambio de operaria"
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+          />
+        </label>
+      )}
       {textoAviso && (
         <p className="declarar-aviso" role="status">
           {textoAviso}

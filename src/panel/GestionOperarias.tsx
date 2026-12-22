@@ -48,6 +48,8 @@ type Paso =
   | { tipo: 'cantidad'; que: 'sacar' | 'finalizar'; personas: OperariaEnOrden[] }
   // (045) lo declarado no coincide con el PDF: falta cargar la diferencia antes de finalizar
   | { tipo: 'diferencia'; dif: Diferencia; empleadoId: string; cantidades: Cantidad[] }
+  // etiquetado: al finalizar no llega a la cantidad: ¿sacar solo a las operarias (queda en pausa) o cerrarlo?
+  | { tipo: 'faltan'; personas: OperariaEnOrden[]; cantidades: Cantidad[]; total: number; cantidad: number }
 
 const TITULO = { asignar: 'Asignar operarias', sumar: 'Sumar operaria', sacar: 'Sacar operaria', reanudar: '¿Quién reanuda?', iniciar: 'Iniciar con las asignadas', cambiar: 'Cambiar asignación' }
 
@@ -87,7 +89,7 @@ export function useGestionOperarias({
     onCambio()
   }
 
-  const llamar = async (accion: 'salir' | 'pausar' | 'reanudar' | 'finalizar', empleadoId: string, cantidades?: Cantidad[]) =>
+  const llamar = async (accion: 'salir' | 'pausar' | 'reanudar' | 'finalizar', empleadoId: string, cantidades?: Cantidad[], motivo?: string) =>
     accionPorOperaria({
       entidad: orden.entidad,
       id: orden.id,
@@ -95,6 +97,7 @@ export function useGestionOperarias({
       empleadoId,
       ...(registra && { registra }),
       ...(cantidades && { cantidades }),
+      ...(motivo && { motivo }),
     })
 
   const ejecutar = async (a: AccionOperarias) => {
@@ -189,10 +192,28 @@ export function useGestionOperarias({
     // ya no se pregunta «¿Sobró o faltó?»: si lo declarado no coincide con el PDF, la base pide la diferencia
   }
 
-  const confirmarCantidades = async (p: Extract<Paso, { tipo: 'cantidad' }>, cantidades: Cantidad[]) => {
+  const confirmarCantidades = async (p: Extract<Paso, { tipo: 'cantidad' }>, cantidades: Cantidad[], motivo?: string) => {
     setPaso(null)
-    if (p.que === 'finalizar') return finalizarCon(p.personas[0].empleado_id, cantidades)
-    terminar(await llamar('salir', p.personas[0].empleado_id, cantidades))
+    if (p.que === 'finalizar') {
+      // etiquetado que no llega a su cantidad: antes de cerrarlo, preguntar (puede ser que solo se vaya ella)
+      const total = (orden.esperado?.hecho ?? 0) + cantidades.reduce((a, c) => a + c.cantidad, 0)
+      if (orden.entidad === 'etiquetado' && orden.esperado && total < orden.esperado.cantidad) {
+        return setPaso({ tipo: 'faltan', personas: p.personas, cantidades, total, cantidad: orden.esperado.cantidad })
+      }
+      return finalizarCon(p.personas[0].empleado_id, cantidades)
+    }
+    // sacar: 0 u con motivo si no llegó a hacer nada (070)
+    terminar(await llamar('salir', p.personas[0].empleado_id, cantidades, motivo))
+  }
+
+  // «Sacar solo a …»: cada una sale con lo que declaró; al salir la última, la base deja la orden en pausa (033)
+  const sacarTodas = async (p: Extract<Paso, { tipo: 'faltan' }>) => {
+    setPaso(null)
+    for (const c of p.cantidades) {
+      const r = await llamar('salir', c.empleadoId, [c])
+      if (!r.ok) return terminar(r)
+    }
+    terminar({ ok: true })
   }
 
   const cerrarDiferencia = (p: Extract<Paso, { tipo: 'diferencia' }>, guardado: boolean) => {
@@ -222,9 +243,32 @@ export function useGestionOperarias({
             unidad="u"
             titulo={preguntaCantidad(orden.entidad, 'u', paso.que === 'sacar' ? paso.personas[0].nombre : 'cada una')}
             aviso={paso.que === 'finalizar' && orden.esperado ? avisoEsperado(orden.esperado) : undefined}
-            onConfirmar={(c) => void confirmarCantidades(paso, c)}
+            permitirCero={paso.que === 'sacar'}
+            onConfirmar={(c, motivo) => void confirmarCantidades(paso, c, motivo)}
             onCancelar={() => setPaso(null)}
           />
+        </Modal>
+      )}
+      {paso.tipo === 'faltan' && (
+        <Modal clase="modal-declarar" onCerrar={() => setPaso(null)}>
+          <div className="declarar" role="dialog" aria-label="Faltan unidades">
+            <h2 className="declarar-titulo">{`Faltan ${paso.cantidad - paso.total} u (${paso.total} de ${paso.cantidad})`}</h2>
+            <p className="declarar-ayuda">
+              Si otra operaria va a seguir, sacá {paso.personas.length === 1 ? 'solo a ' + paso.personas[0].nombre : 'a las operarias'}: el etiquetado
+              queda en pausa con lo declarado. Finalizalo solo si las que faltan no se van a etiquetar.
+            </p>
+            <div className="declarar-acciones">
+              <button type="button" className="boton" onClick={() => void sacarTodas(paso)}>
+                {paso.personas.length === 1 ? `Sacar solo a ${paso.personas[0].nombre}` : 'Sacarlas y dejarlo en pausa'}
+              </button>
+              <button type="button" className="boton boton-sec" onClick={() => (setPaso(null), void finalizarCon(paso.personas[0].empleado_id, paso.cantidades))}>
+                Finalizar igual
+              </button>
+              <button type="button" className="boton boton-sec" onClick={() => setPaso(null)}>
+                Cancelar
+              </button>
+            </div>
+          </div>
         </Modal>
       )}
       {paso.tipo === 'diferencia' && orden.entidad !== 'etiquetado' && (

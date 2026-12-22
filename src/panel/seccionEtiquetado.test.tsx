@@ -177,7 +177,7 @@ describe('SeccionEtiquetado', () => {
     })
   })
 
-  it('si lo declarado no llega a la cantidad avisa, pero deja confirmar (sin merma)', async () => {
+  it('si lo declarado no llega a la cantidad avisa y, al confirmar, pregunta antes de cerrarlo', async () => {
     montar([etq({ estado: 'activo', hecho: 30, operarias: [laura] })])
     await clic('Terminar')
     const d = screen.getByRole('dialog', { name: '¿Cuántas unidades etiquetó cada una?' })
@@ -186,6 +186,9 @@ describe('SeccionEtiquetado', () => {
     const confirmar = within(d).getByRole('button', { name: 'Confirmar' })
     expect(confirmar).toBeEnabled()
     await clic('Confirmar', d)
+    const faltan = screen.getByRole('dialog', { name: 'Faltan unidades' })
+    expect(within(faltan).getByText('Faltan 20 u (80 de 100)')).toBeInTheDocument()
+    await clic('Finalizar igual', faltan)
     expect(m.accionPorOperaria).toHaveBeenCalledWith(expect.objectContaining({ accion: 'finalizar', cantidades: [{ empleadoId: 'e2', cantidad: 50, unidad: 'u' }] }))
   })
 
