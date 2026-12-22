@@ -10,6 +10,7 @@ import type { OperariaFila } from './QuienTrabaja'
 import { ChecklistMp } from './ChecklistMp'
 import { DeclararCantidad } from './DeclararCantidad'
 import { PedirMotivo } from './PedirMotivo'
+import { ElegirTanque } from './ElegirTanque'
 import { TarjetaTarea } from './TarjetaTarea'
 
 // Fabricación propia en curso con fórmula: lleva checklist de materias primas.
@@ -23,6 +24,7 @@ type Paso =
   | { tipo: 'cantidad'; t: Tarea; accion: Accion }
   | { tipo: 'control'; t: Tarea; firmante: string }
   | { tipo: 'vencimiento'; t: Tarea }
+  | { tipo: 'tanque'; t: Tarea }
 
 // Antes de iniciar una fabricación: la fabricante verifica que el tanque está limpio (034, obligatorio) y,
 // si la orden no tiene vencimiento ni el producto plazo, carga la fecha (accion() no la deja iniciar sin ellos).
@@ -127,7 +129,7 @@ export function MisTareas({
   const [paso, setPaso] = useState<Paso | null>(null)
   // Al caer la pausa general se cierran el teclado de cantidades y las confirmaciones (la acción
   // ya no se puede mandar); el control para liberación sigue.
-  if (enPausa && (paso?.tipo === 'cantidad' || paso?.tipo === 'motivo' || paso?.tipo === 'confirmar' || paso?.tipo === 'vencimiento')) setPaso(null)
+  if (enPausa && (paso?.tipo === 'cantidad' || paso?.tipo === 'motivo' || paso?.tipo === 'confirmar' || paso?.tipo === 'vencimiento' || paso?.tipo === 'tanque')) setPaso(null)
   const yo: OperariaEnOrden = { empleado_id: empleadoId, nombre, desde: '' }
 
   const bloqueo = (t: Tarea) => {
@@ -200,6 +202,7 @@ export function MisTareas({
               bloqueadaPorPausa={enPausa}
               cargadoEn={cargadoEn}
               onAccion={(a) => accionar(t, a)}
+              onTanque={() => setPaso({ tipo: 'tanque', t })}
               bloqueoFinalizar={bloqueo(t)}
               checklist={
                 llevaChecklist(t) && (
@@ -268,6 +271,7 @@ export function MisTareas({
               bloqueadaPorPausa={enPausa}
               cargadoEn={cargadoEn}
               onAccion={(a) => accionar(t, a)}
+              onTanque={() => setPaso({ tipo: 'tanque', t })}
             />
           ))
         )}
@@ -302,6 +306,9 @@ export function MisTareas({
           onEnviar={(f) => enviar(paso, f)}
           onCancelar={() => setPaso(null)}
         />
+      )}
+      {paso?.tipo === 'tanque' && (
+        <ElegirTanque tarea={paso.t} empleadoId={empleadoId} onListo={() => setPaso(null)} onCancelar={() => setPaso(null)} />
       )}
       {paso?.tipo === 'vencimiento' && (
         <AntesDeIniciar

@@ -113,6 +113,7 @@ export function TarjetaTarea({
   esperandoLiberacion = false,
   asignadaA = null,
   bloqueadaPorPausa = false,
+  onTanque,
 }: {
   tarea: Tarea
   disponible: boolean
@@ -135,6 +136,8 @@ export function TarjetaTarea({
   asignadaA?: string | null
   // Planta en pausa general: las acciones quedan deshabilitadas (los parámetros de liberación no).
   bloqueadaPorPausa?: boolean
+  /** Fabricación en cola: la fabricante elige o cambia el tanque (071). */
+  onTanque?: () => void
 }) {
   const enControl = tarea.estado === 'en_control'
   const propia = !disponible && !enCurso && !enControl
@@ -207,6 +210,11 @@ export function TarjetaTarea({
         {enControl && (
           <button type="button" className="accion accion-controlar" disabled={!habilitado} onClick={onControlar}>
             {esperandoLiberacion ? 'Volver a enviar parámetros' : 'Parámetros de liberación'}
+          </button>
+        )}
+        {onTanque && tarea.entidad === 'fabricacion' && tarea.estado === 'cola' && (
+          <button type="button" className="accion accion-tanque" disabled={!habilitado || bloqueadaPorPausa} onClick={onTanque}>
+            {tarea.tanque_codigo ? 'Cambiar tanque' : 'Elegir tanque'}
           </button>
         )}
         {acciones.map((a) => {

@@ -208,8 +208,9 @@ export async function registrarControl(p: {
 }
 
 // Le pone, cambia o saca (null) el tanque a una fabricación en cola. Solo el administrador (029).
-export async function asignarTanque(fabricacionId: string, tanqueId: string | null): Promise<Resultado> {
-  const r = await llamar('asignar_tanque', { p_fab_id: fabricacionId, p_tanque_id: tanqueId })
+// Desde la tablet va la fabricante (`empleadoId`, 071): solo asigna o cambia, no deja sin tanque.
+export async function asignarTanque(fabricacionId: string, tanqueId: string | null, empleadoId?: string): Promise<Resultado> {
+  const r = await llamar('asignar_tanque', { p_fab_id: fabricacionId, p_tanque_id: tanqueId, ...(empleadoId && { p_empleado_id: empleadoId }) })
   return r && 'codigo' in r ? r : { ok: true }
 }
 

@@ -818,7 +818,7 @@ export type Database = {
         Returns: Json
       }
       asignar_tanque: {
-        Args: { p_fab_id: Uuid; p_tanque_id: Uuid | null }
+        Args: { p_fab_id: Uuid; p_tanque_id: Uuid | null; p_empleado_id?: Uuid }
         Returns: Json
       }
       ordenar_cola: {
