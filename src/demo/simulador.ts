@@ -5,6 +5,7 @@ import { azarCon } from './azar'
 import { generarHistorico } from './historico'
 import { accionesPosibles, type Accion, type Entidad, type EntidadAccion } from '../domain/acciones'
 import type { CodigoError } from '../lib/errores'
+import { yaDeclaro } from '../domain/pausaGeneral'
 import {
   LITROS_ENV_POR_MIN,
   LITROS_FAB_POR_MIN,
@@ -724,6 +725,13 @@ export function crearSimulador(opts: {
     return [producto(r.producto_id)?.nombre ?? r.descripcion ?? 'fraccionado', presOpc(r.presentacion_id)?.nombre].filter(Boolean).join(' ')
   }
 
+  // El último «pausar» de la orden (073).
+  const ultimaPausa = (entidad: EntidadAccion, id: string): string | null =>
+    eventos.reduce<string | null>(
+      (u, e) => (e.entidad === entidad && e.entidad_id === id && e.accion === 'pausar' && (u === null || e.at > u) ? e.at : u),
+      null,
+    )
+
   function pausaGeneral(cantidades: Fila[] | null, sinCantidad: string[] | null = null): { ok: true; pausa_id: string; ordenes: number } | Rechazo {
     if (cantidades !== null && !Array.isArray(cantidades)) return rech('CANTIDAD_REQUERIDA')
     if (pausaAbierta()) return rech('PAUSA_GENERAL_ACTIVA')
@@ -735,11 +743,18 @@ export function crearSimulador(opts: {
     )
     // primero se valida todo (todo o nada): envasado/fraccionado exigen la cantidad de cada operaria abierta
     const declarado = new Map<Participacion, { cantidad: number; unidad: Unidad; motivo: string | null }>()
+    const yaPausada = new Set<Participacion>()
     for (const { entidad, x, ps } of enAlcance) {
       if (entidad === 'fabricacion') continue
       // 069: el fraccionado tildado sale sin cantidad, como la fabricación
       if (entidad === 'fraccionado' && (sinCantidad ?? []).includes(x.id)) continue
+      const ultima = CORRIENDO.has(x.estado) ? null : ultimaPausa(entidad, x.id)
       for (const p of ps) {
+        // 073: en una orden ya pausada, quien entró en su última pausa ya declaró: sale sin cantidad
+        if (yaDeclaro(p.desde, ultima)) {
+          yaPausada.add(p)
+          continue
+        }
         const c = (cantidades ?? []).find(
           (y) => y !== null && typeof y === 'object' && y.entidad === entidad && y.entidad_id === x.id && y.empleado_id === p.empleado_id,
         )
@@ -776,9 +791,11 @@ export function crearSimulador(opts: {
           p.empleado_id,
           d
             ? { ...datos, cantidad: d.cantidad, unidad: d.unidad, ...(d.motivo ? { motivo: d.motivo } : {}) }
-            : entidad === 'fraccionado'
-              ? { ...datos, sin_cantidad: true }
-              : datos,
+            : yaPausada.has(p)
+              ? { ...datos, ya_pausada: true }
+              : entidad === 'fraccionado'
+                ? { ...datos, sin_cantidad: true }
+                : datos,
           ENCARGADA.id,
         )
       }

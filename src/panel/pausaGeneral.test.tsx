@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   operarias: [] as { empleado_id: string; nombre: string }[],
   ordenesPausa: [] as unknown[],
   etiquetados: [] as unknown[],
+  ultimasPausas: new Map<string, string>(),
   pausaGeneral: vi.fn(),
   arranqueGeneral: vi.fn(),
 }))
@@ -17,7 +18,10 @@ vi.mock('./datosFlujo', () => ({
   cargarFlujo: () => Promise.resolve(m.flujo),
   cargarOperarias: () => Promise.resolve(m.operarias),
 }))
-vi.mock('./datosPausaGeneral', () => ({ cargarOrdenesPausa: () => Promise.resolve(m.ordenesPausa) }))
+vi.mock('./datosPausaGeneral', () => ({
+  cargarOrdenesPausa: () => Promise.resolve(m.ordenesPausa),
+  cargarUltimasPausas: () => Promise.resolve(m.ultimasPausas),
+}))
 vi.mock('./datosEtiquetados', () => ({ cargarEtiquetados: () => Promise.resolve(m.etiquetados) }))
 vi.mock('../lib/acciones', () => ({ pausaGeneral: m.pausaGeneral, arranqueGeneral: m.arranqueGeneral }))
 
@@ -76,6 +80,7 @@ describe('BotonPausaGeneral', () => {
     m.operarias = []
     m.ordenesPausa = []
     m.etiquetados = []
+    m.ultimasPausas = new Map()
     m.pausaGeneral.mockReset().mockResolvedValue({ ok: true, pausaId: 'p1' })
     m.arranqueGeneral.mockReset().mockResolvedValue({ ok: true })
   })
@@ -300,6 +305,42 @@ describe('BotonPausaGeneral', () => {
         fireEvent.click(confirmar)
       })
       expect(m.pausaGeneral).toHaveBeenCalledWith([{ entidad: 'envasado', id: 'v1', empleadoId: 'e3', cantidad: 30, unidad: 'u' }], ['r1'])
+    })
+
+    it('en una orden ya pausada no pide cantidad a quien ya declaró al pausar (073)', async () => {
+      m.flujo = [
+        fila({
+          entidad: 'envasado',
+          id: 'v1',
+          estado: 'pausado',
+          producto: 'Lavandina',
+          // Bea entró en la pausa (072, ya declaró); Caro estaba desde antes (pausa vieja, sin declarar)
+          operarias: [
+            { empleado_id: 'e2', nombre: 'Bea', desde: '2026-11-16T18:00:00Z' },
+            { empleado_id: 'e3', nombre: 'Caro', desde: '2026-11-16T12:00:00Z' },
+          ],
+        }),
+        fila({ entidad: 'envasado', id: 'v2', estado: 'pausado', producto: 'Soda', operarias: [{ empleado_id: 'e4', nombre: 'Dora', desde: '2026-11-16T18:00:00Z' }] }),
+      ]
+      m.ultimasPausas = new Map([
+        ['envasado:v1', '2026-11-16T18:00:00Z'],
+        ['envasado:v2', '2026-11-16T18:00:00Z'],
+      ])
+      await montar(null)
+      await abrir('Pausa General')
+      const dialogo = screen.getByRole('dialog', { name: 'Pausa General' })
+      expect(within(dialogo).queryByLabelText('Cantidad de Bea')).not.toBeInTheDocument()
+      expect(within(dialogo).queryByLabelText('Cantidad de Dora')).not.toBeInTheDocument()
+      expect(within(dialogo).getByText('Bea: ya declaró al pausar')).toBeInTheDocument()
+      expect(within(dialogo).getByText('Dora: ya declaró al pausar')).toBeInTheDocument()
+      const confirmar = within(dialogo).getByRole('button', { name: 'Confirmar pausa' })
+      expect(confirmar).toBeDisabled()
+      fireEvent.change(within(dialogo).getByLabelText('Cantidad de Caro'), { target: { value: '12' } })
+      expect(confirmar).toBeEnabled()
+      await act(async () => {
+        fireEvent.click(confirmar)
+      })
+      expect(m.pausaGeneral).toHaveBeenCalledWith([{ entidad: 'envasado', id: 'v1', empleadoId: 'e3', cantidad: 12, unidad: 'u' }])
     })
 
     it('destildar vuelve a pedir las cantidades del fraccionado (069)', async () => {

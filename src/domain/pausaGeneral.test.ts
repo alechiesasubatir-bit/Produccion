@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { FilaFlujo } from './flujo'
 import type { Etiquetado } from './etiquetado'
 import {
+  yaDeclaro,
   armarArranque,
   erroresArranque,
   faltanCantidades,
@@ -174,5 +175,16 @@ describe('erroresArranque', () => {
       nombres,
     )
     expect(r).toEqual({})
+  })
+})
+
+describe('yaDeclaro (073)', () => {
+  it('quien entró en la última pausa, o después, ya declaró', () => {
+    expect(yaDeclaro('2026-12-22T21:40:40.023655+00:00', '2026-12-22T21:40:40.023655+00:00')).toBe(true)
+    expect(yaDeclaro('2026-12-22T22:00:00Z', '2026-12-22T21:40:40Z')).toBe(true)
+  })
+  it('quien estaba desde antes de la pausa, o sin pausa registrada, todavía no', () => {
+    expect(yaDeclaro('2026-12-22T14:00:00Z', '2026-12-22T17:45:00Z')).toBe(false)
+    expect(yaDeclaro('2026-12-22T14:00:00Z', null)).toBe(false)
   })
 })

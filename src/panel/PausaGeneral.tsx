@@ -10,6 +10,7 @@ import {
   ordenesEnMarcha,
   pideCantidad,
   unidadPorDefecto,
+  yaDeclaro,
   type CantidadOrden,
   type EstadoArranque,
   type PausaAbierta,
@@ -22,7 +23,7 @@ import { Modal } from './Modal'
 import { horaMontevideo } from '../lib/hora'
 import { cargarFlujo, cargarOperarias, type OperariaNombre } from './datosFlujo'
 import { cargarEtiquetados } from './datosEtiquetados'
-import { cargarOrdenesPausa } from './datosPausaGeneral'
+import { cargarOrdenesPausa, cargarUltimasPausas } from './datosPausaGeneral'
 
 const GRUPOS: { entidad: Entidad; titulo: string }[] = [
   { entidad: 'fabricacion', titulo: 'Fabricación' },
@@ -40,7 +41,10 @@ type OrdenPausa = {
   enCurso: boolean
   nombre: string | null
   detalle: string | null
+  /** Las que tienen que declarar lo hecho (envasado, fraccionado, etiquetado). */
   operarias: OperariaEnOrden[]
+  /** 073: las que ya declararon al pausar la orden: salen sin cantidad. */
+  yaDeclararon: OperariaEnOrden[]
 }
 
 const deFlujo = (o: FilaFlujo): OrdenPausa => ({
@@ -50,6 +54,7 @@ const deFlujo = (o: FilaFlujo): OrdenPausa => ({
   nombre: nombreOrden(o),
   detalle: detalle(o),
   operarias: o.operarias,
+  yaDeclararon: [],
 })
 
 const deEtiquetado = (e: Etiquetado): OrdenPausa => ({
@@ -59,7 +64,19 @@ const deEtiquetado = (e: Etiquetado): OrdenPausa => ({
   nombre: e.producto,
   detalle: e.etiqueta,
   operarias: e.operarias,
+  yaDeclararon: [],
 })
+
+// 073: en una orden ya pausada, quien entró en su última pausa ya declaró (no se le pide de nuevo).
+const separarYaDeclaradas = (o: OrdenPausa, ultimas: Map<string, string>): OrdenPausa => {
+  if (o.enCurso || !pideCantidad(o)) return o
+  const ultima = ultimas.get(clave(o))
+  return {
+    ...o,
+    operarias: o.operarias.filter((op) => !yaDeclaro(op.desde, ultima)),
+    yaDeclararon: o.operarias.filter((op) => yaDeclaro(op.desde, ultima)),
+  }
+}
 
 const NOMBRE_ENTIDAD: Record<EntidadAccion, string> = {
   etiquetado: 'etiquetado',
@@ -156,15 +173,20 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
 
   useEffect(() => {
     let vigente = true
-    Promise.all([cargarFlujo(), cargarEtiquetados()]).then(
-      ([flujo, etiquetados]) =>
-        vigente &&
-        setOrdenes([
+    Promise.all([cargarFlujo(), cargarEtiquetados()])
+      .then(async ([flujo, etiquetados]) => {
+        const todas = [
           ...ordenesEnMarcha(flujo).map(deFlujo),
           ...(etiquetados ?? []).filter((e) => e.estado === 'activo' || e.estado === 'pausado').map(deEtiquetado),
-        ]),
-      (e: unknown) => vigente && setError(mensajeError(e).texto),
-    )
+        ]
+        // si no se pueden leer las pausas, se pide a todas (como antes): el servidor igual decide
+        const ultimas = await cargarUltimasPausas(todas.filter((o) => !o.enCurso)).catch(() => new Map<string, string>())
+        return todas.map((o) => separarYaDeclaradas(o, ultimas))
+      })
+      .then(
+        (lista) => vigente && setOrdenes(lista),
+        (e: unknown) => vigente && setError(mensajeError(e).texto),
+      )
     return () => {
       vigente = false
     }
@@ -241,7 +263,14 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
                       Pausar sin declarar cantidad
                     </label>
                   )}
-                  {!pideCantidad(o) || o.operarias.length === 0 || exento(o) ? (
+                  {o.yaDeclararon.length > 0 && (
+                    <p className="pg-operarias pg-ya-declararon">
+                      {o.yaDeclararon.map((op) => op.nombre).join(', ')}: ya declaró al pausar
+                    </p>
+                  )}
+                  {o.operarias.length === 0 && o.yaDeclararon.length > 0 ? null : !pideCantidad(o) ||
+                    o.operarias.length === 0 ||
+                    exento(o) ? (
                     <p className="pg-operarias">
                       {o.operarias.length > 0 ? o.operarias.map((op) => op.nombre).join(', ') : 'Sin operarias'}
                     </p>

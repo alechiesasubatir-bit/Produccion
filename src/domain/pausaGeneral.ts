@@ -43,6 +43,14 @@ export function unidadPorDefecto(_o?: unknown): Unidad {
   return 'u'
 }
 
+/**
+ * 073: en una orden ya pausada, la operaria cuyo tramo empezó en (o después de) la última pausa ya declaró
+ * al pausar (072): la Pausa General no le pide cantidad. `ultimaPausa`: el último «pausar» de la orden.
+ */
+export function yaDeclaro(desde: string, ultimaPausa: string | null | undefined): boolean {
+  return ultimaPausa != null && Date.parse(desde) >= Date.parse(ultimaPausa)
+}
+
 // Órdenes que piden cantidad y donde alguna operaria todavía no la declaró.
 export function faltanCantidades(ordenes: OrdenAPausar[], cantidades: CantidadOrden[]): RefOrden[] {
   return ordenes

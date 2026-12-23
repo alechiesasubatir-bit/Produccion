@@ -24,6 +24,24 @@ export async function cargarOrdenesPausa(pausaId: string): Promise<FilaPausaOrde
   return data ?? []
 }
 
+// 073: el último «pausar» de cada orden (clave `entidad:id`), para saber quién ya declaró al pausar.
+export async function cargarUltimasPausas(ordenes: { entidad: string; id: string }[]): Promise<Map<string, string>> {
+  const ultimas = new Map<string, string>()
+  if (ordenes.length === 0) return ultimas
+  const { data, error } = await db
+    .from('eventos')
+    .select('entidad, entidad_id, at')
+    .eq('accion', 'pausar')
+    .in('entidad_id', ordenes.map((o) => o.id))
+  if (error) throw error
+  for (const e of data ?? []) {
+    const k = `${e.entidad}:${e.entidad_id}`
+    const previa = ultimas.get(k)
+    if (!previa || Date.parse(e.at) > Date.parse(previa)) ultimas.set(k, e.at)
+  }
+  return ultimas
+}
+
 const cargarComoLista = async () => {
   const p = await cargarPausaAbierta()
   return p ? [p] : []
