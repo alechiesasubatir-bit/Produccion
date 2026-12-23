@@ -27,6 +27,17 @@ export function cantidadEfectiva(p: ConCantidad): number | null {
   return p.cantidad_corregida ?? p.cantidad
 }
 
+/** Lo ya declarado por cada operaria en sus tramos cerrados de la orden (la corregida manda). */
+export function declaradoPorOperaria(ps: (ConCantidad & Pick<Participacion, 'empleado_id' | 'hasta'>)[]): Record<string, number> {
+  const r: Record<string, number> = {}
+  for (const p of ps) {
+    const c = cantidadEfectiva(p)
+    if (p.hasta === null || c === null) continue
+    r[p.empleado_id] = (r[p.empleado_id] ?? 0) + c
+  }
+  return r
+}
+
 export type TotalDeclarado = {
   total: number
   /** Unidad del total; null si no hay cantidades o si se mezclan unidades. */

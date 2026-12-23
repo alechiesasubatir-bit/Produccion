@@ -10,6 +10,7 @@ import { DeclararCantidad } from '../planta/DeclararCantidad'
 import { AsignarOperarias } from './AsignarOperarias'
 import { asignar, unirNombres, type Candidata } from './asignar'
 import { cargarCandidatas } from './datosFlujo'
+import { cargarDeclarado } from './datosTanque'
 import { Modal } from './Modal'
 import { SobranteAlFinalizar } from './SobranteAlFinalizar'
 import { useModoPanel } from './modo'
@@ -82,6 +83,15 @@ export function useGestionOperarias({
   const registra = modo.modo === 'encargada' ? modo.encargada.empleado_id : undefined
   const [paso, setPaso] = useState<Paso | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  // Lo ya declarado por cada una (072): se muestra al pedir la cantidad del tramo y avisa si se repite el total.
+  const [previo, setPrevio] = useState<Record<string, number> | undefined>(undefined)
+
+  const pedirCantidad = (que: 'sacar' | 'finalizar' | 'pausar', personas: OperariaEnOrden[]) => {
+    setPrevio(undefined)
+    setPaso({ tipo: 'cantidad', que, personas })
+    if (orden.entidad === 'etiquetado') return
+    cargarDeclarado(orden.entidad, orden.id).then(setPrevio, () => {})
+  }
 
   const leerActivas = async () => (typeof activas === 'function' ? activas() : activas)
 
@@ -111,7 +121,7 @@ export function useGestionOperarias({
         if (quienes.length === 0 && orden.entidad !== 'etiquetado' && pausarSinNadie) return pausarSinNadie()
         if (quienes.length === 0) return setAviso('No hay operarias trabajando en esta orden.')
         // envasado/fraccionado: cada una declara lo hecho antes de pausar (072); el etiquetado no
-        if (orden.entidad !== 'etiquetado') return setPaso({ tipo: 'cantidad', que: 'pausar', personas: quienes })
+        if (orden.entidad !== 'etiquetado') return pedirCantidad('pausar', quienes)
         return terminar(await llamar('pausar', quienes[0].empleado_id))
       }
       if (a === 'finalizar') {
@@ -119,7 +129,7 @@ export function useGestionOperarias({
         if (quienes.length === 0 && modo.modo === 'encargada') return setAviso('Asigná operarias primero.')
         if (quienes.length === 0 && sinOperarias) return sinOperarias()
         if (quienes.length === 0) return setAviso('No hay operarias trabajando en esta orden.')
-        return setPaso({ tipo: 'cantidad', que: 'finalizar', personas: quienes })
+        return pedirCantidad('finalizar', quienes)
       }
       if (a === 'sacar') {
         const candidatas = quienes.map((o) => ({ empleado_id: o.empleado_id, nombre: o.nombre, ocupadaEn: null, asignadaEn: null }))
@@ -160,7 +170,7 @@ export function useGestionOperarias({
     if (p.que === 'sacar') {
       try {
         const quienes = await leerActivas()
-        return setPaso({ tipo: 'cantidad', que: 'sacar', personas: quienes.filter((o) => o.empleado_id === ids[0]) })
+        return pedirCantidad('sacar', quienes.filter((o) => o.empleado_id === ids[0]))
       } catch (e) {
         return setAviso(mensajeError(e).texto)
       }
@@ -255,6 +265,8 @@ export function useGestionOperarias({
             }
             aviso={paso.que === 'finalizar' && orden.esperado ? avisoEsperado(orden.esperado) : undefined}
             permitirCero={paso.que === 'sacar' || paso.que === 'pausar'}
+            porTramo={orden.entidad !== 'etiquetado'}
+            previo={orden.entidad !== 'etiquetado' ? previo : undefined}
             onConfirmar={(c, motivo) => void confirmarCantidades(paso, c, motivo)}
             onCancelar={() => setPaso(null)}
           />

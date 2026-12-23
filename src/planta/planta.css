@@ -671,6 +671,15 @@
   font-weight: 600;
 }
 
+/* «desde las 07:42 · ya declaró 68 u»: debajo del nombre (072) */
+.declarar-previo {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--tinta-2);
+}
+
 .declarar-input {
   min-height: 72px;
   padding: 0 16px;
