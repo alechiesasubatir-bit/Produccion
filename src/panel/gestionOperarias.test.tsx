@@ -96,6 +96,27 @@ describe('useGestionOperarias: sacar a quien no llegó a hacer nada (070)', () =
   })
 })
 
+describe('useGestionOperarias: finalizar con 0 y motivo (074)', () => {
+  beforeEach(() => {
+    m.accionPorOperaria.mockReset().mockResolvedValue({ ok: true })
+    m.cargarCandidatas.mockReset().mockResolvedValue([])
+  })
+
+  it('la última que entró y no hizo nada cierra la orden ya completa con 0 y el motivo', async () => {
+    render(<Prueba activas={async () => [rosa]} />)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalizar' })))
+    const cant = screen.getByRole('dialog', { name: /envasó cada una/ })
+    fireEvent.change(within(cant).getByLabelText('Rosa Díaz'), { target: { value: '0' } })
+    const confirmar = within(cant).getByRole('button', { name: 'Confirmar' })
+    expect(confirmar).toBeDisabled()
+    fireEvent.change(within(cant).getByLabelText('Por qué 0'), { target: { value: 'La orden ya estaba completa' } })
+    await act(async () => fireEvent.click(confirmar))
+    expect(m.accionPorOperaria).toHaveBeenCalledWith(
+      expect.objectContaining({ accion: 'finalizar', empleadoId: rosa.empleado_id, motivo: 'La orden ya estaba completa', cantidades: [expect.objectContaining({ cantidad: 0 })] }),
+    )
+  })
+})
+
 describe('useGestionOperarias: al finalizar ya no pregunta «¿Sobró o faltó?»', () => {
   beforeEach(() => {
     m.accionPorOperaria.mockReset()
