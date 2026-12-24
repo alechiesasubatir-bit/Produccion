@@ -4,8 +4,8 @@ import type { FilaFlujo } from '../domain/flujo'
 import { ModoPanelProvider } from './modo'
 import { PalletsOrden } from './PalletsOrden'
 
-const m = vi.hoisted(() => ({ pallets: vi.fn(), declarar: vi.fn(), editar: vi.fn(), borrar: vi.fn(), guardar: vi.fn() }))
-vi.mock('./datosPallets', () => ({ palletsDe: m.pallets }))
+const m = vi.hoisted(() => ({ pallets: vi.fn(), tramos: vi.fn(), declarar: vi.fn(), editar: vi.fn(), borrar: vi.fn(), guardar: vi.fn() }))
+vi.mock('./datosPallets', () => ({ palletsDe: m.pallets, tramosDe: m.tramos }))
 vi.mock('../lib/acciones', () => ({ declararPallet: m.declarar, editarPallet: m.editar, borrarPallet: m.borrar }))
 vi.mock('./etiquetaPallet', () => ({ guardarEtiquetaPallet: m.guardar }))
 
@@ -29,6 +29,7 @@ describe('PalletsOrden (039)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     m.pallets.mockResolvedValue([])
+    m.tramos.mockResolvedValue([])
     m.declarar.mockResolvedValue({ ok: true, id: 'P9', numero: 1, suma: 120, cantidadOrden: 200, declaradoAt: '2026-12-09T13:05:00Z' })
     m.editar.mockResolvedValue({ ok: true })
     m.borrar.mockResolvedValue({ ok: true })
@@ -131,5 +132,26 @@ describe('PalletsOrden · detalles (039)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Declarar' }))
     expect(m.declarar).not.toHaveBeenCalled()
     expect(screen.getByRole('alert')).toHaveTextContent('Escribí las unidades del pallet')
+  })
+
+  it('cada pallet dice quién estaba envasando al declararlo', async () => {
+    m.pallets.mockResolvedValue([pallet(), pallet({ id: 'P2', numero: 2, declarado_at: '2026-12-09T16:00:00Z' })])
+    m.tramos.mockResolvedValue([
+      { nombre: 'Laura', desde: '2026-12-09T11:00:00Z', hasta: '2026-12-09T14:00:00Z' },
+      { nombre: 'Ana', desde: '2026-12-09T12:00:00Z', hasta: '2026-12-09T15:00:00Z' },
+    ])
+    await montar()
+    const items = screen.getAllByRole('listitem')
+    expect(within(items[0]).getByText('Envasando: Ana y Laura')).toBeInTheDocument()
+    expect(within(items[1]).getByText('Sin operaria en la orden')).toBeInTheDocument()
+    expect(screen.getByText(/no suman a lo declarado/)).toBeInTheDocument()
+  })
+
+  it('sin los tramos el pallet se muestra igual', async () => {
+    m.pallets.mockResolvedValue([pallet()])
+    m.tramos.mockRejectedValue(new Error('x'))
+    await montar(fila({ entidad: 'fraccionado' }))
+    expect(screen.getByText('Nº 1 · 120 u')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

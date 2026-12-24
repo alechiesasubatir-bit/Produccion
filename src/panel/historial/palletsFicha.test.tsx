@@ -3,15 +3,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ModoPanelProvider } from '../modo'
 import { PalletsFicha } from './PalletsFicha'
 
-const m = vi.hoisted(() => ({ pallets: vi.fn(), guardar: vi.fn().mockResolvedValue(undefined), editar: vi.fn(), borrar: vi.fn() }))
-vi.mock('../datosPallets', () => ({ palletsDe: m.pallets }))
+const m = vi.hoisted(() => ({ pallets: vi.fn(), tramos: vi.fn(), guardar: vi.fn().mockResolvedValue(undefined), editar: vi.fn(), borrar: vi.fn() }))
+vi.mock('../datosPallets', () => ({ palletsDe: m.pallets, tramosDe: m.tramos }))
 vi.mock('../etiquetaPallet', () => ({ guardarEtiquetaPallet: m.guardar }))
 vi.mock('../../lib/acciones', () => ({ editarPallet: m.editar, borrarPallet: m.borrar }))
 
 const orden = { entidad: 'envasado' as const, id: 'V1', producto: 'Lavandina', presentacion: '5 L', descripcion: null, lote: '18015', lote_doc: null }
 
 describe('PalletsFicha (Historial, 039)', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    m.tramos.mockResolvedValue([])
+  })
 
   it('lista los pallets del lote y guarda la etiqueta', async () => {
     m.pallets.mockResolvedValue([
@@ -74,5 +77,19 @@ describe('PalletsFicha (Historial, 039)', () => {
     const { container } = render(<PalletsFicha orden={orden} />)
     await act(async () => {})
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('columna Fraccionando con quienes estaban al declarar', async () => {
+    m.pallets.mockResolvedValue([
+      { id: 'P1', numero: 1, unidades: 100, declarado_at: '2026-12-09T13:05:00Z' },
+      { id: 'P2', numero: 2, unidades: 50, declarado_at: '2026-12-09T18:00:00Z' },
+    ])
+    m.tramos.mockResolvedValue([{ nombre: 'Ana', desde: '2026-12-09T12:00:00Z', hasta: '2026-12-09T15:00:00Z' }])
+    render(<PalletsFicha orden={{ ...orden, entidad: 'fraccionado' }} />)
+    await act(async () => {})
+    expect(screen.getByRole('columnheader', { name: 'Fraccionando' })).toBeInTheDocument()
+    const filas = screen.getAllByRole('row').slice(1)
+    expect(within(filas[0]).getByText('Ana')).toBeInTheDocument()
+    expect(within(filas[1]).getByText('—')).toBeInTheDocument()
   })
 })

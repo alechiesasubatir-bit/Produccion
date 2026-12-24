@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { datosEtiqueta } from '../../domain/etiquetaPallet'
-import { palletsDe, type Pallet } from '../datosPallets'
+import { quienesAl, textoQuienes, type TramoNombre } from '../../domain/quienesPallet'
+import { palletsDe, tramosDe, type Pallet } from '../datosPallets'
 import { mensajeError } from '../../lib/errores'
 import { AccionesPallet } from '../AccionesPallet'
 import { guardarEtiquetaPallet } from '../etiquetaPallet'
@@ -24,6 +25,7 @@ export function PalletsFicha({
   }
 }) {
   const [pallets, setPallets] = useState<Pallet[]>([])
+  const [tramos, setTramos] = useState<TramoNombre[]>([])
   const [error, setError] = useState<string | null>(null)
   const [vuelta, setVuelta] = useState(0)
   const recargar = useCallback(() => setVuelta((n) => n + 1), [])
@@ -33,10 +35,19 @@ export function PalletsFicha({
       (p) => vivo && setPallets(p),
       () => vivo && setPallets([]),
     )
+    tramosDe(orden.entidad, orden.id).then(
+      (t) => vivo && setTramos(t),
+      () => vivo && setTramos([]),
+    )
     return () => {
       vivo = false
     }
   }, [orden.entidad, orden.id, vuelta])
+  // En la columna van solo los nombres (el encabezado ya dice Envasando / Fraccionando).
+  const quienes = (iso: string) => {
+    const n = quienesAl(tramos, iso)
+    return n.length ? textoQuienes(orden.entidad, n).replace(/^\S+: /, '') : '—'
+  }
   if (pallets.length === 0)
     return error ? (
       <p className="aviso-panel" role="alert">
@@ -51,12 +62,16 @@ export function PalletsFicha({
           {error}
         </p>
       )}
+      <p className="apagado pallets-nota">
+        Las unidades del pallet no suman a lo declarado: corresponden a lo que declaran las operarias que estaban en la orden.
+      </p>
       <table className="ficha-tabla">
         <thead>
           <tr>
             <th scope="col">Nº</th>
             <th scope="col">Unidades</th>
             <th scope="col">Declarado</th>
+            <th scope="col">{orden.entidad === 'fraccionado' ? 'Fraccionando' : 'Envasando'}</th>
             <th scope="col">
               <span className="sr-only">Acciones</span>
             </th>
@@ -68,6 +83,7 @@ export function PalletsFicha({
               <td className="ficha-num">{p.numero}</td>
               <td className="ficha-num">{p.unidades.toLocaleString('es-UY')}</td>
               <td>{fechaHora(p.declarado_at)}</td>
+              <td>{quienes(p.declarado_at)}</td>
               <td>
                 <span className="pallets-acciones">
                   <AccionesPallet pallet={p} habilitado onCambio={recargar} onError={setError} />

@@ -9,7 +9,7 @@ const m = vi.hoisted(() => ({ cargar: vi.fn(), descargar: vi.fn(), recorrido: vi
 
 vi.mock('./datosHistorial', () => ({ cargarHistorial: m.cargar }))
 vi.mock('../../lib/excel', () => ({ descargarExcel: m.descargar }))
-vi.mock('../datosPallets', () => ({ palletsDe: () => Promise.resolve([]) }))
+vi.mock('../datosPallets', () => ({ palletsDe: () => Promise.resolve([]), tramosDe: () => Promise.resolve([]) }))
 vi.mock('../datosArticulos', () => ({ renglonesDeOrdenes: m.sm, renglonesDe: () => Promise.resolve([]) }))
 
 /** La hoja exportada como texto: encabezado y filas, celdas vacías como ''. */

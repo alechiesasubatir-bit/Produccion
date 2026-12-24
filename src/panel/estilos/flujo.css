@@ -1002,6 +1002,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+.pallets-quienes {
+  flex-basis: 100%;
+  order: 1;
+  font-size: 0.9em;
+}
+
+.pallets-nota {
+  margin: 8px 0 0;
+  font-size: 0.9em;
+}
+
 .pallets-pendiente {
   color: var(--senal);
   font-weight: 600;

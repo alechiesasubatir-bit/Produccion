@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { datosEtiqueta, tipoPallet } from '../domain/etiquetaPallet'
 import type { FilaFlujo } from '../domain/flujo'
+import { quienesAl, textoQuienes, type TramoNombre } from '../domain/quienesPallet'
 import { unidadesPallet } from '../domain/unidadesPallet'
 import { declararPallet } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
 import { BotonPallet } from '../ui/BotonPallet'
 import { AccionesPallet } from './AccionesPallet'
-import { palletsDe, type Pallet } from './datosPallets'
+import { palletsDe, tramosDe, type Pallet } from './datosPallets'
 import { guardarEtiquetaPallet } from './etiquetaPallet'
 import { useModoPanel } from './modo'
 
@@ -21,6 +22,7 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
   const registra = modo.modo === 'encargada' ? modo.encargada.empleado_id : undefined
   const entidad = fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado'
   const [pallets, setPallets] = useState<Pallet[]>([])
+  const [tramos, setTramos] = useState<TramoNombre[]>([])
   const [error, setError] = useState<string | null>(null)
   const [declarando, setDeclarando] = useState(false)
   const [unidades, setUnidades] = useState('')
@@ -29,6 +31,8 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
 
   const cargar = useCallback(() => {
     palletsDe(entidad, fila.id).then(setPallets, (e: unknown) => setError(mensajeError(e).texto))
+    // sin los tramos el pallet se muestra igual, solo sin decir quién estaba
+    tramosDe(entidad, fila.id).then(setTramos, () => setTramos([]))
   }, [entidad, fila.id])
   useEffect(cargar, [cargar])
 
@@ -101,11 +105,17 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
         </p>
       )}
       {pallets.length > 0 && (
+        <p className="apagado pallets-nota">
+          Las unidades del pallet no suman a lo declarado: corresponden a lo que declaran las operarias que estaban en la orden.
+        </p>
+      )}
+      {pallets.length > 0 && (
         <ul className="pallets-lista">
           {pallets.map((p) => (
             <li key={p.id}>
               <span className="pallets-dato">{`Nº ${p.numero} · ${p.unidades.toLocaleString('es-UY')} u`}</span>
               <span className="apagado">{`Declarado ${hora(p.declarado_at)}`}</span>
+              <span className="pallets-quienes">{textoQuienes(entidad, quienesAl(tramos, p.declarado_at))}</span>
               <span className="pallets-acciones">
                 <AccionesPallet pallet={p} habilitado={habilitado} onCambio={cargar} onError={setError} />
                 <button type="button" className="boton-mini" onClick={() => etiqueta(p)}>
