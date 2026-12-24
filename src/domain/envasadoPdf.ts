@@ -117,8 +117,12 @@ function comprobantes(fr: Fragmento[]): Comprobante[] {
   return res
 }
 
+/** Un renglón sin paréntesis cierra un bloque (producto terminado), salvo que esté en cero: el ERP imprime
+ * «0.000» sin paréntesis para un consumible que no se usó (p. ej. una etiqueta), y eso no es un producto. */
+export const esCierre = (p: { conParentesis: boolean; cantidad: number }) => !p.conParentesis && p.cantidad > 0
+
 const esFormula = (c: Comprobante) => c.pares.some((p) => RE_GRANEL.test(p.codigo) && !p.conParentesis)
-const esEnvasado = (c: Comprobante) => !esFormula(c) && c.pares.some((p) => !p.conParentesis)
+const esEnvasado = (c: Comprobante) => !esFormula(c) && c.pares.some(esCierre)
 
 /** Tipo de hoja: cualquier comprobante con renglón F sin paréntesis es fórmula (aunque tenga
  * también cierres de envasado); si no, envasado si hay un producto terminado sin paréntesis. */
@@ -134,7 +138,7 @@ export function bloquesDe(pares: Par[]): BloqueDocumento[] {
   let granel: BloqueDocumento['granel'] = null
   let consumibles: Consumible[] = []
   for (const p of pares) {
-    if (!p.conParentesis) {
+    if (esCierre(p)) {
       bloques.push({
         tipo: granel ? 'envasado' : 'fraccionado',
         granel,

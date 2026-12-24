@@ -1,7 +1,7 @@
 // Comprobante de Producción (034): qué dato va en qué lugar del PDF original. Puro: recibe los
 // fragmentos de pdf.js del original y los datos de la orden, devuelve qué escribir y dónde. La
 // posición sale de los rótulos del propio PDF; un rótulo que no está manda su dato a Observaciones.
-import { bloquesDe } from './envasadoPdf'
+import { bloquesDe, esCierre } from './envasadoPdf'
 import { faltanConsumibles, totalesConsumibles, type RenglonSM } from './sobranteMerma'
 import { agruparPorFila, bloquesDePagina, leerBloque, leerCabecera, leerRenglones, RE_CODIGO, RE_GRANEL, type Fragmento } from './formulaPdf'
 
@@ -249,7 +249,7 @@ export function partirLineas(texto: string, maxCaracteres: number): string[] {
 }
 
 // ---------- lectura del original ----------
-type Renglon = { codigo: string; conParentesis: boolean; y: number }
+type Renglon = { codigo: string; conParentesis: boolean; cantidad: number; y: number }
 /** Una orden del PDF: su página, los fragmentos de su comprobante (para los rótulos) y sus renglones. */
 type OrdenPdf = { pagina: number; fragmentos: Fragmento[]; renglones: Renglon[] }
 
@@ -264,7 +264,13 @@ function renglonesDe(bloque: Fragmento[]): Renglon[] {
   for (const fila of filas) {
     const cod = fila.find((f) => RE_CODIGO.test(f.str.trim()) && Math.abs(f.x - codigoHeader.x) <= 10)
     const cant = fila.find((f) => RE_CANTIDAD.test(f.str.trim()))
-    if (cod && cant) renglones.push({ codigo: cod.str.trim(), conParentesis: cant.str.trim().startsWith('('), y: cod.y })
+    if (cod && cant)
+      renglones.push({
+        codigo: cod.str.trim(),
+        conParentesis: cant.str.trim().startsWith('('),
+        cantidad: Number(cant.str.replace(/[(),\s]/g, '')),
+        y: cod.y,
+      })
   }
   return renglones
 }
@@ -284,7 +290,7 @@ function ordenesDelPdf(fr: Fragmento[], tipo: 'formula' | 'envasado'): OrdenPdf[
       const pares = leerCabecera(bloque) ? leerRenglones(bloque) : null
       if (!pares) continue
       const esFormula = pares.some((p) => RE_GRANEL.test(p.codigo) && !p.conParentesis)
-      if (esFormula || !pares.some((p) => !p.conParentesis)) continue
+      if (esFormula || !pares.some(esCierre)) continue
       const leidas = bloquesDe(pares)
       const esperadas = leidas.length
       // cada producto terminado (sin paréntesis) cierra una orden con lo que lo precede
@@ -292,7 +298,7 @@ function ordenesDelPdf(fr: Fragmento[], tipo: 'formula' | 'envasado'): OrdenPdf[
       let grupo: Renglon[] = []
       for (const r of renglonesDe(bloque)) {
         grupo.push(r)
-        if (!r.conParentesis) {
+        if (esCierre(r)) {
           grupos.push(grupo)
           grupo = []
         }

@@ -69,6 +69,22 @@ describe('leerEnvasados', () => {
     expect(r.documentos[0].bloques[0].consumibles.map((x) => x.codigo)).toEqual(['900201', '900203'])
   })
 
+  it('un consumible en cero sin paréntesis («0.000») no cierra el bloque', () => {
+    const i = frEnvasado.findIndex((f) => f.str === '900202')
+    const cero = frEnvasado.map((f, k) => (k > i && f.str === '(600.000)' && f.y === frEnvasado[i].y ? { ...f, str: '0.000' } : f))
+    const r = leerEnvasados(cero)
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const bloques = r.documentos[0].bloques
+    expect(bloques.map((b) => [b.tipo, b.producto.codigo])).toEqual([
+      ['envasado', '900301'],
+      ['envasado', '900302'],
+      ['envasado', '900303'],
+    ])
+    expect(bloques[0].granel?.litros).toBe(900)
+    expect(bloques[0].consumibles.map((x) => x.codigo)).toEqual(['900201', '900203'])
+  })
+
   it('descripción partida en dos renglones: cada código conserva su cantidad', () => {
     const i = frEnvasado.findIndex((f) => f.str === '900202')
     const y = frEnvasado[i].y
