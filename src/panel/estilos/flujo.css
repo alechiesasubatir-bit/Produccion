@@ -1002,10 +1002,49 @@
   font-variant-numeric: tabular-nums;
 }
 
-.pallets-quienes {
+.pallets-duena {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9em;
+}
+
+.pallets-lista .pallets-duena {
   flex-basis: 100%;
   order: 1;
-  font-size: 0.9em;
+}
+
+.pallets-duena.sin-adjudicar {
+  color: var(--senal);
+}
+
+.pallets-de-quien {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pallets-de-quien legend {
+  width: 100%;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.pallets-de-quien label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+
+.pallets-declarar .pallets-nota {
+  flex-basis: 100%;
 }
 
 .pallets-nota {

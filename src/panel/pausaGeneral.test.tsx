@@ -528,3 +528,51 @@ describe('FranjaPausa', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Planta en pausa general desde 18:30')
   })
 })
+
+describe('BotonPausaGeneral · tarjetas que llevan a la orden', () => {
+  beforeEach(() => {
+    m.flujo = []
+    m.operarias = []
+    m.ordenesPausa = []
+    m.etiquetados = []
+    m.ultimasPausas = new Map()
+    m.pausaGeneral.mockReset().mockResolvedValue({ ok: true, pausaId: 'p1' })
+  })
+
+  it('cada tarjeta lleva el color de su producto y al tocarla cierra el diálogo y abre la orden', async () => {
+    m.flujo = [fila({ id: 'f1', color: '#0284c7' }), fila({ entidad: 'envasado', id: 'v1', estado: 'activo', producto: 'Jabón', operarias: [op('e1', 'Ana')] })]
+    const onIr = vi.fn()
+    await act(async () => {
+      render(<BotonPausaGeneral pausa={null} onIr={onIr} />)
+    })
+    await abrir('Pausa General')
+    const tarjeta = screen.getByRole('button', { name: /Shampoo/ }).closest('li')!
+    expect(tarjeta).toHaveClass('con-color')
+    expect(tarjeta.style.getPropertyValue('--producto')).toBe('#0284c7')
+    fireEvent.click(screen.getByRole('button', { name: /Jabón/ }))
+    expect(onIr).toHaveBeenCalledWith('envasado', 'v1')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('con cantidades cargadas pregunta antes de irse', async () => {
+    m.flujo = [fila({ entidad: 'envasado', id: 'v1', estado: 'activo', producto: 'Jabón', operarias: [op('e1', 'Ana')] })]
+    const onIr = vi.fn()
+    await act(async () => {
+      render(<BotonPausaGeneral pausa={null} onIr={onIr} />)
+    })
+    await abrir('Pausa General')
+    fireEvent.change(screen.getByLabelText('Cantidad de Ana'), { target: { value: '40' } })
+    fireEvent.click(screen.getByRole('button', { name: /Jabón/ }))
+    expect(onIr).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }))
+    expect(onIr).toHaveBeenCalledWith('envasado', 'v1')
+  })
+
+  it('sin onIr las tarjetas no son botones', async () => {
+    m.flujo = [fila({ id: 'f1' })]
+    await montar(null)
+    await abrir('Pausa General')
+    expect(screen.queryByRole('button', { name: /Shampoo/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Shampoo')).toBeInTheDocument()
+  })
+})

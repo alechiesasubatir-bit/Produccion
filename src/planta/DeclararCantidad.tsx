@@ -17,6 +17,7 @@ export function DeclararCantidad({
   permitirCero = false,
   porTramo = false,
   previo,
+  enPallets,
   onConfirmar,
   onCancelar,
 }: {
@@ -31,6 +32,8 @@ export function DeclararCantidad({
   porTramo?: boolean
   /** Lo ya declarado por cada una en tramos anteriores de la orden. */
   previo?: Record<string, number>
+  /** 075: unidades que ya fueron a pallets a nombre de cada una (están dentro de `previo`). */
+  enPallets?: Record<string, number>
   onConfirmar: (c: Cantidad[], motivo?: string) => void
   onCancelar: () => void
 }) {
@@ -54,6 +57,8 @@ export function DeclararCantidad({
     if (porTramo && p.desde) partes.push(`desde las ${horaMontevideo(Date.parse(p.desde))}`)
     const ya = previo?.[p.empleado_id] ?? 0
     if (ya > 0) partes.push(`ya declaró ${ya} ${SUFIJO[unidad]}`)
+    const pal = enPallets?.[p.empleado_id] ?? 0
+    if (pal > 0) partes.push(`${pal} ${SUFIJO[unidad]} en pallets`)
     return partes.join(' · ')
   }
 
@@ -61,7 +66,10 @@ export function DeclararCantidad({
     <div className="declarar" role="dialog" aria-label={titulo}>
       <h2 className="declarar-titulo">{titulo}</h2>
       {porTramo && (
-        <p className="declarar-ayuda">Solo lo hecho desde la hora indicada (su última pausa o cuando entró), no el total: lo ya declarado se suma solo.</p>
+        <p className="declarar-ayuda">
+          Solo lo hecho desde la hora indicada (su última pausa, su último pallet o cuando entró), no el total: lo ya declarado y lo que fue a
+          pallets se suma solo.
+        </p>
       )}
       {personas.map((p, i) => {
         const d = detalle(p)

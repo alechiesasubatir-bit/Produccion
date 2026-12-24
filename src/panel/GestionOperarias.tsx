@@ -11,6 +11,8 @@ import { AsignarOperarias } from './AsignarOperarias'
 import { asignar, unirNombres, type Candidata } from './asignar'
 import { cargarCandidatas } from './datosFlujo'
 import { cargarDeclarado } from './datosTanque'
+import { palletsDe } from './datosPallets'
+import { enPalletsPorOperaria } from '../domain/quienesPallet'
 import { Modal } from './Modal'
 import { SobranteAlFinalizar } from './SobranteAlFinalizar'
 import { useModoPanel } from './modo'
@@ -85,12 +87,17 @@ export function useGestionOperarias({
   const [aviso, setAviso] = useState<string | null>(null)
   // Lo ya declarado por cada una (072): se muestra al pedir la cantidad del tramo y avisa si se repite el total.
   const [previo, setPrevio] = useState<Record<string, number> | undefined>(undefined)
+  // 075: lo que fue a pallets a nombre de cada una (ya está dentro de lo declarado)
+  const [enPallets, setEnPallets] = useState<Record<string, number> | undefined>(undefined)
 
   const pedirCantidad = (que: 'sacar' | 'finalizar' | 'pausar', personas: OperariaEnOrden[]) => {
     setPrevio(undefined)
+    setEnPallets(undefined)
     setPaso({ tipo: 'cantidad', que, personas })
     if (orden.entidad === 'etiquetado') return
     cargarDeclarado(orden.entidad, orden.id).then(setPrevio, () => {})
+    if (orden.entidad === 'envasado' || orden.entidad === 'fraccionado')
+      palletsDe(orden.entidad, orden.id).then((ps) => setEnPallets(enPalletsPorOperaria(ps)), () => {})
   }
 
   const leerActivas = async () => (typeof activas === 'function' ? activas() : activas)
@@ -268,6 +275,7 @@ export function useGestionOperarias({
             permitirCero
             porTramo={orden.entidad !== 'etiquetado'}
             previo={orden.entidad !== 'etiquetado' ? previo : undefined}
+            enPallets={enPallets}
             onConfirmar={(c, motivo) => void confirmarCantidades(paso, c, motivo)}
             onCancelar={() => setPaso(null)}
           />

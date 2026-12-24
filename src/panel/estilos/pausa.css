@@ -212,6 +212,49 @@
   background: var(--tarjeta);
 }
 
+.pg-orden.con-color {
+  border-left: 4px solid var(--producto);
+  background: color-mix(in srgb, var(--producto) 7%, var(--tarjeta));
+}
+
+/* Tocar la tarjeta abre la orden en el Flujo para cargar el dato desde ahí. */
+.pg-ir {
+  width: 100%;
+  margin: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radio-chico);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pg-ir-titulo {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  width: auto;
+}
+
+.pg-ir:hover {
+  background: color-mix(in srgb, var(--producto, var(--linea-2)) 14%, transparent);
+}
+
+.pg-ir:focus-visible {
+  outline: 2px solid var(--foco, currentColor);
+  outline-offset: 2px;
+}
+
+.pg-ir-flecha {
+  color: var(--apagado);
+  font-size: 20px;
+  line-height: 1;
+}
+
 .pg-orden.es-cerrada {
   background: var(--papel);
   color: var(--apagado);

@@ -69,6 +69,17 @@ export function Flujo() {
   // Un aviso manda acá con ?orden=<entidad>:<id>: se abre el detalle de esa tarjeta y se limpia la URL.
   const [params, setParams] = useSearchParams()
   const [abrirOrden, setAbrirOrden] = useState(() => params.get('orden'))
+  // Con el Flujo ya abierto (p. ej. desde una tarjeta de la Pausa General) llega otro ?orden=: se abre igual,
+  // remontando la línea para que la tarjeta pedida se monte con su detalle abierto.
+  const pedidaEnUrl = params.get('orden')
+  const [vistaEnUrl, setVistaEnUrl] = useState(pedidaEnUrl)
+  if (pedidaEnUrl !== vistaEnUrl) {
+    setVistaEnUrl(pedidaEnUrl)
+    if (pedidaEnUrl && pedidaEnUrl !== abrirOrden) {
+      setAbrirOrden(pedidaEnUrl)
+      setRemonta((n) => n + 1)
+    }
+  }
   // …y con &liberar=1 (alerta «Falta firma de liberación») se abre directo la liberación.
   const [abrirLiberar] = useState(() => params.get('liberar') === '1')
   // Envasado o fraccionado que ya no está en el flujo: el aviso se resuelve con su etiquetado.

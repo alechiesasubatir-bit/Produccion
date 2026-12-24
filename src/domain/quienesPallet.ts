@@ -1,16 +1,37 @@
-// Quiénes estaban en la orden cuando se declaró un pallet: las operarias con un tramo abierto en ese
-// momento (desde <= declarado < hasta). Sus cantidades declaradas son las que corresponden a ese pallet.
-export type TramoNombre = { nombre: string; desde: string; hasta: string | null }
+// De quién es un pallet (075): sus unidades suman a lo hecho por esa operaria. Con una sola trabajando
+// es de ella; con varias se elige entre ellas; sin nadie trabajando, entre las que pasaron por la orden.
+export type TramoNombre = { empleado_id: string; nombre: string; desde: string; hasta: string | null }
+export type Candidata = { empleado_id: string; nombre: string }
 
-export function quienesAl(tramos: TramoNombre[], iso: string): string[] {
-  const t = Date.parse(iso)
-  const nombres = tramos.filter((r) => Date.parse(r.desde) <= t && (r.hasta === null || Date.parse(r.hasta) > t)).map((r) => r.nombre)
-  return [...new Set(nombres)].sort((a, b) => a.localeCompare(b, 'es'))
+const unicas = (ts: TramoNombre[]): Candidata[] => {
+  const m = new Map<string, string>()
+  for (const t of ts) m.set(t.empleado_id, t.nombre)
+  return [...m].map(([empleado_id, nombre]) => ({ empleado_id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 }
 
-/** «Envasando: Ana y Laura» / «Fraccionando: …»; sin nadie, «Sin operaria en la orden». */
-export function textoQuienes(entidad: 'envasado' | 'fraccionado', nombres: string[]): string {
-  if (nombres.length === 0) return 'Sin operaria en la orden'
-  const lista = nombres.length === 1 ? nombres[0] : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
-  return `${entidad === 'fraccionado' ? 'Fraccionando' : 'Envasando'}: ${lista}`
+/** Entre quiénes se elige la dueña de un pallet nuevo: las que trabajan ahora o, si no hay, las que pasaron. */
+export function candidatasPallet(tramos: TramoNombre[]): Candidata[] {
+  const abiertas = tramos.filter((t) => t.hasta === null)
+  return unicas(abiertas.length ? abiertas : tramos)
+}
+
+/** Las que pasaron por la orden (para adjudicar un pallet anterior a la 075). */
+export const pasaronPorLaOrden = (tramos: TramoNombre[]): Candidata[] => unicas(tramos)
+
+/** Quiénes estaban trabajando cuando se declaró un pallet (desde <= declarado < hasta). */
+export function quienesAl(tramos: TramoNombre[], iso: string): string[] {
+  const t = Date.parse(iso)
+  return unicas(tramos.filter((r) => Date.parse(r.desde) <= t && (r.hasta === null || Date.parse(r.hasta) > t))).map((c) => c.nombre)
+}
+
+/** «Ana», «Ana y Laura», «Ana, Laura y Marta». */
+export function listaNombres(nombres: string[]): string {
+  return nombres.length <= 1 ? (nombres[0] ?? '') : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
+}
+
+/** Unidades en pallets de cada operaria (solo los que suman a lo hecho: con tramo, 075). */
+export function enPalletsPorOperaria(pallets: { empleado_id: string | null; participacion_id: string | null; unidades: number }[]): Record<string, number> {
+  const r: Record<string, number> = {}
+  for (const p of pallets) if (p.empleado_id && p.participacion_id) r[p.empleado_id] = (r[p.empleado_id] ?? 0) + p.unidades
+  return r
 }

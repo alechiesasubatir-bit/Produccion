@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ModoPanelProvider } from '../modo'
 import { PalletsFicha } from './PalletsFicha'
 
-const m = vi.hoisted(() => ({ pallets: vi.fn(), tramos: vi.fn(), guardar: vi.fn().mockResolvedValue(undefined), editar: vi.fn(), borrar: vi.fn() }))
+const m = vi.hoisted(() => ({ pallets: vi.fn(), tramos: vi.fn(), adjudicar: vi.fn(), guardar: vi.fn().mockResolvedValue(undefined), editar: vi.fn(), borrar: vi.fn() }))
 vi.mock('../datosPallets', () => ({ palletsDe: m.pallets, tramosDe: m.tramos }))
 vi.mock('../etiquetaPallet', () => ({ guardarEtiquetaPallet: m.guardar }))
-vi.mock('../../lib/acciones', () => ({ editarPallet: m.editar, borrarPallet: m.borrar }))
+vi.mock('../../lib/acciones', () => ({ editarPallet: m.editar, borrarPallet: m.borrar, adjudicarPallet: m.adjudicar }))
 
 const orden = { entidad: 'envasado' as const, id: 'V1', producto: 'Lavandina', presentacion: '5 L', descripcion: null, lote: '18015', lote_doc: null }
 
@@ -79,17 +79,25 @@ describe('PalletsFicha (Historial, 039)', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('columna Fraccionando con quienes estaban al declarar', async () => {
+  it('columna Operaria: de quién es, y adjudicar un pallet viejo entre las que pasaron (075)', async () => {
     m.pallets.mockResolvedValue([
-      { id: 'P1', numero: 1, unidades: 100, declarado_at: '2026-12-09T13:05:00Z' },
-      { id: 'P2', numero: 2, unidades: 50, declarado_at: '2026-12-09T18:00:00Z' },
+      { id: 'P1', numero: 1, unidades: 100, declarado_at: '2026-12-09T13:05:00Z', empleado_id: 'A', participacion_id: 't1' },
+      { id: 'P2', numero: 2, unidades: 50, declarado_at: '2026-12-09T18:00:00Z', empleado_id: null, participacion_id: null },
     ])
-    m.tramos.mockResolvedValue([{ nombre: 'Ana', desde: '2026-12-09T12:00:00Z', hasta: '2026-12-09T15:00:00Z' }])
+    m.tramos.mockResolvedValue([
+      { empleado_id: 'A', nombre: 'Ana', desde: '2026-12-09T12:00:00Z', hasta: '2026-12-09T15:00:00Z' },
+      { empleado_id: 'L', nombre: 'Laura', desde: '2026-12-09T12:00:00Z', hasta: '2026-12-09T19:00:00Z' },
+    ])
+    m.adjudicar.mockResolvedValue({ ok: true })
     render(<PalletsFicha orden={{ ...orden, entidad: 'fraccionado' }} />)
     await act(async () => {})
-    expect(screen.getByRole('columnheader', { name: 'Fraccionando' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Operaria' })).toBeInTheDocument()
     const filas = screen.getAllByRole('row').slice(1)
-    expect(within(filas[0]).getByText('Ana')).toBeInTheDocument()
-    expect(within(filas[1]).getByText('—')).toBeInTheDocument()
+    expect(within(filas[0]).getByText('De Ana')).toBeInTheDocument()
+    expect(within(filas[1]).getByText(/Sin adjudicar · estaban Laura/)).toBeInTheDocument()
+    fireEvent.click(within(filas[1]).getByRole('button', { name: 'Adjudicar' }))
+    fireEvent.change(within(filas[1]).getByLabelText('De qué operaria es el pallet'), { target: { value: 'L' } })
+    await act(async () => fireEvent.click(within(filas[1]).getByRole('button', { name: 'Adjudicar' })))
+    expect(m.adjudicar).toHaveBeenCalledWith({ id: 'P2', empleado: 'L' })
   })
 })

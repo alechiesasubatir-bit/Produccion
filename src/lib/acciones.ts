@@ -37,6 +37,7 @@ async function llamar(
     | 'retirar_pallet'
     | 'editar_pallet'
     | 'borrar_pallet'
+    | 'adjudicar_pallet'
     | 'registrar_sobrante_merma'
     | 'editar_sobrante_merma'
     | 'borrar_sobrante_merma'
@@ -344,12 +345,15 @@ export async function declararPallet(p: {
   id: string
   unidades: number
   registra?: string
+  /** 075: de qué operaria es; sin ella la base la elige si hay una sola (si no, PALLET_SIN_OPERARIA). */
+  empleado?: string
 }): Promise<Resultado<{ id: string; numero: number; suma: number; cantidadOrden: number; declaradoAt: string }>> {
   const r = await llamar('declarar_pallet', {
     p_entidad: p.entidad,
     p_id: p.id,
     p_unidades: p.unidades,
     ...(p.registra && { p_registra: p.registra }),
+    ...(p.empleado && { p_empleado: p.empleado }),
   })
   if (r && 'codigo' in r) return r
   const d = r as unknown as { id: string; numero: number; suma: number; cantidad_orden: number; declarado_at: string }
@@ -370,6 +374,12 @@ export async function retirarPallet(p: { id: string; registra?: string }): Promi
 
 export async function editarPallet(p: { id: string; unidades: number; registra?: string }): Promise<Resultado> {
   const r = await llamar('editar_pallet', { p_id: p.id, p_unidades: p.unidades, ...(p.registra && { p_registra: p.registra }) })
+  return r && 'codigo' in r ? r : { ok: true }
+}
+
+// 075: pone a nombre de una operaria un pallet anterior a la 075 (solo el nombre, no cambia cantidades).
+export async function adjudicarPallet(p: { id: string; empleado: string; registra?: string }): Promise<Resultado> {
+  const r = await llamar('adjudicar_pallet', { p_id: p.id, p_empleado: p.empleado, ...(p.registra && { p_registra: p.registra }) })
   return r && 'codigo' in r ? r : { ok: true }
 }
 

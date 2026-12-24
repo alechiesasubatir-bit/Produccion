@@ -16,6 +16,11 @@ insert into produccion.envasados (id, fabricacion_id, presentacion_id, cantidad,
 insert into produccion.fraccionados (id, tipo, descripcion, producto_id, presentacion_id, cantidad, lote, estado, inicio) values
   ('00000000-0000-0000-0000-0000000039f1', 'fraccionado', 'Soda 900 g', '00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000f1', 50, 'LF39', 'activo', now());
 
+-- 075: cada orden con una sola operaria trabajando (el pallet va a ella sin preguntar)
+insert into produccion.participaciones (entidad, entidad_id, empleado_id) values
+  ('envasado', '00000000-0000-0000-0000-0000000039e1', '00000000-0000-0000-0000-0000000000e5'),
+  ('fraccionado', '00000000-0000-0000-0000-0000000039f1', '00000000-0000-0000-0000-0000000000e2');
+
 -- 1. declarar: queda retirado en el momento, sale el push y no queda alerta (041)
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';

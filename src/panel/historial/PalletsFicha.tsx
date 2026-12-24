@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { datosEtiqueta } from '../../domain/etiquetaPallet'
-import { quienesAl, textoQuienes, type TramoNombre } from '../../domain/quienesPallet'
+import type { TramoNombre } from '../../domain/quienesPallet'
 import { palletsDe, tramosDe, type Pallet } from '../datosPallets'
 import { mensajeError } from '../../lib/errores'
 import { AccionesPallet } from '../AccionesPallet'
+import { DuenaPallet } from '../DuenaPallet'
 import { guardarEtiquetaPallet } from '../etiquetaPallet'
 
 const fechaHora = (iso: string) =>
@@ -43,11 +44,6 @@ export function PalletsFicha({
       vivo = false
     }
   }, [orden.entidad, orden.id, vuelta])
-  // En la columna van solo los nombres (el encabezado ya dice Envasando / Fraccionando).
-  const quienes = (iso: string) => {
-    const n = quienesAl(tramos, iso)
-    return n.length ? textoQuienes(orden.entidad, n).replace(/^\S+: /, '') : '—'
-  }
   if (pallets.length === 0)
     return error ? (
       <p className="aviso-panel" role="alert">
@@ -63,7 +59,7 @@ export function PalletsFicha({
         </p>
       )}
       <p className="apagado pallets-nota">
-        Las unidades del pallet no suman a lo declarado: corresponden a lo que declaran las operarias que estaban en la orden.
+        Cada pallet suma a lo hecho por su operaria: al pausar o finalizar, ella declara solo lo suelto.
       </p>
       <table className="ficha-tabla">
         <thead>
@@ -71,7 +67,7 @@ export function PalletsFicha({
             <th scope="col">Nº</th>
             <th scope="col">Unidades</th>
             <th scope="col">Declarado</th>
-            <th scope="col">{orden.entidad === 'fraccionado' ? 'Fraccionando' : 'Envasando'}</th>
+            <th scope="col">Operaria</th>
             <th scope="col">
               <span className="sr-only">Acciones</span>
             </th>
@@ -83,7 +79,9 @@ export function PalletsFicha({
               <td className="ficha-num">{p.numero}</td>
               <td className="ficha-num">{p.unidades.toLocaleString('es-UY')}</td>
               <td>{fechaHora(p.declarado_at)}</td>
-              <td>{quienes(p.declarado_at)}</td>
+              <td>
+                <DuenaPallet pallet={p} tramos={tramos} habilitado onCambio={recargar} onError={setError} />
+              </td>
               <td>
                 <span className="pallets-acciones">
                   <AccionesPallet pallet={p} habilitado onCambio={recargar} onError={setError} />

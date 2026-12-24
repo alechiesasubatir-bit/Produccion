@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { datosEtiqueta, tipoPallet } from '../domain/etiquetaPallet'
 import type { FilaFlujo } from '../domain/flujo'
-import { quienesAl, textoQuienes, type TramoNombre } from '../domain/quienesPallet'
+import { candidatasPallet, type TramoNombre } from '../domain/quienesPallet'
 import { unidadesPallet } from '../domain/unidadesPallet'
 import { declararPallet } from '../lib/acciones'
 import { mensajeError } from '../lib/errores'
 import { BotonPallet } from '../ui/BotonPallet'
 import { AccionesPallet } from './AccionesPallet'
+import { DuenaPallet } from './DuenaPallet'
 import { palletsDe, tramosDe, type Pallet } from './datosPallets'
 import { guardarEtiquetaPallet } from './etiquetaPallet'
 import { useModoPanel } from './modo'
@@ -26,12 +27,14 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
   const [error, setError] = useState<string | null>(null)
   const [declarando, setDeclarando] = useState(false)
   const [unidades, setUnidades] = useState('')
+  // 075: de qué operaria es (se pregunta solo si puede ser de más de una)
+  const [duena, setDuena] = useState('')
   const [exceso, setExceso] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
 
   const cargar = useCallback(() => {
     palletsDe(entidad, fila.id).then(setPallets, (e: unknown) => setError(mensajeError(e).texto))
-    // sin los tramos el pallet se muestra igual, solo sin decir quién estaba
+    // sin los tramos el pallet se muestra igual (la base igual decide de quién es o lo pide)
     tramosDe(entidad, fila.id).then(setTramos, () => setTramos([]))
   }, [entidad, fila.id])
   useEffect(cargar, [cargar])
@@ -44,12 +47,14 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
   const declarar = async (aunqueSePase: boolean) => {
     const n = unidadesPallet(unidades)
     if (!n) return setError('Escribí las unidades del pallet (un número entero mayor que 0).')
+    if (candidatas.length > 1 && !duena) return setError('Elegí de qué operaria es el pallet.')
     const suma = pallets.reduce((a, p) => a + p.unidades, 0) + n
     if (!aunqueSePase && fila.cantidad && suma > fila.cantidad) {
       return setExceso(`Suman ${suma.toLocaleString('es-UY')} u y la orden es de ${fila.cantidad.toLocaleString('es-UY')} u.`)
     }
     setEnviando(true)
-    const r = await declararPallet({ entidad, id: fila.id, unidades: n, ...(registra && { registra }) })
+    const empleado = candidatas.length > 1 ? duena : undefined
+    const r = await declararPallet({ entidad, id: fila.id, unidades: n, ...(registra && { registra }), ...(empleado && { empleado }) })
     setEnviando(false)
     if (!r.ok) {
       if (r.codigo === 'NO_AUTORIZADO' && modo.modo === 'encargada') return modo.olvidar()
@@ -59,9 +64,11 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
     setExceso(null)
     setDeclarando(false)
     setUnidades('')
+    setDuena('')
     cargar()
   }
 
+  const candidatas = candidatasPallet(tramos)
   const puedeDeclarar = DECLARABLE.includes(fila.estado)
   if (!puedeDeclarar && pallets.length === 0) return null
 
@@ -75,6 +82,18 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
               Unidades del pallet
               <input inputMode="numeric" value={unidades} onChange={(e) => (setUnidades(e.target.value), setExceso(null))} />
             </label>
+            {candidatas.length > 1 && (
+              <fieldset className="pallets-de-quien">
+                <legend>¿De quién es el pallet?</legend>
+                {candidatas.map((c) => (
+                  <label key={c.empleado_id}>
+                    <input type="radio" name={`duena-${fila.id}`} checked={duena === c.empleado_id} onChange={() => setDuena(c.empleado_id)} />
+                    {c.nombre}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {candidatas.length === 1 && <p className="apagado pallets-nota">{`Suma a lo hecho por ${candidatas[0].nombre}.`}</p>}
             {exceso ? (
               <>
                 <p className="pallets-exceso">{exceso}</p>
@@ -87,7 +106,7 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
                 Declarar
               </button>
             )}
-            <button type="button" className="boton-mini" onClick={() => (setDeclarando(false), setExceso(null))}>
+            <button type="button" className="boton-mini" onClick={() => (setDeclarando(false), setExceso(null), setDuena(''))}>
               Cancelar
             </button>
           </div>
@@ -106,7 +125,7 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
       )}
       {pallets.length > 0 && (
         <p className="apagado pallets-nota">
-          Las unidades del pallet no suman a lo declarado: corresponden a lo que declaran las operarias que estaban en la orden.
+          Cada pallet suma a lo hecho por su operaria: al pausar o finalizar, ella declara solo lo suelto.
         </p>
       )}
       {pallets.length > 0 && (
@@ -115,7 +134,7 @@ export function PalletsOrden({ fila, habilitado }: { fila: FilaFlujo; habilitado
             <li key={p.id}>
               <span className="pallets-dato">{`Nº ${p.numero} · ${p.unidades.toLocaleString('es-UY')} u`}</span>
               <span className="apagado">{`Declarado ${hora(p.declarado_at)}`}</span>
-              <span className="pallets-quienes">{textoQuienes(entidad, quienesAl(tramos, p.declarado_at))}</span>
+              <DuenaPallet pallet={p} tramos={tramos} habilitado={habilitado} onCambio={cargar} onError={setError} />
               <span className="pallets-acciones">
                 <AccionesPallet pallet={p} habilitado={habilitado} onCambio={cargar} onError={setError} />
                 <button type="button" className="boton-mini" onClick={() => etiqueta(p)}>

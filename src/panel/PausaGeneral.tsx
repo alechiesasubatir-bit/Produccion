@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Entidad, EntidadAccion } from '../domain/acciones'
 import type { Etiquetado } from '../domain/etiquetado'
 import type { FilaFlujo } from '../domain/flujo'
@@ -45,11 +45,14 @@ type OrdenPausa = {
   operarias: OperariaEnOrden[]
   /** 073: las que ya declararon al pausar la orden: salen sin cantidad. */
   yaDeclararon: OperariaEnOrden[]
+  /** Color del producto (el de su tanque en el flujo), para la tarjeta. */
+  color: string | null
 }
 
 const deFlujo = (o: FilaFlujo): OrdenPausa => ({
   entidad: o.entidad,
   id: o.id,
+  color: o.color,
   enCurso: enCurso(o),
   nombre: nombreOrden(o),
   detalle: detalle(o),
@@ -60,6 +63,7 @@ const deFlujo = (o: FilaFlujo): OrdenPausa => ({
 const deEtiquetado = (e: Etiquetado): OrdenPausa => ({
   entidad: 'etiquetado',
   id: e.id,
+  color: e.color,
   enCurso: e.estado === 'activo',
   nombre: e.producto,
   detalle: e.etiqueta,
@@ -99,7 +103,17 @@ const detalleDe = (o: FilaFlujo | Etiquetado) => (esEtiquetado(o) ? o.etiqueta :
 const enCurso = (o: FilaFlujo) => o.estado === 'fabricando' || o.estado === 'activo'
 
 // Botón grande del encabezado: «Pausa General» o, con la planta en pausa, «Arranque».
-export function BotonPausaGeneral({ pausa, onCambio }: { pausa: PausaAbierta | null; onCambio?: () => void }) {
+// `onIr`: tocar una tarjeta del diálogo cierra el diálogo y abre esa orden en el Flujo (para cargar el dato
+// desde ahí). Sin `onIr` las tarjetas no se tocan.
+export function BotonPausaGeneral({
+  pausa,
+  onCambio,
+  onIr,
+}: {
+  pausa: PausaAbierta | null
+  onCambio?: () => void
+  onIr?: (entidad: EntidadAccion, id: string) => void
+}) {
   // El modo se fija al abrir: si la pausa cambia (otra pestaña, o la propia respuesta por realtime),
   // el diálogo se cierra; nunca se convierte en el opuesto.
   const [abierto, setAbierto] = useState<'pausa' | 'arranque' | null>(null)
@@ -126,8 +140,8 @@ export function BotonPausaGeneral({ pausa, onCambio }: { pausa: PausaAbierta | n
           </span>
         </span>
       </button>
-      {abierto === 'arranque' && pausa && <DialogoArranque pausa={pausa} onCerrar={cerrar} onListo={listo} />}
-      {abierto === 'pausa' && !pausa && <DialogoPausa onCerrar={cerrar} onListo={listo} />}
+      {abierto === 'arranque' && pausa && <DialogoArranque pausa={pausa} onCerrar={cerrar} onListo={listo} onIr={onIr} />}
+      {abierto === 'pausa' && !pausa && <DialogoPausa onCerrar={cerrar} onListo={listo} onIr={onIr} />}
     </>
   )
 }
@@ -144,23 +158,43 @@ export function FranjaPausa({ pausa, planta = false }: { pausa: PausaAbierta; pl
 
 // Cerrar un diálogo con datos cargados (Escape, click afuera, × o Cancelar) primero pregunta.
 function useCierreSeguro(sucio: boolean, onCerrar: () => void, que: string) {
-  const [preguntando, setPreguntando] = useState(false)
-  const intentar = () => (sucio ? setPreguntando(true) : onCerrar())
+  // lo que se hace al descartar: cerrar, o cerrar e ir a una orden
+  const [preguntando, setPreguntando] = useState<(() => void) | null>(null)
+  const intentarY = (luego: () => void) => (sucio ? setPreguntando(() => luego) : luego())
+  const intentar = () => intentarY(onCerrar)
   const aviso = preguntando && (
     <div className="pg-descartar" role="alert">
       <span>¿Descartar {que}?</span>
-      <button type="button" className="boton boton-sec" onClick={() => setPreguntando(false)}>
+      <button type="button" className="boton boton-sec" onClick={() => setPreguntando(null)}>
         Seguir
       </button>
-      <button type="button" className="boton" onClick={onCerrar}>
+      <button type="button" className="boton" onClick={preguntando}>
         Descartar
       </button>
     </div>
   )
-  return { intentar, aviso }
+  return { intentar, intentarY, aviso }
 }
 
-function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: () => void }) {
+type Ir = (entidad: EntidadAccion, id: string) => void
+
+// Encabezado de una tarjeta de orden: con `onIr` es un botón que abre la orden en el Flujo.
+function TituloOrden({ entidad, id, onIr, children }: { entidad: EntidadAccion; id: string; onIr?: () => void; children: ReactNode }) {
+  if (!onIr) return <div className="pg-orden-titulo">{children}</div>
+  return (
+    <button type="button" className="pg-orden-titulo pg-ir" data-orden={`${entidad}:${id}`} onClick={onIr}>
+      {children}
+      <span className="pg-ir-flecha" aria-hidden="true">
+        ›
+      </span>
+    </button>
+  )
+}
+
+// Color del producto en el borde de la tarjeta (como la tarjeta del Flujo).
+const conColor = (color: string | null | undefined) => (color ? ({ '--producto': color } as CSSProperties) : undefined)
+
+function DialogoPausa({ onCerrar, onListo, onIr }: { onCerrar: () => void; onListo: () => void; onIr?: Ir }) {
   const [ordenes, setOrdenes] = useState<OrdenPausa[] | null>(null)
   const [textos, setTextos] = useState<Record<string, string>>({})
   // Motivo de cada cantidad en 0 (misma clave que textos): sin motivo, el 0 no cuenta como declarado.
@@ -209,6 +243,7 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
     Object.values(textos).some((t) => t.trim() !== '') ||
     Object.values(motivos).some((t) => t.trim() !== '')
   const cierre = useCierreSeguro(sucio, onCerrar, 'las cantidades cargadas')
+  const ir = onIr && ((o: { entidad: EntidadAccion; id: string }) => () => cierre.intentarY(() => (onCerrar(), onIr(o.entidad, o.id))))
 
   const confirmar = async () => {
     setEnviando(true)
@@ -238,14 +273,14 @@ function DialogoPausa({ onCerrar, onListo }: { onCerrar: () => void; onListo: ()
             <h3>{g.titulo}</h3>
             <ul className="pg-ordenes">
               {delGrupo.map((o) => (
-                <li key={o.id} className="pg-orden">
-                  <div className="pg-orden-titulo">
+                <li key={o.id} className={`pg-orden${o.color ? ' con-color' : ''}`} style={conColor(o.color)}>
+                  <TituloOrden entidad={o.entidad} id={o.id} onIr={ir?.(o)}>
                     <strong>{o.nombre ?? 'Sin producto'}</strong>
                     {o.detalle && <span className="pg-detalle">{o.detalle}</span>}
                     <span className={`pg-estado${o.enCurso ? ' en-curso' : ''}`}>
                       {o.enCurso ? 'En curso' : 'Pausada'}
                     </span>
-                  </div>
+                  </TituloOrden>
                   {o.entidad === 'fraccionado' && o.operarias.length > 0 && (
                     <label className="pg-sin-cantidad">
                       <input
@@ -345,10 +380,12 @@ function DialogoArranque({
   pausa,
   onCerrar,
   onListo,
+  onIr,
 }: {
   pausa: PausaAbierta
   onCerrar: () => void
   onListo: () => void
+  onIr?: Ir
 }) {
   const [estados, setEstados] = useState<EstadoArranque[] | null>(null)
   // Operarias que se muestran por orden (las de ayer más las sumadas), aunque se destilden.
@@ -395,6 +432,7 @@ function DialogoArranque({
   const puedeConfirmar = estados !== null && Object.keys(errores).length === 0 && !enviando
   const [tocado, setTocado] = useState(false)
   const cierre = useCierreSeguro(tocado, onCerrar, 'los cambios del arranque')
+  const ir = onIr && ((r: RefOrden) => () => cierre.intentarY(() => (onCerrar(), onIr(r.entidad, r.id))))
 
   const confirmar = async () => {
     setEnviando(true)
@@ -426,23 +464,35 @@ function DialogoArranque({
                 if (x.cerrada) {
                   const cerradaDeNoche = !x.orden || CERRADAS.has(x.orden.estado)
                   return (
-                    <li key={k} className="pg-orden es-cerrada" role="group" aria-label={titulo}>
-                      <div className="pg-orden-titulo">
+                    <li key={k} className={`pg-orden es-cerrada${x.orden?.color ? ' con-color' : ''}`} style={conColor(x.orden?.color)} role="group" aria-label={titulo}>
+                      <TituloOrden entidad={x.ref.entidad} id={x.ref.id} onIr={ir?.(x.ref)}>
                         <strong>{titulo}</strong>
                         {x.orden && detalleDe(x.orden) && <span className="pg-detalle">{detalleDe(x.orden)}</span>}
                         <span className="pg-estado">
                           {cerradaDeNoche ? 'cerrada en la noche' : 'reanudada durante la noche'}
                         </span>
-                      </div>
+                      </TituloOrden>
                     </li>
                   )
                 }
                 const disponibles = operarias.filter((o) => !(candidatas[k] ?? []).includes(o.empleado_id))
                 return (
-                  <li key={k} className="pg-orden" role="group" aria-label={titulo}>
+                  <li key={k} className={`pg-orden${x.orden?.color ? ' con-color' : ''}`} style={conColor(x.orden?.color)} role="group" aria-label={titulo}>
                     <div className="pg-orden-titulo">
-                      <strong>{titulo}</strong>
-                      {x.orden && detalleDe(x.orden) && <span className="pg-detalle">{detalleDe(x.orden)}</span>}
+                      {ir ? (
+                        <button type="button" className="pg-ir pg-ir-titulo" data-orden={k} onClick={ir(x.ref)}>
+                          <strong>{titulo}</strong>
+                          {x.orden && detalleDe(x.orden) && <span className="pg-detalle">{detalleDe(x.orden)}</span>}
+                          <span className="pg-ir-flecha" aria-hidden="true">
+                            ›
+                          </span>
+                        </button>
+                      ) : (
+                        <>
+                          <strong>{titulo}</strong>
+                          {x.orden && detalleDe(x.orden) && <span className="pg-detalle">{detalleDe(x.orden)}</span>}
+                        </>
+                      )}
                       <label className="pg-reanudar">
                         <input
                           type="checkbox"

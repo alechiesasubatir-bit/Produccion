@@ -134,17 +134,51 @@ describe('PalletsOrden · detalles (039)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Escribí las unidades del pallet')
   })
 
-  it('cada pallet dice quién estaba envasando al declararlo', async () => {
-    m.pallets.mockResolvedValue([pallet(), pallet({ id: 'P2', numero: 2, declarado_at: '2026-12-09T16:00:00Z' })])
+  it('cada pallet dice de quién es; los viejos sin dueña muestran quién estaba (075)', async () => {
+    m.pallets.mockResolvedValue([
+      pallet({ empleado_id: 'A', participacion_id: 't1' }),
+      pallet({ id: 'P2', numero: 2, declarado_at: '2026-12-09T13:30:00Z', empleado_id: null }),
+    ])
     m.tramos.mockResolvedValue([
-      { nombre: 'Laura', desde: '2026-12-09T11:00:00Z', hasta: '2026-12-09T14:00:00Z' },
-      { nombre: 'Ana', desde: '2026-12-09T12:00:00Z', hasta: '2026-12-09T15:00:00Z' },
+      { empleado_id: 'L', nombre: 'Laura', desde: '2026-12-09T11:00:00Z', hasta: '2026-12-09T14:00:00Z' },
+      { empleado_id: 'A', nombre: 'Ana', desde: '2026-12-09T12:00:00Z', hasta: '2026-12-09T15:00:00Z' },
     ])
     await montar()
     const items = screen.getAllByRole('listitem')
-    expect(within(items[0]).getByText('Envasando: Ana y Laura')).toBeInTheDocument()
-    expect(within(items[1]).getByText('Sin operaria en la orden')).toBeInTheDocument()
-    expect(screen.getByText(/no suman a lo declarado/)).toBeInTheDocument()
+    expect(within(items[0]).getByText('De Ana')).toBeInTheDocument()
+    expect(within(items[1]).getByText(/Sin adjudicar · estaban Ana y Laura/)).toBeInTheDocument()
+    expect(screen.getByText(/suma a lo hecho por su operaria/)).toBeInTheDocument()
+  })
+
+  it('con dos trabajando pregunta de quién es el pallet (075)', async () => {
+    m.pallets.mockResolvedValue([])
+    m.declarar.mockResolvedValue({ ok: true, id: 'P9', numero: 1, suma: 120, cantidadOrden: 200, declaradoAt: '2026-12-09T13:05:00Z' })
+    m.tramos.mockResolvedValue([
+      { empleado_id: 'L', nombre: 'Laura', desde: '2026-12-09T11:00:00Z', hasta: null },
+      { empleado_id: 'A', nombre: 'Ana', desde: '2026-12-09T12:00:00Z', hasta: null },
+    ])
+    await montar()
+    fireEvent.click(screen.getByRole('button', { name: /Pallet disponible/ }))
+    fireEvent.change(screen.getByLabelText('Unidades del pallet'), { target: { value: '120' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Declarar' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Elegí de qué operaria es el pallet.')
+    expect(m.declarar).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('radio', { name: 'Laura' }))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Declarar' })))
+    expect(m.declarar).toHaveBeenCalledWith({ entidad: 'envasado', id: 'V1', unidades: 120, empleado: 'L' })
+  })
+
+  it('con una sola trabajando no pregunta: dice a quién suma (075)', async () => {
+    m.pallets.mockResolvedValue([])
+    m.declarar.mockResolvedValue({ ok: true, id: 'P9', numero: 1, suma: 120, cantidadOrden: 200, declaradoAt: '2026-12-09T13:05:00Z' })
+    m.tramos.mockResolvedValue([{ empleado_id: 'A', nombre: 'Ana', desde: '2026-12-09T12:00:00Z', hasta: null }])
+    await montar()
+    fireEvent.click(screen.getByRole('button', { name: /Pallet disponible/ }))
+    expect(screen.queryByRole('radio')).toBeNull()
+    expect(screen.getByText('Suma a lo hecho por Ana.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Unidades del pallet'), { target: { value: '120' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Declarar' })))
+    expect(m.declarar).toHaveBeenCalledWith({ entidad: 'envasado', id: 'V1', unidades: 120 })
   })
 
   it('sin los tramos el pallet se muestra igual', async () => {

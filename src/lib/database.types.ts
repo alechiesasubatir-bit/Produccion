@@ -385,8 +385,12 @@ export type Database = {
           retirado_at: Ts | null
           retirado_por: Uuid | null
           retirado_empleado: Uuid | null
+          /** 075: de qué operaria es (sus unidades suman a lo hecho por ella). */
+          empleado_id: Uuid | null
+          /** 075: el tramo de la operaria que lleva las unidades (null en pallets anteriores a la 075). */
+          participacion_id: Uuid | null
         },
-        'id' | 'declarado_at'
+        'id' | 'declarado_at' | 'empleado_id' | 'participacion_id'
       >
       // Artículos del sistema de stock (042): presentación, contenido y producto base deducidos de la descripción.
       articulos: Tabla<
@@ -847,7 +851,11 @@ export type Database = {
         Returns: Json
       }
       declarar_pallet: {
-        Args: { p_entidad: string; p_id: Uuid; p_unidades: number; p_registra?: Uuid }
+        Args: { p_entidad: string; p_id: Uuid; p_unidades: number; p_registra?: Uuid; p_empleado?: Uuid }
+        Returns: Json
+      }
+      adjudicar_pallet: {
+        Args: { p_id: Uuid; p_empleado: Uuid; p_registra?: Uuid }
         Returns: Json
       }
       retirar_pallet: {

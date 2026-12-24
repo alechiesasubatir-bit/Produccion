@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { NavLink, Route, Routes } from 'react-router-dom'
+import { NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { salir, useSesion } from '../auth/useSesion'
 import { BarraDemo } from '../demo/BarraDemo'
 import { db, fetchAll } from '../lib/supabase'
@@ -61,6 +61,7 @@ export function PanelApp({
   modo?: 'admin' | 'encargada'
 }) {
   const { usuario } = useSesion()
+  const navegar = useNavigate()
   const [encargada, setEncargada] = useState<{ empleado_id: string; nombre: string } | null>(null)
   const olvidar = useCallback(() => setEncargada(null), [])
   const esEncargada = modoApp === 'encargada'
@@ -140,7 +141,11 @@ export function PanelApp({
               </div>
             )}
             <PulsoVivo forzarVivo={demo} />
-            <BotonPausaGeneral pausa={pausa} onCambio={recargarPausa} />
+            <BotonPausaGeneral
+              pausa={pausa}
+              onCambio={recargarPausa}
+              onIr={(entidad, id) => navegar(`${base}?orden=${entidad}:${encodeURIComponent(id)}`)}
+            />
           </div>
         </header>
         <main className="contenido">

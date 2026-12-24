@@ -38,6 +38,7 @@ export type CodigoError =
   | 'SIN_MP'
   | 'SIN_CAMBIOS'
   | 'GRANEL_DISTINTO'
+  | 'PALLET_SIN_OPERARIA'
   | 'NO_EDITABLE'
   | 'TANQUE_EN_USO'
   | 'DIFERENCIA_SIN_DECLARAR'
@@ -98,6 +99,7 @@ const TEXTOS: Record<CodigoError, (detalle: string | null) => string> = {
   SIN_MP: () => 'La fabricación no tiene materias primas cargadas: el administrador las carga desde el detalle de la fabricación.',
   COLA_CAMBIO: () => 'La cola cambió mientras la ordenabas: ya está actualizada, probá de nuevo.',
   GRANEL_DISTINTO: () => 'Ese tanque tiene otro granel.',
+  PALLET_SIN_OPERARIA: () => 'Elegí de qué operaria es el pallet (tiene que haber pasado por la orden).',
   NO_EDITABLE: () => 'Este envasado ya terminó: no se puede modificar.',
   // detalle de accion() (045): {"tipo": "sobrante", "litros": 330, "unidad": "L"}
   DIFERENCIA_SIN_DECLARAR: (d) => {

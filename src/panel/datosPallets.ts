@@ -59,7 +59,7 @@ export async function palletsDelRango(desde: string, hasta: string): Promise<Pal
   return pallets.map((p) => ({ ...p, orden: ordenes.get(`${p.entidad}:${p.entidad_id}`) ?? null }))
 }
 
-/** Los tramos de las operarias en la orden, con su nombre: para decir quién estaba al declarar cada pallet. */
+/** Los tramos de las operarias en la orden, con su nombre: de quién puede ser un pallet y quién estaba al declararlo. */
 export async function tramosDe(entidad: 'envasado' | 'fraccionado', id: string): Promise<TramoNombre[]> {
   const [tramos, operarias] = await Promise.all([
     db.from('participaciones').select('empleado_id, desde, hasta').eq('entidad', entidad).eq('entidad_id', id),
@@ -68,5 +68,5 @@ export async function tramosDe(entidad: 'envasado' | 'fraccionado', id: string):
   if (tramos.error) throw tramos.error
   if (operarias.error) throw operarias.error
   const nombres = new Map((operarias.data ?? []).map((o) => [o.empleado_id, o.nombre]))
-  return (tramos.data ?? []).map((t) => ({ nombre: nombres.get(t.empleado_id) ?? 'Operaria', desde: t.desde, hasta: t.hasta }))
+  return (tramos.data ?? []).map((t) => ({ empleado_id: t.empleado_id, nombre: nombres.get(t.empleado_id) ?? 'Operaria', desde: t.desde, hasta: t.hasta }))
 }
