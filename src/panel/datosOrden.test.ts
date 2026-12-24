@@ -44,7 +44,29 @@ describe('cargarDatosOrden', () => {
     expect(d.fabricacionesAbiertas).toEqual([{ id: 'a', producto_id: 'p', tanque_id: 't', lote: 'L1', litros: 100, estado: 'fabricando', sinAsignar: 100 }])
     expect(d.lotesAbiertos).toEqual(['L1', 'L2'])
     expect(llamadas.some((l) => l.tabla === 'fraccionados')).toBe(false)
-    expect(llamadas.filter((l) => l.tabla === 'envasados').every((l) => l.cols?.startsWith('fabricacion_id'))).toBe(true)
+    expect(llamadas.filter((l) => l.tabla === 'envasados').every((l) => l.cols?.includes('fabricacion_id'))).toBe(true)
+  })
+
+  it('076: de un envasado en marcha queda asignado solo lo que falta declarar (pallets incluidos)', async () => {
+    respuestas = {
+      fabricaciones: (l) => (l.cols === 'lote' ? [] : [{ id: 'a', lote: 'L1', producto_id: 'p', tanque_id: 't', litros: 1000, estado: 'para_envasar' }]),
+      envasados: () => [
+        { id: 'v1', fabricacion_id: 'a', estado: 'activo', cantidad: 100, presentaciones: { litros_equiv: 5 } },
+        { id: 'v2', fabricacion_id: 'a', estado: 'cola', cantidad: 10, presentaciones: { litros_equiv: 5 } },
+        { id: 'v3', fabricacion_id: 'a', estado: 'finalizado', cantidad: 20, presentaciones: { litros_equiv: 5 } },
+      ],
+      participaciones: () => [
+        { entidad_id: 'v1', cantidad: 30, cantidad_corregida: null, unidad: 'u' },
+        { entidad_id: 'v1', cantidad: 50, cantidad_corregida: 40, unidad: 'u' },
+        { entidad_id: 'v1', cantidad: null, cantidad_corregida: null, unidad: null },
+      ],
+    }
+    const d = await cargarDatosOrden()
+    // v1: faltan 100 - 70 = 30 u (150 L); v2 en cola: 10 u (50 L); v3 finalizado no cuenta
+    expect(d.asignados).toEqual({ a: 200 })
+    expect(d.fabricacionesAbiertas[0].sinAsignar).toBe(1000 - 650)
+    const tramos = llamadas.find((l) => l.tabla === 'participaciones')!
+    expect(tramos.filtros).toContainEqual(['in', 'entidad_id', ['v1']])
   })
 })
 

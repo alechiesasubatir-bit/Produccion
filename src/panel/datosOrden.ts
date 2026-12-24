@@ -140,22 +140,39 @@ export async function cargarDatosOrden(): Promise<DatosOrden> {
   const abiertos =
     fabs.length === 0
       ? []
-      : await filas<{ fabricacion_id: string | null; estado: string; cantidad: number; presentaciones: { litros_equiv: number } | null }>(
+      : await filas<{ id: string; fabricacion_id: string | null; estado: string; cantidad: number; presentaciones: { litros_equiv: number } | null }>(
           db
             .from('envasados')
-            .select('fabricacion_id, estado, cantidad, presentaciones(litros_equiv)')
+            .select('id, fabricacion_id, estado, cantidad, presentaciones(litros_equiv)')
             .in('fabricacion_id', fabs.map((f) => f.id))
             .in('estado', ['cola', 'activo', 'pausado', 'finalizado']),
         )
-  // asignados: solo envasados abiertos (NuevaOrden lo resta de litros_restantes, que ya descuenta lo finalizado).
-  // envasadoTotal: también lo finalizado, para lo que queda sin asignar de la fabricación.
+  // 076: litros_restantes ya descuenta lo declarado de los envasados en marcha (pallets incluidos): de esos
+  // queda asignado solo lo que falta declarar.
+  const enMarcha = abiertos.filter((e) => e.estado === 'activo' || e.estado === 'pausado').map((e) => e.id)
+  const declarado: Record<string, number> = {}
+  if (enMarcha.length) {
+    const tramos = await filas<{ entidad_id: string; cantidad: number | null; cantidad_corregida: number | null; unidad: string | null }>(
+      db.from('participaciones').select('entidad_id, cantidad, cantidad_corregida, unidad').eq('entidad', 'envasado').in('entidad_id', enMarcha),
+    )
+    for (const t of tramos) {
+      const c = t.cantidad_corregida ?? t.cantidad
+      if (t.unidad === 'u' && c !== null) declarado[t.entidad_id] = (declarado[t.entidad_id] ?? 0) + c
+    }
+  }
+  // asignados: lo que los envasados abiertos todavía van a sacar del tanque (NuevaOrden lo resta de litros_restantes).
+  // envasadoTotal: todo lo envasado o por envasar, para lo que queda sin asignar de la fabricación.
   const asignados: Record<string, number> = {}
   const envasadoTotal: Record<string, number> = {}
   for (const e of abiertos) {
     if (!e.fabricacion_id) continue
-    const l = e.cantidad * (e.presentaciones?.litros_equiv ?? 0)
+    const equiv = e.presentaciones?.litros_equiv ?? 0
+    const l = e.cantidad * equiv
     envasadoTotal[e.fabricacion_id] = (envasadoTotal[e.fabricacion_id] ?? 0) + l
-    if (e.estado !== 'finalizado') asignados[e.fabricacion_id] = (asignados[e.fabricacion_id] ?? 0) + l
+    if (e.estado !== 'finalizado') {
+      const falta = Math.max(0, e.cantidad - (declarado[e.id] ?? 0)) * equiv
+      asignados[e.fabricacion_id] = (asignados[e.fabricacion_id] ?? 0) + falta
+    }
   }
   const lotesAbiertos = [...new Set(lotesFabs.map((f) => (f.lote ?? '').trim()).filter(Boolean))]
   const fabricacionesAbiertas = fabs
