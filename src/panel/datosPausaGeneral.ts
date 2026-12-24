@@ -1,4 +1,6 @@
+import { declaradoPorOperaria } from '../domain/participaciones'
 import type { PausaAbierta } from '../domain/pausaGeneral'
+import { enPalletsPorOperaria } from '../domain/quienesPallet'
 import type { Database } from '../lib/database.types'
 import { db } from '../lib/supabase'
 import { useRealtime } from '../lib/useRealtime'
@@ -40,6 +42,29 @@ export async function cargarUltimasPausas(ordenes: { entidad: string; id: string
     if (!previa || Date.parse(e.at) > Date.parse(previa)) ultimas.set(k, e.at)
   }
   return ultimas
+}
+
+/** Por orden (clave `entidad:id`): lo ya declarado por cada operaria en tramos cerrados (pallets incluidos)
+ * y lo que fue a pallets a su nombre (075), para ayudar a cargar solo lo suelto en la Pausa General. */
+export type YaDeclarado = { previo: Record<string, number>; enPallets: Record<string, number> }
+
+export async function cargarYaDeclarado(ordenes: { entidad: string; id: string }[]): Promise<Map<string, YaDeclarado>> {
+  const res = new Map<string, YaDeclarado>()
+  if (ordenes.length === 0) return res
+  const ids = ordenes.map((o) => o.id)
+  const [tramos, pallets] = await Promise.all([
+    db.from('participaciones').select('entidad, entidad_id, empleado_id, hasta, cantidad, cantidad_corregida').in('entidad_id', ids),
+    db.from('pallets').select('entidad, entidad_id, empleado_id, participacion_id, unidades').in('entidad_id', ids),
+  ])
+  if (tramos.error) throw tramos.error
+  if (pallets.error) throw pallets.error
+  for (const o of ordenes) {
+    const k = `${o.entidad}:${o.id}`
+    const suyos = (tramos.data ?? []).filter((t) => t.entidad === o.entidad && t.entidad_id === o.id)
+    const suyosPallets = (pallets.data ?? []).filter((p) => p.entidad === o.entidad && p.entidad_id === o.id)
+    res.set(k, { previo: declaradoPorOperaria(suyos), enPallets: enPalletsPorOperaria(suyosPallets) })
+  }
+  return res
 }
 
 const cargarComoLista = async () => {

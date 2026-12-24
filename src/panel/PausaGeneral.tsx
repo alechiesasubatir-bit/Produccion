@@ -23,7 +23,7 @@ import { Modal } from './Modal'
 import { horaMontevideo } from '../lib/hora'
 import { cargarFlujo, cargarOperarias, type OperariaNombre } from './datosFlujo'
 import { cargarEtiquetados } from './datosEtiquetados'
-import { cargarOrdenesPausa, cargarUltimasPausas } from './datosPausaGeneral'
+import { cargarOrdenesPausa, cargarUltimasPausas, cargarYaDeclarado, type YaDeclarado } from './datosPausaGeneral'
 
 const GRUPOS: { entidad: Entidad; titulo: string }[] = [
   { entidad: 'fabricacion', titulo: 'Fabricación' },
@@ -204,6 +204,20 @@ function DialogoPausa({ onCerrar, onListo, onIr }: { onCerrar: () => void; onLis
   const exento = (o: { entidad: EntidadAccion; id: string }) => o.entidad === 'fraccionado' && sinCantidad.has(o.id)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Ayudas para cargar solo lo suelto: lo ya declarado y lo que fue a pallets (por orden). Sin esto se pide igual.
+  const [ya, setYa] = useState<Map<string, YaDeclarado>>(new Map())
+
+  useEffect(() => {
+    if (!ordenes) return
+    let vigente = true
+    cargarYaDeclarado(ordenes.filter(pideCantidad)).then(
+      (m) => vigente && setYa(m),
+      () => {},
+    )
+    return () => {
+      vigente = false
+    }
+  }, [ordenes])
 
   useEffect(() => {
     let vigente = true
@@ -262,7 +276,8 @@ function DialogoPausa({ onCerrar, onListo, onIr }: { onCerrar: () => void; onLis
       {lista.length > 0 && (
         <p className="pg-nota">
           Se pausan todas las órdenes en marcha y salen las operarias. En envasado, fraccionado y etiquetado, cargá
-          cuánto hizo cada una (un fraccionado se puede pausar sin declarar cantidad).
+          solo lo suelto de cada una: lo hecho desde la hora indicada que no fue a un pallet, no el total (un fraccionado
+          se puede pausar sin declarar cantidad).
         </p>
       )}
       {GRUPOS_PAUSA.map((g) => {
@@ -317,9 +332,19 @@ function DialogoPausa({ onCerrar, onListo, onIr }: { onCerrar: () => void; onLis
                         const n = parsearCantidad(texto, true)
                         const invalida = texto.trim() !== '' && n === null
                         const motivo = motivos[k] ?? ''
+                        const previo = ya.get(clave(o))?.previo[op.empleado_id] ?? 0
+                        const enPallets = ya.get(clave(o))?.enPallets[op.empleado_id] ?? 0
+                        const ayuda = [
+                          `desde las ${hora(op.desde)}`,
+                          ...(previo > 0 ? [`ya declaró ${previo} u`] : []),
+                          ...(enPallets > 0 ? [`${enPallets} u en pallets`] : []),
+                        ].join(' · ')
                         return (
                           <div key={op.empleado_id} className="pg-cantidad">
-                            <label htmlFor={`pg-${k}`}>{op.nombre}</label>
+                            <label htmlFor={`pg-${k}`}>
+                              {op.nombre}
+                              <small className="pg-ayuda">{ayuda}</small>
+                            </label>
                             <input
                               id={`pg-${k}`}
                               inputMode="decimal"
@@ -330,6 +355,11 @@ function DialogoPausa({ onCerrar, onListo, onIr }: { onCerrar: () => void; onLis
                               onChange={(e) => setTextos((t) => ({ ...t, [k]: e.target.value }))}
                             />
                             {invalida && <span className="campo-error">Poné un número: lo que hizo, o 0 si no hizo nada.</span>}
+                            {previo > 0 && n === previo && (
+                              <span className="pg-aviso" role="status">
+                                {`Es lo mismo que ya declaró ${op.nombre}. Poné solo lo suelto desde las ${hora(op.desde)}.`}
+                              </span>
+                            )}
                             {n === 0 && (
                               <>
                                 <input

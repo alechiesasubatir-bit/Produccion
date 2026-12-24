@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   ordenesPausa: [] as unknown[],
   etiquetados: [] as unknown[],
   ultimasPausas: new Map<string, string>(),
+  yaDeclarado: new Map<string, { previo: Record<string, number>; enPallets: Record<string, number> }>(),
   pausaGeneral: vi.fn(),
   arranqueGeneral: vi.fn(),
 }))
@@ -21,6 +22,7 @@ vi.mock('./datosFlujo', () => ({
 vi.mock('./datosPausaGeneral', () => ({
   cargarOrdenesPausa: () => Promise.resolve(m.ordenesPausa),
   cargarUltimasPausas: () => Promise.resolve(m.ultimasPausas),
+  cargarYaDeclarado: () => Promise.resolve(m.yaDeclarado),
 }))
 vi.mock('./datosEtiquetados', () => ({ cargarEtiquetados: () => Promise.resolve(m.etiquetados) }))
 vi.mock('../lib/acciones', () => ({ pausaGeneral: m.pausaGeneral, arranqueGeneral: m.arranqueGeneral }))
@@ -574,5 +576,35 @@ describe('BotonPausaGeneral · tarjetas que llevan a la orden', () => {
     await abrir('Pausa General')
     expect(screen.queryByRole('button', { name: /Shampoo/ })).not.toBeInTheDocument()
     expect(screen.getByText('Shampoo')).toBeInTheDocument()
+  })
+})
+
+describe('BotonPausaGeneral · ayudas para cargar solo lo suelto (075)', () => {
+  beforeEach(() => {
+    m.flujo = []
+    m.etiquetados = []
+    m.ultimasPausas = new Map()
+    m.yaDeclarado = new Map()
+    m.pausaGeneral.mockReset().mockResolvedValue({ ok: true, pausaId: 'p1' })
+  })
+
+  it('cada operaria muestra desde qué hora cuenta, lo ya declarado y lo que fue a pallets; avisa si se repite', async () => {
+    m.flujo = [fila({ entidad: 'envasado', id: 'v1', estado: 'activo', producto: 'Jabón', operarias: [{ empleado_id: 'e1', nombre: 'Ana', desde: '2026-11-16T14:40:00Z' }] })]
+    m.yaDeclarado = new Map([['envasado:v1', { previo: { e1: 206 }, enPallets: { e1: 206 } }]])
+    await montar(null)
+    await abrir('Pausa General')
+    expect(screen.getByText('desde las 11:40 · ya declaró 206 u · 206 u en pallets')).toBeInTheDocument()
+    expect(screen.getByText(/cargá\s+solo lo suelto/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Cantidad de Ana'), { target: { value: '206' } })
+    expect(screen.getByRole('status')).toHaveTextContent('Es lo mismo que ya declaró Ana. Poné solo lo suelto desde las 11:40.')
+    fireEvent.change(screen.getByLabelText('Cantidad de Ana'), { target: { value: '14' } })
+    expect(screen.queryByText(/Es lo mismo que ya declaró/)).not.toBeInTheDocument()
+  })
+
+  it('sin pallets ni declarado previo muestra solo la hora', async () => {
+    m.flujo = [fila({ entidad: 'envasado', id: 'v1', estado: 'activo', producto: 'Jabón', operarias: [{ empleado_id: 'e1', nombre: 'Ana', desde: '2026-11-16T14:40:00Z' }] })]
+    await montar(null)
+    await abrir('Pausa General')
+    expect(screen.getByText('desde las 11:40')).toBeInTheDocument()
   })
 })
