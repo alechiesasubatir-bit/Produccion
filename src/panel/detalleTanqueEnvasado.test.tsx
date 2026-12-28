@@ -180,20 +180,16 @@ describe('DetalleTanque: envasado de la encargada', () => {
   })
 })
 
-describe('DetalleTanque: pausar una fabricación (064)', () => {
+describe('DetalleTanque: pausar una fabricación (077)', () => {
   beforeEach(() => {
     m.accionPanel.mockReset().mockResolvedValue(OK)
     m.participaciones = []
   })
 
-  it('pide el motivo y lo manda', async () => {
+  it('pausa directo, sin pedir motivo', async () => {
     montar('fabricando', { modo: 'admin' })
     await clic('Pausar')
-    expect(m.accionPanel).not.toHaveBeenCalled()
-    const d = screen.getByRole('dialog', { name: '¿Por qué se pausa la fabricación?' })
-    fireEvent.click(within(d).getByRole('button', { name: 'Falta MP' }))
-    await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Confirmar' })))
-    expect(m.accionPanel.mock.calls).toEqual([[{ entidad: 'fabricacion', id: 'fab1', accion: 'pausar', motivo: 'Falta MP' }]])
+    expect(m.accionPanel.mock.calls).toEqual([[{ entidad: 'fabricacion', id: 'fab1', accion: 'pausar' }]])
   })
 })
 

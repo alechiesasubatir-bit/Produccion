@@ -4,8 +4,8 @@ import type { FilaFlujo } from './flujo'
 import type { Cantidad, Unidad } from './participaciones'
 
 export type RefOrden = { entidad: EntidadAccion; id: string }
-/** `motivo`: obligatorio cuando la cantidad es 0 (la operaria no llegó a hacer nada). */
-export type CantidadOrden = RefOrden & Cantidad & { motivo?: string }
+/** La cantidad puede ser 0 (la operaria no llegó a hacer nada); sin motivo desde la 077. */
+export type CantidadOrden = RefOrden & Cantidad
 /** Una orden en marcha al pausar: las del flujo y los etiquetados (que no están en el flujo). */
 export type OrdenAPausar = { entidad: EntidadAccion; id: string; operarias: { empleado_id: string }[] }
 export type OrdenArranque = RefOrden & { empleados: string[] }

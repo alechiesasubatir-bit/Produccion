@@ -1,7 +1,7 @@
 -- Ejecutar: begin; + _fixtures.sql + este archivo (execute_sql no soporta \i).
 -- 072: pausar un envasado o un fraccionado pide la cantidad de cada operaria; su tramo se cierra con eso y se
--- abre otro (al reanudar siguen ahí). 0 u solo con motivo.
-insert into _tap (l) select plan(12);
+-- abre otro (al reanudar siguen ahí). 0 u sin motivo (077).
+insert into _tap (l) select plan(11);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop
     execute format('grant all on pg_temp.%I to public', r.relname);
@@ -51,18 +51,15 @@ reset role;
 insert into _tap (l) select is((select estado from produccion.envasados where id = '00000000-0000-0000-0000-000000000722'),
   'activo', 'vuelve a activo con su operaria');
 
--- fraccionado: 0 u solo con motivo
+-- fraccionado: 0 u sin motivo (077)
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 insert into _tap (l) select is(produccion.accion('fraccionado', '00000000-0000-0000-0000-000000000721', 'pausar', null, null,
-  '[{"empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":0,"unidad":"u"}]'::jsonb)->>'codigo',
-  'CANTIDAD_REQUERIDA', '0 u sin motivo no pausa');
-insert into _tap (l) select is(produccion.accion('fraccionado', '00000000-0000-0000-0000-000000000721', 'pausar', null, null,
-  '[{"empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":0,"unidad":"u"}]'::jsonb, null, 'Recién empezaba')->>'ok',
-  'true', '0 u con motivo pausa');
+  '[{"empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":0,"unidad":"u"}]'::jsonb)->>'ok',
+  'true', '0 u sin motivo pausa');
 reset role;
-insert into _tap (l) select is((select motivo from produccion.participaciones
-  where entidad_id = '00000000-0000-0000-0000-000000000721' and hasta is not null), 'Recién empezaba', 'el tramo guarda el motivo');
+insert into _tap (l) select is((select cantidad::int || '/' || coalesce(motivo, '-') from produccion.participaciones
+  where entidad_id = '00000000-0000-0000-0000-000000000721' and hasta is not null), '0/-', 'el tramo queda en 0, sin motivo');
 insert into _tap (l) select is((select count(*)::int from produccion.participaciones
   where entidad_id = '00000000-0000-0000-0000-000000000721' and hasta is null), 1, 'la operaria sigue en el fraccionado');
 

@@ -84,11 +84,11 @@ export function PlantaApp({ embebida = false }: { embebida?: boolean } = {}) {
     setPantalla('tareas')
   }
 
-  const accionar = async (t: Tarea, a: Accion, cantidades?: Cantidad[], motivo?: string) => {
+  const accionar = async (t: Tarea, a: Accion, cantidades?: Cantidad[]) => {
     if (!operaria || enviando.current) return
     const mia = sesion.current
     enviando.current = true
-    const r = await ejecutarAccion({ entidad: t.entidad, id: t.id, accion: a, empleadoId: operaria.empleado_id, ...(cantidades ? { cantidades } : {}), ...(motivo ? { motivo } : {}) })
+    const r = await ejecutarAccion({ entidad: t.entidad, id: t.id, accion: a, empleadoId: operaria.empleado_id, ...(cantidades ? { cantidades } : {}) })
     if (mia !== sesion.current) return
     enviando.current = false
     if (r.ok) {
@@ -189,7 +189,7 @@ export function PlantaApp({ embebida = false }: { embebida?: boolean } = {}) {
             aviso={aviso}
             recargaMp={recargaMp}
             operarias={operarias.datos}
-            onAccion={(t, a, c, motivo) => void accionar(t, a, c, motivo)}
+            onAccion={(t, a, c) => void accionar(t, a, c)}
             onControlado={controlado}
             onSalir={volverAlInicio}
           />

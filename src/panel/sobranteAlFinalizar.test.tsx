@@ -60,7 +60,7 @@ describe('SobranteAlFinalizar: carga de la diferencia', () => {
   })
   const merma: Diferencia = { tipo: 'merma', litros: 15, unidad: 'L' }
 
-  it('solo avisa «Sin consumibles» (se cargan desde el botón Sobrante/Merma)', async () => {
+  it('solo avisa «Sin consumibles» (se cargan en Configuración → Artículos)', async () => {
     await montar({ diferencia: merma })
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Cargar merma' })))
     expect(screen.getByText('Sin consumibles')).toBeInTheDocument()

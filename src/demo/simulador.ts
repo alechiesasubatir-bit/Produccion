@@ -761,9 +761,8 @@ export function crearSimulador(opts: {
         if (!c || typeof c.cantidad !== 'number' || !(c.cantidad >= 0) || c.unidad !== 'u') {
           return rech('CANTIDAD_REQUERIDA', `${nombreOperaria(p.empleado_id)} en ${nombreOrden(entidad, x)}`)
         }
-        // 0 solo con motivo (como la RPC desde la 021)
+        // el 0 no necesita motivo (077); si viene, se guarda
         const motivo = c.cantidad === 0 && typeof c.motivo === 'string' && c.motivo.trim() ? c.motivo.trim() : null
-        if (c.cantidad === 0 && !motivo) return rech('MOTIVO_REQUERIDO', `${nombreOperaria(p.empleado_id)} en ${nombreOrden(entidad, x)}`)
         declarado.set(p, { cantidad: c.cantidad, unidad: c.unidad, motivo })
       }
     }

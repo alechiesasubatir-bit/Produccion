@@ -778,10 +778,6 @@ describe('simulador de la demo', () => {
       s.accion('fabricacion', fab, 'pausar')
       const falta = s.pausaGeneral(cantidades(env, frac).filter((c) => c.empleado_id !== 'do3'))
       expect(falta).toEqual(no('CANTIDAD_REQUERIDA', 'Andrea Silva en Suavizante Clasico (Granel) 5L'))
-      const cero = s.pausaGeneral(cantidades(env, frac).map((c) => (c.empleado_id === 'do4' ? { ...c, cantidad: 0 } : c)))
-      expect(cero).toMatchObject({ ok: false, codigo: 'MOTIVO_REQUERIDO', detalle: expect.stringMatching(/^.+ en .+$/) })
-      const enBlanco = s.pausaGeneral(cantidades(env, frac).map((c) => (c.empleado_id === 'do4' ? { ...c, cantidad: 0, motivo: '   ' } : c)))
-      expect(enBlanco).toMatchObject({ ok: false, codigo: 'MOTIVO_REQUERIDO' })
       const negativa = s.pausaGeneral(cantidades(env, frac).map((c) => (c.empleado_id === 'do4' ? { ...c, cantidad: -1 } : c)))
       expect(negativa).toMatchObject({ ok: false, codigo: 'CANTIDAD_REQUERIDA' })
       expect(s.consultar('pausas_generales')).toEqual([])
@@ -807,6 +803,14 @@ describe('simulador de la demo', () => {
       const { s, env, frac } = planta()
       const r = s.pausaGeneral(cantidades(env, frac).filter((c) => c.entidad !== 'envasado'), [env])
       expect(r).toMatchObject({ ok: false, codigo: 'CANTIDAD_REQUERIDA' })
+    })
+
+    it('cantidad 0 sin motivo: se acepta (077)', () => {
+      const { s, env, frac } = planta()
+      const r = s.pausaGeneral(cantidades(env, frac).map((c) => (c.empleado_id === 'do4' ? { ...c, cantidad: 0 } : c)))
+      expect(r).toMatchObject({ ok: true })
+      const ev = (s.consultar('eventos') as Ev[]).find((e) => e.accion === 'salir' && e.empleado_id === 'do4' && e.datos.pausa_general)
+      expect(ev?.datos).toEqual({ pausa_general: (r as { pausa_id: string }).pausa_id, cantidad: 0, unidad: 'u' })
     })
 
     it('cantidad 0 con motivo: se acepta y el motivo queda en la participación y en el evento', () => {

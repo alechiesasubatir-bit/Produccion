@@ -66,8 +66,6 @@ export async function ejecutarAccion(p: {
   empleadoId: string
   registra?: string
   cantidades?: Cantidad[]
-  /** Fabricación: pausar o salir pide el motivo (064). */
-  motivo?: string
 }): Promise<Resultado<{ fabricacionCerrada: boolean }>> {
   const r = await llamar('accion', {
     p_entidad: p.entidad,
@@ -75,7 +73,6 @@ export async function ejecutarAccion(p: {
     p_accion: p.accion,
     p_empleado_id: p.empleadoId,
     ...(p.registra && { p_registra: p.registra }),
-    ...(p.motivo && { p_motivo: p.motivo }),
     ...(p.cantidades && {
       p_cantidades: p.cantidades.map((c) => ({ empleado_id: c.empleadoId, cantidad: c.cantidad, unidad: c.unidad })),
     }),
@@ -110,7 +107,6 @@ export function accionPorOperaria(p: {
   registra?: string
   cantidades?: Cantidad[]
   /** Salir con 0: por qué no llegó a hacer nada (070). */
-  motivo?: string
 }): Promise<Resultado<{ fabricacionCerrada: boolean }>> {
   return ejecutarAccion(p)
 }
@@ -122,15 +118,12 @@ export async function accionPanel(p: {
   id: string
   accion: Accion
   registra?: string
-  /** Fabricación: pausar pide el motivo (064). */
-  motivo?: string
 }): Promise<Resultado<{ fabricacionCerrada: boolean }>> {
   const r = await llamar('accion', {
     p_entidad: p.entidad,
     p_id: p.id,
     p_accion: p.accion,
     ...(p.registra && { p_registra: p.registra }),
-    ...(p.motivo && { p_motivo: p.motivo }),
   })
   if (r && 'codigo' in r) return r
   return { ok: true, fabricacionCerrada: !!(r as Respuesta)?.fabricacion_cerrada }
@@ -238,7 +231,6 @@ export async function pausaGeneral(cantidades: CantidadOrden[], sinCantidad: str
       empleado_id: c.empleadoId,
       cantidad: c.cantidad,
       unidad: c.unidad,
-      ...(c.cantidad === 0 && c.motivo ? { motivo: c.motivo } : {}),
     })),
     ...(sinCantidad.length > 0 && { p_sin_cantidad: sinCantidad }),
   })

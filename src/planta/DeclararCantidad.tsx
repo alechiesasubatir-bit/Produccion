@@ -26,7 +26,7 @@ export function DeclararCantidad({
   titulo: string
   /** Aviso con todo cargado (p. ej. lo declarado no llega a la cantidad): no bloquea confirmar. */
   aviso?: (total: number) => string | null
-  /** Sacar a una operaria (070): acepta 0 si se escribe por qué (no llegó a hacer nada). */
+  /** Sacar a una operaria (070): acepta 0 (no llegó a hacer nada); desde la 077 sin motivo. */
   permitirCero?: boolean
   /** Se declara solo lo hecho en el tramo abierto: muestra desde qué hora cuenta. */
   porTramo?: boolean
@@ -34,22 +34,19 @@ export function DeclararCantidad({
   previo?: Record<string, number>
   /** 075: unidades que ya fueron a pallets a nombre de cada una (están dentro de `previo`). */
   enPallets?: Record<string, number>
-  onConfirmar: (c: Cantidad[], motivo?: string) => void
+  onConfirmar: (c: Cantidad[]) => void
   onCancelar: () => void
 }) {
   const [textos, setTextos] = useState<Record<string, string>>({})
-  const [motivo, setMotivo] = useState('')
 
   const valores = personas.map((p) => parsearCantidad(textos[p.empleado_id] ?? '', permitirCero))
   const hayCero = valores.some((v) => v === 0)
-  const completo = valores.every((v) => v !== null) && (!hayCero || motivo.trim() !== '')
+  const completo = valores.every((v) => v !== null)
   const textoAviso = completo && aviso ? aviso(valores.reduce<number>((a, v) => a + (v ?? 0), 0)) : null
 
   function confirmar() {
     if (!completo) return
-    const c = personas.map((p, i) => ({ empleadoId: p.empleado_id, cantidad: valores[i] as number, unidad }))
-    if (hayCero) onConfirmar(c, motivo.trim())
-    else onConfirmar(c)
+    onConfirmar(personas.map((p, i) => ({ empleadoId: p.empleado_id, cantidad: valores[i] as number, unidad })))
   }
 
   const detalle = (p: OperariaEnOrden) => {
@@ -106,20 +103,6 @@ export function DeclararCantidad({
         )
       })}
       {permitirCero && !hayCero && <p className="declarar-ayuda">Si no llegó a hacer nada, poné 0.</p>}
-      {hayCero && (
-        <label className="declarar-campo">
-          <span className="declarar-nombre">¿Por qué 0?</span>
-          <input
-            className="declarar-motivo"
-            aria-label="Por qué 0"
-            type="text"
-            autoComplete="off"
-            placeholder="Por ejemplo: no llegó a hacer nada, cambio de operaria"
-            value={motivo}
-            onChange={(e) => setMotivo(e.target.value)}
-          />
-        </label>
-      )}
       {textoAviso && (
         <p className="declarar-aviso" role="status">
           {textoAviso}

@@ -197,8 +197,6 @@ const conColor = (color: string | null | undefined) => (color ? ({ '--producto':
 function DialogoPausa({ onCerrar, onListo, onIr }: { onCerrar: () => void; onListo: () => void; onIr?: Ir }) {
   const [ordenes, setOrdenes] = useState<OrdenPausa[] | null>(null)
   const [textos, setTextos] = useState<Record<string, string>>({})
-  // Motivo de cada cantidad en 0 (misma clave que textos): sin motivo, el 0 no cuenta como declarado.
-  const [motivos, setMotivos] = useState<Record<string, string>>({})
   // 069: fraccionados tildados «Pausar sin declarar cantidad» (ids): sus operarias salen sin cantidad
   const [sinCantidad, setSinCantidad] = useState<ReadonlySet<string>>(new Set())
   const exento = (o: { entidad: EntidadAccion; id: string }) => o.entidad === 'fraccionado' && sinCantidad.has(o.id)
@@ -245,17 +243,14 @@ function DialogoPausa({ onCerrar, onListo, onIr }: { onCerrar: () => void; onLis
     o.operarias.flatMap((op) => {
       const k = `${clave(o)}:${op.empleado_id}`
       const n = parsearCantidad(textos[k] ?? '', true)
-      const motivo = (motivos[k] ?? '').trim()
-      if (n === null || (n === 0 && !motivo)) return []
+      if (n === null) return []
       // envasado, fraccionado y etiquetado se declaran en unidades (032)
-      return [{ entidad: o.entidad, id: o.id, empleadoId: op.empleado_id, cantidad: n, unidad: unidadPorDefecto(), ...(n === 0 ? { motivo } : {}) }]
+      return [{ entidad: o.entidad, id: o.id, empleadoId: op.empleado_id, cantidad: n, unidad: unidadPorDefecto() }]
     }),
   )
   const puedeConfirmar =
     lista.length > 0 && faltanCantidades(lista.filter((o) => !exento(o)), cantidades).length === 0 && !enviando
-  const sucio =
-    Object.values(textos).some((t) => t.trim() !== '') ||
-    Object.values(motivos).some((t) => t.trim() !== '')
+  const sucio = Object.values(textos).some((t) => t.trim() !== '')
   const cierre = useCierreSeguro(sucio, onCerrar, 'las cantidades cargadas')
   const ir = onIr && ((o: { entidad: EntidadAccion; id: string }) => () => cierre.intentarY(() => (onCerrar(), onIr(o.entidad, o.id))))
 
@@ -331,7 +326,6 @@ function DialogoPausa({ onCerrar, onListo, onIr }: { onCerrar: () => void; onLis
                         const texto = textos[k] ?? ''
                         const n = parsearCantidad(texto, true)
                         const invalida = texto.trim() !== '' && n === null
-                        const motivo = motivos[k] ?? ''
                         const previo = ya.get(clave(o))?.previo[op.empleado_id] ?? 0
                         const enPallets = ya.get(clave(o))?.enPallets[op.empleado_id] ?? 0
                         const ayuda = [
@@ -350,7 +344,7 @@ function DialogoPausa({ onCerrar, onListo, onIr }: { onCerrar: () => void; onLis
                               inputMode="decimal"
                               autoComplete="off"
                               aria-label={`Cantidad de ${op.nombre}`}
-                              aria-invalid={invalida || (n === 0 && !motivo.trim())}
+                              aria-invalid={invalida}
                               value={texto}
                               onChange={(e) => setTextos((t) => ({ ...t, [k]: e.target.value }))}
                             />
@@ -359,22 +353,6 @@ function DialogoPausa({ onCerrar, onListo, onIr }: { onCerrar: () => void; onLis
                               <span className="pg-aviso" role="status">
                                 {`Es lo mismo que ya declaró ${op.nombre}. Poné solo lo suelto desde las ${hora(op.desde)}.`}
                               </span>
-                            )}
-                            {n === 0 && (
-                              <>
-                                <input
-                                  className="pg-motivo"
-                                  autoComplete="off"
-                                  placeholder="¿Por qué 0?"
-                                  aria-label={`Por qué ${op.nombre} hizo 0`}
-                                  aria-invalid={!motivo.trim()}
-                                  value={motivo}
-                                  onChange={(e) => setMotivos((m) => ({ ...m, [k]: e.target.value }))}
-                                />
-                                {!motivo.trim() && (
-                                  <span className="campo-error">Con 0 hay que explicar por qué (por ejemplo: recién empezaba).</span>
-                                )}
-                              </>
                             )}
                           </div>
                         )

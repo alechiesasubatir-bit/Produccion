@@ -34,7 +34,7 @@ export function unidadDeclarada(t: { entidad: Entidad; producto_tipo: Tarea['pro
 // Quién declara cuánto hizo: en envasado y fraccionado, al salir y al finalizar; en la fabricación,
 // solo la fabricante que la deja a medias (al finalizar la cuenta es la de la orden).
 export function pideCantidad(entidad: Entidad, accion: Accion = 'finalizar'): boolean {
-  // las fabricantes no miden lo fabricado: al salir dejan un motivo (064)
+  // las fabricantes no miden lo fabricado: no declaran cantidad (064)
   if (entidad === 'fabricacion') return false
   return accion === 'salir' || accion === 'finalizar'
 }

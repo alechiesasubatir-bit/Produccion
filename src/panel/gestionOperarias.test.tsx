@@ -78,7 +78,7 @@ describe('useGestionOperarias: sacar a quien no llegó a hacer nada (070)', () =
     m.cargarCandidatas.mockReset().mockResolvedValue([])
   })
 
-  it('acepta 0 con el motivo y lo manda al salir', async () => {
+  it('acepta 0 sin motivo y lo manda al salir (077)', async () => {
     render(<Prueba activas={async () => [ana, rosa]} />)
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sacar' })))
     const d = screen.getByRole('dialog', { name: 'Sacar operaria' })
@@ -87,32 +87,30 @@ describe('useGestionOperarias: sacar a quien no llegó a hacer nada (070)', () =
     const cant = screen.getByRole('dialog', { name: /Rosa Díaz/ })
     fireEvent.change(within(cant).getByLabelText('Rosa Díaz'), { target: { value: '0' } })
     const confirmar = within(cant).getByRole('button', { name: 'Confirmar' })
-    expect(confirmar).toBeDisabled()
-    fireEvent.change(within(cant).getByLabelText('Por qué 0'), { target: { value: 'No llegó a hacer nada' } })
+    expect(within(cant).queryByLabelText('Por qué 0')).toBeNull()
     await act(async () => fireEvent.click(confirmar))
     expect(m.accionPorOperaria).toHaveBeenCalledWith(
-      expect.objectContaining({ accion: 'salir', empleadoId: rosa.empleado_id, motivo: 'No llegó a hacer nada', cantidades: [expect.objectContaining({ cantidad: 0 })] }),
+      expect.objectContaining({ accion: 'salir', empleadoId: rosa.empleado_id, cantidades: [expect.objectContaining({ cantidad: 0 })] }),
     )
   })
 })
 
-describe('useGestionOperarias: finalizar con 0 y motivo (074)', () => {
+describe('useGestionOperarias: finalizar con 0 (074, 077)', () => {
   beforeEach(() => {
     m.accionPorOperaria.mockReset().mockResolvedValue({ ok: true })
     m.cargarCandidatas.mockReset().mockResolvedValue([])
   })
 
-  it('la última que entró y no hizo nada cierra la orden ya completa con 0 y el motivo', async () => {
+  it('la última que entró y no hizo nada cierra la orden ya completa con 0', async () => {
     render(<Prueba activas={async () => [rosa]} />)
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalizar' })))
     const cant = screen.getByRole('dialog', { name: /envasó cada una/ })
     fireEvent.change(within(cant).getByLabelText('Rosa Díaz'), { target: { value: '0' } })
     const confirmar = within(cant).getByRole('button', { name: 'Confirmar' })
-    expect(confirmar).toBeDisabled()
-    fireEvent.change(within(cant).getByLabelText('Por qué 0'), { target: { value: 'La orden ya estaba completa' } })
+    expect(within(cant).queryByLabelText('Por qué 0')).toBeNull()
     await act(async () => fireEvent.click(confirmar))
     expect(m.accionPorOperaria).toHaveBeenCalledWith(
-      expect.objectContaining({ accion: 'finalizar', empleadoId: rosa.empleado_id, motivo: 'La orden ya estaba completa', cantidades: [expect.objectContaining({ cantidad: 0 })] }),
+      expect.objectContaining({ accion: 'finalizar', empleadoId: rosa.empleado_id, cantidades: [expect.objectContaining({ cantidad: 0 })] }),
     )
   })
 })

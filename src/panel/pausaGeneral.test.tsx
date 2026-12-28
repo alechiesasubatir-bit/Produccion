@@ -264,7 +264,7 @@ describe('BotonPausaGeneral', () => {
       ])
     })
 
-    it('cantidad 0: explica que hay que poner el motivo y solo con motivo deja confirmar', async () => {
+    it('cantidad 0: deja confirmar sin pedir motivo (077)', async () => {
       m.flujo = [fila({ entidad: 'envasado', id: 'v1', estado: 'activo', producto: 'Acondicionador', operarias: [op('e2', 'Bea')] })]
       await montar(null)
       await abrir('Pausa General')
@@ -273,16 +273,13 @@ describe('BotonPausaGeneral', () => {
       fireEvent.change(within(dialogo).getByLabelText('Cantidad de Bea'), { target: { value: 'abc' } })
       expect(within(dialogo).getByText('Poné un número: lo que hizo, o 0 si no hizo nada.')).toBeInTheDocument()
       fireEvent.change(within(dialogo).getByLabelText('Cantidad de Bea'), { target: { value: '0' } })
-      expect(within(dialogo).getByText(/Con 0 hay que explicar por qué/)).toBeInTheDocument()
-      expect(confirmar).toBeDisabled()
-      fireEvent.change(within(dialogo).getByLabelText('Por qué Bea hizo 0'), { target: { value: ' recién empezaba ' } })
-      expect(within(dialogo).queryByText(/Con 0 hay que explicar por qué/)).not.toBeInTheDocument()
+      expect(within(dialogo).queryByLabelText('Por qué Bea hizo 0')).toBeNull()
       expect(confirmar).toBeEnabled()
       await act(async () => {
         fireEvent.click(confirmar)
       })
       expect(m.pausaGeneral).toHaveBeenCalledWith([
-        { entidad: 'envasado', id: 'v1', empleadoId: 'e2', cantidad: 0, unidad: 'u', motivo: 'recién empezaba' },
+        { entidad: 'envasado', id: 'v1', empleadoId: 'e2', cantidad: 0, unidad: 'u' },
       ])
     })
 

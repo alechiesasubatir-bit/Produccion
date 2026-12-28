@@ -1,6 +1,6 @@
--- Ejecutar: begin; + _fixtures.sql + este archivo (execute_sql no soporta \i). Requiere 064.
--- Fabricación: pausar o dejarla pide motivo (tablet y panel); se guarda en el evento, la participación y _pausas().
-insert into _tap (l) select plan(11);
+-- Ejecutar: begin; + _fixtures.sql + este archivo (execute_sql no soporta \i). Requiere 064 y 077.
+-- Fabricación: pausar o dejarla no exige motivo (077); si viene, se guarda en el evento, la participación y _pausas().
+insert into _tap (l) select plan(8);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop
     execute format('grant all on pg_temp.%I to public', r.relname);
@@ -18,52 +18,42 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}';
 select produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000064b1', 'iniciar', '00000000-0000-0000-0000-0000000000e1');
 
--- 1-2. tablet: pausar sin motivo (o en blanco) no pausa
+-- 1. tablet: pausar sin motivo pausa
 insert into _tap (l) select is(
-  produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000064b1', 'pausar', '00000000-0000-0000-0000-0000000000e1')->>'codigo',
-  'MOTIVO_REQUERIDO', 'pausar sin motivo: MOTIVO_REQUERIDO');
-insert into _tap (l) select is(
-  produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000064b1', 'pausar', '00000000-0000-0000-0000-0000000000e1', p_motivo => '   ')->>'codigo',
-  'MOTIVO_REQUERIDO', 'un motivo en blanco no cuenta');
--- 3. sigue fabricando
-insert into _tap (l) select is(
-  (select estado from produccion.fabricaciones where id = '00000000-0000-0000-0000-0000000064b1'),
-  'fabricando', 'sin motivo la fabricación sigue igual');
+  produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000064b1', 'pausar', '00000000-0000-0000-0000-0000000000e1')->>'estado',
+  'pausada', 'pausar sin motivo pausa');
+select produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000064b1', 'reanudar', '00000000-0000-0000-0000-0000000000e1');
 -- 4-5. con motivo pausa y queda en el evento
 insert into _tap (l) select is(
   produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000064b1', 'pausar', '00000000-0000-0000-0000-0000000000e1', p_motivo => ' Falta MP ')->>'estado',
   'pausada', 'con motivo pausa');
 insert into _tap (l) select is(
-  (select datos->>'motivo' from produccion.eventos where entidad_id = '00000000-0000-0000-0000-0000000064b1' and accion = 'pausar'),
+  (select datos->>'motivo' from produccion.eventos where entidad_id = '00000000-0000-0000-0000-0000000064b1' and accion = 'pausar' and datos ? 'motivo'),
   'Falta MP', 'el evento pausar guarda el motivo (sin espacios de más)');
 select produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000064b1', 'reanudar', '00000000-0000-0000-0000-0000000000e1');
 -- 6. _pausas() lo devuelve (Historial)
 insert into _tap (l) select is(
-  produccion._pausas('fabricacion', '00000000-0000-0000-0000-0000000064b1')->0->>'motivo',
-  'Falta MP', '_pausas() trae el motivo');
--- 7. sumarse y salir sin motivo: no sale
+  (select string_agg(coalesce(p->>'motivo', '-'), ',' order by coalesce(p->>'motivo', '-')) from jsonb_array_elements(produccion._pausas('fabricacion', '00000000-0000-0000-0000-0000000064b1')) p),
+  '-,Falta MP', '_pausas() trae el motivo si lo hay');
 select produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000064b1', 'sumarse', '00000000-0000-0000-0000-0000000064e6');
-insert into _tap (l) select is(
-  produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000064b1', 'salir', '00000000-0000-0000-0000-0000000064e6')->>'codigo',
-  'MOTIVO_REQUERIDO', 'salir sin motivo: MOTIVO_REQUERIDO');
 -- 8. salir con motivo: tramo cerrado, sin cantidad, con el motivo
 select produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000064b1', 'salir', '00000000-0000-0000-0000-0000000064e6', p_motivo => 'Otra tarea');
 insert into _tap (l) select is(
   (select (hasta is not null) || '/' || coalesce(cantidad::text, '-') || '/' || motivo from produccion.participaciones
    where entidad_id = '00000000-0000-0000-0000-0000000064b1' and empleado_id = '00000000-0000-0000-0000-0000000064e6'),
   'true/-/Otra tarea', 'salir: tramo cerrado, sin cantidad y con motivo');
--- 9. las otras validaciones van primero: salir sin participar es NO_PARTICIPA aunque falte el motivo
+-- salir sin participar es NO_PARTICIPA
 insert into _tap (l) select is(
   produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000064b1', 'salir', '00000000-0000-0000-0000-0000000000e5')->>'codigo',
-  'NO_PARTICIPA', 'salir sin participar: NO_PARTICIPA antes que el motivo');
+  'NO_PARTICIPA', 'salir sin participar: NO_PARTICIPA');
 reset role;
 
--- 10. panel: también pide motivo para pausar una fabricación
+-- panel: pausa sin motivo
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 insert into _tap (l) select is(
-  produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000064b1', 'pausar')->>'codigo',
-  'MOTIVO_REQUERIDO', 'panel: pausar una fabricación sin motivo: MOTIVO_REQUERIDO');
+  produccion.accion('fabricacion', '00000000-0000-0000-0000-0000000064b1', 'pausar')->>'estado',
+  'pausada', 'panel: pausa una fabricación sin motivo');
 reset role;
 
 -- 11. una sola accion() (la de 7 argumentos ya no existe)

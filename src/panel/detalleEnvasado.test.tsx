@@ -359,8 +359,7 @@ describe('detalle de envasado: pausar y reanudar', () => {
     const campos = within(c).getAllByRole('textbox')
     fireEvent.change(campos[0], { target: { value: '30' } })
     fireEvent.change(campos[1], { target: { value: '0' } })
-    expect(within(c).getByRole('button', { name: 'Confirmar' })).toBeDisabled()
-    fireEvent.change(within(c).getByRole('textbox', { name: 'Por qué 0' }), { target: { value: 'Recién llegó' } })
+    expect(within(c).queryByRole('textbox', { name: 'Por qué 0' })).toBeNull()
     await clic('Confirmar', c)
     expect(m.accionPorOperaria).toHaveBeenCalledWith({
       entidad: 'envasado',
@@ -372,7 +371,6 @@ describe('detalle de envasado: pausar y reanudar', () => {
         { empleadoId: 'e2', cantidad: 30, unidad: 'u' },
         { empleadoId: 'e5', cantidad: 0, unidad: 'u' },
       ],
-      motivo: 'Recién llegó',
     })
     expect(m.accionPanel).not.toHaveBeenCalled()
   })

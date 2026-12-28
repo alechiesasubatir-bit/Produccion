@@ -1,6 +1,6 @@
 -- Ejecutar: begin; + 018 + _fixtures.sql + este archivo (execute_sql no soporta \i).
 -- Pausa general (migración 018): tablas, pausa_general(), arranque_general(), bloqueo de planta y alertas.
-insert into _tap (l) select plan(69);
+insert into _tap (l) select plan(67);
 do $$ declare r record; begin
   for r in select relname from pg_class where relnamespace = pg_my_temp_schema() and relkind in ('r', 'S') loop
     execute format('grant all on pg_temp.%I to public', r.relname);
@@ -80,26 +80,6 @@ insert into _tap (l) select is(
   (select count(*)::int - current_setting('t.ev0')::int from produccion.eventos where datos ? 'pausa_general'),
   '0/fabricando/activo,activo/4/0',
   'tras CANTIDAD_REQUERIDA no queda pausa, ni cambios de estado, participaciones o eventos');
-
--- 021: cantidad 0 solo con motivo
-set local role authenticated;
-set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-insert into _tap (l) select matches(
-  (select (r->>'codigo') || ' / ' || (r->>'detalle') from (select produccion.pausa_general('[
-  {"entidad":"envasado","entidad_id":"00000000-0000-0000-0000-000000000521","empleado_id":"00000000-0000-0000-0000-0000000000e1","cantidad":40,"unidad":"L"},
-  {"entidad":"envasado","entidad_id":"00000000-0000-0000-0000-000000000521","empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":35.5,"unidad":"L"},
-  {"entidad":"fraccionado","entidad_id":"00000000-0000-0000-0000-000000000531","empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":0,"unidad":"kg"}
-]') r) x),
-  '^MOTIVO_REQUERIDO / Rosa Díaz en .+$',
-  'cantidad 0 sin motivo: MOTIVO_REQUERIDO con la operaria y la orden');
-insert into _tap (l) select is(
-  produccion.pausa_general('[
-  {"entidad":"envasado","entidad_id":"00000000-0000-0000-0000-000000000521","empleado_id":"00000000-0000-0000-0000-0000000000e1","cantidad":40,"unidad":"L"},
-  {"entidad":"envasado","entidad_id":"00000000-0000-0000-0000-000000000521","empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":35.5,"unidad":"L"},
-  {"entidad":"fraccionado","entidad_id":"00000000-0000-0000-0000-000000000531","empleado_id":"00000000-0000-0000-0000-0000000000e2","cantidad":0,"unidad":"kg","motivo":"   "}
-]')->>'codigo',
-  'MOTIVO_REQUERIDO', 'un motivo en blanco no cuenta');
-reset role;
 
 -- Cantidades completas (la de la fabricación se ignora)
 set local role authenticated;
@@ -187,10 +167,10 @@ insert into _tap (l) select ok(
    from produccion.v_historial h, jsonb_array_elements(h.participaciones) p
    where h.entidad = 'fraccionado' and h.id = '00000000-0000-0000-0000-000000000531'),
   'v_historial muestra el motivo en participaciones');
-insert into _tap (l) select throws_ok(
+insert into _tap (l) select lives_ok(
   $$update produccion.participaciones set motivo = null
     where entidad_id = '00000000-0000-0000-0000-000000000531' and cantidad = 0$$,
-  '23514', null, 'la base no deja un 0 sin motivo');
+  '077: la base acepta un 0 sin motivo');
 insert into _tap (l) select is(
   (select count(*)::int from produccion.participaciones where hasta is null
    and entidad_id in ('00000000-0000-0000-0000-000000000511', '00000000-0000-0000-0000-000000000521',

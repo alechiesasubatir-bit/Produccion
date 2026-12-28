@@ -1083,38 +1083,6 @@
 }
 
 /* Sobrante y merma (042): al lado de Pallets. */
-.boton-sm {
-  padding: 8px 14px;
-  border: 2px solid var(--tinta);
-  border-radius: var(--radio);
-  background: var(--tarjeta);
-  color: var(--tinta);
-  font: inherit;
-  font-weight: 600;
-  box-shadow: 0 3px 0 var(--tinta);
-  cursor: pointer;
-}
-
-.boton-sm:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 var(--tinta);
-}
-
-.boton-sm:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.sm-elegir {
-  display: flex;
-  gap: 8px;
-}
-
-.sm-orden .carga-sm,
-.sm-orden .form-consumibles {
-  margin-top: 10px;
-}
-
 .sm-tipo {
   margin-right: 4px;
 }

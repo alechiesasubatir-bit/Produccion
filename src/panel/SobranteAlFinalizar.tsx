@@ -10,7 +10,7 @@ type Catalogo = { articulos: Articulo[]; con: Set<string>; codigo: string | null
 // Al finalizar un envasado o fraccionado, lo declarado no coincide con el PDF (045): la orden todavía no se
 // finalizó y hay que cargar esa diferencia como sobrante o merma (el tipo lo dice la base, no se pregunta);
 // onFin(true) si se guardó, para volver a finalizar. Los artículos sin consumibles solo se avisan; se cargan
-// desde el botón Sobrante/Merma del detalle.
+// en Configuración → Artículos.
 export function SobranteAlFinalizar({
   entidad,
   id,
