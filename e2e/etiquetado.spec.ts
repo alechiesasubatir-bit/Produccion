@@ -1,24 +1,22 @@
 import { expect, test } from '@playwright/test'
 
-// El etiquetado es una orden propia: nace con el renglón del envasado que pide etiqueta y se acciona aparte.
+// El etiquetado es una orden propia: nace con todo envasado (062) y se acciona aparte.
 // La DEMO no usa mocks: el simulador vive en la página.
 test.use({ viewport: { width: 1440, height: 900 } })
 
-test('demo: un envasado con etiqueta crea su etiquetado; se asigna, se inicia y se termina declarando unidades', async ({ page }) => {
+test('demo: un envasado crea su etiquetado; se asigna, se inicia y se termina declarando unidades', async ({ page }) => {
   test.setTimeout(60_000)
   await page.goto('demo')
   // en pausa: el piloto no arranca ni termina etiquetados mientras se prueba
   await page.getByRole('button', { name: 'Pausa', exact: true }).click()
 
-  // cargar a mano un envasado con «Etiquetado: Sí»
+  // cargar a mano un envasado (todos llevan etiquetado: no se pregunta)
   await page.getByRole('button', { name: '+ Nueva orden' }).click()
   const d = page.getByRole('dialog', { name: 'Nueva orden' })
   await d.getByRole('button', { name: 'Envasado', exact: true }).click()
   await d.getByLabel('Fabricación a envasar').selectOption({ index: 1 })
   await d.getByLabel('Presentación').selectOption({ index: 1 })
   await d.getByLabel('Cantidad').fill('37')
-  await d.getByRole('radio', { name: 'Sí' }).check()
-  await d.getByLabel('Etiqueta', { exact: true }).selectOption({ index: 1 })
   await d.getByRole('button', { name: 'Crear orden' }).click()
   await expect(d).toHaveCount(0)
 
@@ -47,10 +45,10 @@ test('demo: un envasado con etiqueta crea su etiquetado; se asigna, se inicia y 
   await page.screenshot({ path: 'test-results/demo-etiquetado-terminado-1440.png' })
   await page.keyboard.press('Escape')
 
-  // el cajón «Etiquetas»: la fila queda en «Terminadas hoy»
-  await page.getByRole('button', { name: /^Etiquetas:/ }).click()
-  const cajon = page.getByRole('complementary', { name: 'Etiquetas' })
-  const terminadas = cajon.getByRole('region', { name: 'Etiquetas: Terminadas hoy' })
+  // el cajón «Etiquetado»: la fila queda en «Terminadas hoy»
+  await page.getByRole('button', { name: /^Etiquetado:/ }).click()
+  const cajon = page.getByRole('complementary', { name: 'Etiquetado' })
+  const terminadas = cajon.getByRole('region', { name: 'Etiquetado: Terminadas hoy' })
   await expect(terminadas.getByRole('listitem').filter({ hasText: '37 u' })).toHaveCount(1)
   await page.screenshot({ path: 'test-results/demo-etiquetas-cajon-1440.png' })
 

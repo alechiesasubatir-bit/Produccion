@@ -1,24 +1,28 @@
 import type { ReactNode } from 'react'
 import type { FilaFlujo } from '../../domain/flujo'
-import type { Estacion } from '../../domain/linea'
+import type { Estacion, IdEstacion } from '../../domain/linea'
 import { ColaOrdenable } from './ColaOrdenable'
 import { EstacionLinea } from './EstacionLinea'
+import { ListaRotativa } from './ListaRotativa'
 
 // La línea de proceso: las estaciones arriba y, debajo de cada una, la columna con sus tarjetas.
-// La usan el Flujo y el Monitor (con límite de tarjetas por columna). «Terminadas hoy» no va acá:
+// La usan el Flujo y el Monitor (ahí las columnas que no entran rotan). «Terminadas hoy» no va acá:
 // el Flujo la muestra en un cajón lateral (CajonTerminadas) y el Monitor no la muestra.
 export function LineaProceso({
   estaciones,
   tarjeta,
-  limite,
+  rotar = false,
+  pie,
   cargado = true,
   conEstaciones = true,
   onOrdenarCola,
 }: {
   estaciones: Estacion[]
   tarjeta: (f: FilaFlujo) => ReactNode
-  /** Tarjetas por columna como máximo; el resto se cuenta con «+N más». */
-  limite?: number
+  /** Monitor: cada columna con su título a la vista; si sus tarjetas no entran, pasa de página sola. */
+  rotar?: boolean
+  /** Lo que va debajo de una columna, en su mismo lugar de la grilla (Monitor: «Etiquetando»). */
+  pie?: Partial<Record<IdEstacion, ReactNode>>
   /** Falso mientras llegan los primeros datos: los números no saltan al cargar. */
   cargado?: boolean
   /** Falso (Monitor): sin la fila de estaciones numeradas arriba; solo las columnas. */
@@ -38,7 +42,10 @@ export function LineaProceso({
       )}
       <div className="linea-columnas">
         {visibles.map((e) => (
-          <Columna key={e.id} estacion={e} tarjeta={tarjeta} limite={limite} onOrdenar={e.id === 'cola' ? onOrdenarCola : undefined} />
+          <div key={e.id} className="linea-celda">
+            <Columna estacion={e} tarjeta={tarjeta} rotar={rotar} onOrdenar={e.id === 'cola' ? onOrdenarCola : undefined} />
+            {pie?.[e.id]}
+          </div>
         ))}
       </div>
     </div>
@@ -48,35 +55,38 @@ export function LineaProceso({
 function Columna({
   estacion: e,
   tarjeta,
-  limite,
+  rotar,
   onOrdenar,
 }: {
   estacion: Estacion
   tarjeta: (f: FilaFlujo) => ReactNode
-  limite?: number
+  rotar: boolean
   onOrdenar?: (ids: string[]) => void
 }) {
-  const recortar = (ordenes: FilaFlujo[]) => (limite === undefined ? ordenes : ordenes.slice(0, limite))
-  const mas = (ordenes: FilaFlujo[]) => {
-    const resto = ordenes.length - recortar(ordenes).length
-    return resto > 0 && <p className="linea-mas">+{resto} más</p>
-  }
+  const vacia = e.ordenes.length === 0 && (
+    <p className="linea-vacia" aria-hidden="true">
+      —
+    </p>
+  )
   return (
     <section className={`linea-col col-${e.id} etapa-${e.etapa}`} aria-label={e.titulo}>
-      {/* el título de la estación, como encabezado para el lector de pantalla (a la vista ya está en la línea) */}
-      <h2 className="sr-only">{e.titulo}</h2>
-      {e.ordenes.length > 0 &&
-        (onOrdenar && limite === undefined ? (
-          <ColaOrdenable ordenes={e.ordenes} tarjeta={tarjeta} onOrdenar={onOrdenar} />
-        ) : (
-          <div className="linea-tarjetas">{recortar(e.ordenes).map(tarjeta)}</div>
-        ))}
-      {e.ordenes.length === 0 && (
-        <p className="linea-vacia" aria-hidden="true">
-          —
-        </p>
+      {rotar ? (
+        <ListaRotativa titulo={e.titulo} claseLista="linea-tarjetas">
+          {e.ordenes.map(tarjeta)}
+        </ListaRotativa>
+      ) : (
+        <>
+          {/* el título de la estación, como encabezado para el lector de pantalla (a la vista ya está en la línea) */}
+          <h2 className="sr-only">{e.titulo}</h2>
+          {e.ordenes.length > 0 &&
+            (onOrdenar ? (
+              <ColaOrdenable ordenes={e.ordenes} tarjeta={tarjeta} onOrdenar={onOrdenar} />
+            ) : (
+              <div className="linea-tarjetas">{e.ordenes.map(tarjeta)}</div>
+            ))}
+        </>
       )}
-      {mas(e.ordenes)}
+      {vacia}
     </section>
   )
 }

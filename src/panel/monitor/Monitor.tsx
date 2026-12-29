@@ -10,7 +10,7 @@ import { ahoraPlanta, horaMontevideo } from '../../lib/hora'
 import { useRealtime } from '../../lib/useRealtime'
 import { cargarFlujo, cargarOperarias } from '../datosFlujo'
 import { cargarEtiquetados } from '../datosEtiquetados'
-import { FranjaEtiquetando } from './FranjaEtiquetando'
+import { BloqueEtiquetando } from './BloqueEtiquetando'
 import { usePausaGeneral } from '../datosPausaGeneral'
 import { FranjaPausa } from '../PausaGeneral'
 import { KpisFlujo } from '../KpisFlujo'
@@ -20,20 +20,24 @@ import { TarjetaLote } from '../TarjetaLote'
 import { TarjetaTanque } from '../TarjetaTanque'
 import { palletsPendientes, pendientesPorOrden, type Pallet } from '../datosPallets'
 
-const VISIBLES = 6 // tarjetas por columna debajo de la línea en una TV 16:9; el resto se cuenta
-
-function useHora() {
+// Aparte para que el reloj no vuelva a dibujar toda la línea cada segundo.
+function Hora() {
   const [ahora, setAhora] = useState(ahoraPlanta)
   useEffect(() => {
     const id = setInterval(() => setAhora(ahoraPlanta()), 1000)
     return () => clearInterval(id)
   }, [])
-  return horaMontevideo(ahora)
+  return (
+    <span className="monitor-hora" role="timer" aria-label="Hora">
+      {horaMontevideo(ahora)}
+    </span>
+  )
 }
 
 const sinAccion = () => {}
 
-// Vista para la TV de la planta: la línea de proceso en grande, sin botones; las columnas usan todo el alto.
+// Vista para la TV de la planta: la línea de proceso en grande, sin botones; las columnas usan todo el alto
+// y la que no entra va pasando de página sola.
 export function Monitor({ salir }: { salir: string }) {
   const flujo = useRealtime('v_flujo', cargarFlujo, ['fabricaciones', 'envasados', 'fraccionados', 'participaciones', 'controles', 'asignaciones'])
   const operarias = useRealtime('v_operarias', cargarOperarias, ['operarias'])
@@ -45,11 +49,11 @@ export function Monitor({ salir }: { salir: string }) {
     for (const f of flujo.datos) if (f.entidad === 'envasado' && f.fabricacion_id) m.set(f.fabricacion_id, [...(m.get(f.fabricacion_id) ?? []), f])
     return m
   }, [flujo.datos])
-  // Etiquetados: el envasado terminado sigue en su columna mientras falte etiquetar, y la franja «Etiquetando».
+  // Etiquetados: el envasado terminado sigue en su columna mientras falte etiquetar, y el bloque «Etiquetando».
   const etiquetados = useRealtime('v_etiquetados', cargarEtiquetados, ['etiquetados', 'participaciones', 'asignaciones'])
   const etiquetadosDe = useMemo(() => porOrigen(etiquetados.datos), [etiquetados.datos])
   const conEtiquetadoPendiente = useMemo(() => new Set(etiquetados.datos.filter(pendiente).map(claveOrigen)), [etiquetados.datos])
-  // la franja dice «Etiquetando»: los pausados no van (siguen en el cajón del panel)
+  // el bloque dice «Etiquetando»: los pausados no van (siguen en el cajón del panel)
   const enCursoEtq = useMemo(
     () => resumenEtiquetas(etiquetados.datos, hoyMontevideo(new Date(ahoraPlanta()))).enCurso.filter((e) => e.corriendo),
     [etiquetados.datos],
@@ -64,7 +68,6 @@ export function Monitor({ salir }: { salir: string }) {
   // la TV no lleva la fila de estaciones ni Terminadas hoy (LineaProceso no la dibuja): solo las cuatro columnas
   const estaciones = useMemo(() => estacionesDe(grupos, dia, sueltas), [grupos, dia, sueltas])
   const cargadoEn = useMemo(() => Date.now(), [flujo.datos])
-  const hora = useHora()
   const pausa = usePausaGeneral()
 
   const pantallaCompleta = () => {
@@ -85,9 +88,7 @@ export function Monitor({ salir }: { salir: string }) {
             <span className={`monitor-vivo${flujo.conectado ? '' : ' caido'}`}>
               <i aria-hidden="true" /> {flujo.conectado ? 'En vivo' : 'Sin conexión'}
             </span>
-            <span className="monitor-hora" role="timer" aria-label="Hora">
-              {hora}
-            </span>
+            <Hora />
             <div className="monitor-botones">
               <button type="button" className="boton-mini" onClick={pantallaCompleta}>
                 Pantalla completa
@@ -99,14 +100,14 @@ export function Monitor({ salir }: { salir: string }) {
           </div>
         </header>
         {pausa && <FranjaPausa pausa={pausa} />}
-        <FranjaEtiquetando etiquetados={enCursoEtq} />
 
         <LayoutGroup>
           <LineaProceso
             estaciones={estaciones}
             conEstaciones={false}
             cargado={flujo.cargado}
-            limite={VISIBLES}
+            rotar
+            pie={{ fraccionado: enCursoEtq.length > 0 && <BloqueEtiquetando etiquetados={enCursoEtq} /> }}
             tarjeta={(f) => {
               if (tanqueParaEnvasar(f)) {
                 const suyos = envasadosDe.get(f.id) ?? []

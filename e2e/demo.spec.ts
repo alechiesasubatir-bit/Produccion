@@ -148,7 +148,12 @@ test('demo: envasado desde el PDF → tanque sugerido → crear → panel: asign
     .filter({ hasText: /envasando|fraccionado/i })
     .first()
   await enMarcha.click()
-  await page.getByRole('dialog', { name: /^Detalle de / }).getByRole('button', { name: 'Pausar' }).click()
+  await page.getByRole('dialog', { name: /^Detalle de / }).getByRole('region', { name: 'Acciones' }).getByRole('button', { name: 'Pausar' }).click()
+  // pausar pide lo hecho hasta ahora (072)
+  const hecho = page.getByRole('dialog').filter({ has: page.locator('.declarar-input') })
+  await hecho.locator('.declarar-input').first().fill('10')
+  await hecho.getByRole('button', { name: 'Confirmar' }).click()
+  await expect(hecho).toHaveCount(0)
   await page.keyboard.press('Escape')
 
   // el envasado lo maneja la encargada desde el panel (la tablet es solo de fabricaciones):
@@ -176,7 +181,8 @@ test('demo: envasado desde el PDF → tanque sugerido → crear → panel: asign
   // al finalizar ya no pregunta si sobró o faltó: la diferencia la pide la base (045)
   await expect(page.getByRole('dialog', { name: '¿Sobró o faltó producto?' })).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: /^Ver detalle de Limpiador Prueba x 1\.5 L/ })).toHaveCount(0)
+  // terminado, sigue a la vista solo porque le falta el etiquetado (062/063)
+  await expect(page.getByRole('article').filter({ hasText: 'Limpiador Prueba x 1.5 L' })).toContainText('Falta etiquetado')
 
   // la fabricación quedó cerrada: el tanque vuelve a estar libre
   await page.getByRole('link', { name: 'Planta' }).click()
@@ -379,7 +385,7 @@ test('demo: la última deja un fraccionado sin terminar (declara en u) y otra lo
   for (let i = 0; i < 4; i++) {
     await laTarjeta().getByRole('button', { name: /^Ver detalle de / }).click()
     const detalle = page.getByRole('dialog', { name: /^Detalle de / })
-    const sacar = detalle.getByRole('button', { name: 'Sacar operaria' })
+    const sacar = detalle.getByRole('region', { name: 'Acciones' }).getByRole('button', { name: 'Sacar operaria' })
     // sin nadie ya no hay a quién sacar
     if (await sacar.isDisabled()) {
       await page.keyboard.press('Escape')
@@ -400,7 +406,7 @@ test('demo: la última deja un fraccionado sin terminar (declara en u) y otra lo
 
   // otra operaria lo retoma
   await laTarjeta().getByRole('button', { name: /^Ver detalle de / }).click()
-  await page.getByRole('dialog', { name: /^Detalle de / }).getByRole('button', { name: 'Reanudar' }).click()
+  await page.getByRole('dialog', { name: /^Detalle de / }).getByRole('region', { name: 'Acciones' }).getByRole('button', { name: 'Reanudar' }).click()
   const retoma = page.getByRole('dialog', { name: '¿Quién reanuda?' })
   await retoma.getByRole('radio', { disabled: false }).first().check()
   await retoma.getByRole('button', { name: 'Confirmar' }).click()

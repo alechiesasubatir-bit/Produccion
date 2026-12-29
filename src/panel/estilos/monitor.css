@@ -20,7 +20,7 @@
   display: flex;
   align-items: center;
   gap: 2vw;
-  padding-bottom: 1.2vh;
+  padding-bottom: 0.8vh;
   border-bottom: 2px solid var(--tinta);
 }
 
@@ -61,16 +61,21 @@
 }
 
 .monitor .kpis {
-  margin-left: 1vw;
+  flex: none;
+  margin-left: 0;
 }
 
 .monitor .kpi {
-  min-width: 8vw;
-  padding: 0.8vh 1.2vw 1vh;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  gap: 0.5vw;
+  min-width: 0;
+  padding: 0.3vh 0.9vw;
+  white-space: nowrap;
 }
 
 .monitor .kpi-valor {
-  font-size: 2.6vw;
+  font-size: 1.9vw;
 }
 
 .monitor .kpi dt {
@@ -80,8 +85,9 @@
 .monitor-derecha {
   display: flex;
   align-items: center;
-  gap: 1.4vw;
+  gap: 1vw;
   margin-left: auto;
+  white-space: nowrap;
 }
 
 .monitor-vivo {
@@ -119,7 +125,7 @@
   background: var(--tinta);
   color: var(--papel);
   font-family: var(--mono);
-  font-size: 2.8vw;
+  font-size: 2.3vw;
   line-height: 1.1;
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
@@ -159,27 +165,107 @@
 }
 
 .monitor .linea-col {
+  flex: 1 1 0;
   min-height: 0;
-  height: 100%;
   gap: 0.8vh;
   padding: 0.9vh 0.6vw;
   overflow: hidden;
 }
 
-/* en la TV se recorta solo la lista de tarjetas: el «+N más» queda siempre a la vista */
-.monitor .linea-tarjetas {
+.monitor .linea-celda {
+  display: flex;
+  flex-direction: column;
+  gap: 1vh;
+  min-height: 0;
+  height: 100%;
+}
+
+/* título de la columna: cuántas hay o, si rota, cuáles se ven */
+.rot-cabecera {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 0.6vw;
+  padding: 0 0.3vw;
+}
+
+.rot-cabecera h2 {
+  flex: 1;
+  margin: 0;
+  color: var(--etapa-tinta);
+  font-size: 1.35em;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.rot-cuenta {
+  color: var(--tinta-2);
+  font-size: 1.1em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rot-puntos {
+  display: flex;
+  align-self: center;
+  gap: 0.3vw;
+}
+
+.rot-puntos i {
+  width: 0.5vw;
+  height: 0.5vw;
+  border-radius: 1vw;
+  background: color-mix(in srgb, var(--etapa-tinta) 28%, var(--tarjeta));
+  transition: width 0.6s var(--ease), background-color 0.6s var(--ease);
+}
+
+.rot-puntos i.actual {
+  width: 1.2vw;
+  background: var(--etapa-tinta);
+}
+
+/* se recorta solo la ventana de tarjetas; la tira se corre de a una página entera */
+.rot-ventana {
   flex: 0 1 auto;
   min-height: 0;
+  /* aire a los costados para que el brillo de las tarjetas no se corte */
+  margin: 0 -0.5vw;
+  padding: 0 0.5vw;
   overflow: hidden;
+}
+
+.rot-tira {
+  position: relative;
+  transition: transform 0.9s var(--ease);
+}
+
+.rot-item {
+  min-width: 0;
+  transition: opacity 0.6s var(--ease);
+}
+
+.rot-item.fuera {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease), visibility 0s 0.6s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rot-tira,
+  .rot-item,
+  .rot-item.fuera,
+  .rot-puntos i {
+    transition: none;
+  }
+}
+
+.monitor .linea-tarjetas {
   gap: 0.8vh;
 }
 
 .monitor .col-tanques .linea-tarjetas {
   gap: 0.8vh 0.6vw;
-}
-
-.monitor .linea-mas {
-  flex: none;
 }
 
 /* con la franja de pausa general, la línea sigue en la fila que se estira */
@@ -193,81 +279,99 @@
 }
 
 .monitor .tf-nombre {
-  font-size: 1.05em;
+  text-wrap: pretty;
+  font-size: 1.1em;
 }
 
 .monitor .tf-meta,
+.monitor .tl-miembros li,
+.monitor .tt-quedan,
+.monitor .tt-env,
+.monitor .tt-env-quien,
+.monitor .tt-sin {
+  font-size: 0.95em;
+}
+
 .monitor .tf-operarias {
+  color: var(--tinta);
+  font-size: 1em;
+  font-weight: 500;
+}
+
+/* em propio de cada fila: el chip queda parejo en todas las tarjetas */
+.monitor .linea-tarjetas .chip {
   font-size: 0.85em;
+}
+
+/* en Tanques van de a dos: el cronómetro baja y el nombre usa todo el ancho */
+.monitor .col-tanques .tf-cabecera {
+  flex-wrap: wrap;
+}
+
+.monitor .col-tanques .tf-titulo {
+  flex-basis: 70%;
 }
 
 .monitor .tf-cabecera .cronometro {
   font-size: 1em;
 }
 
-.monitor .linea-mas {
-  margin: 0.4vh 0 0;
-  padding: 0.6vh;
-  border: 1px dashed var(--linea-2);
-  border-radius: var(--radio-chico);
-  color: var(--tinta-2);
-  font-size: 0.85em;
-}
-
-/* Franja «Etiquetando»: lo que se etiqueta ahora, en letra de TV */
-.monitor:has(> .monitor-etiquetando) {
-  grid-template-rows: auto auto minmax(0, 1fr);
-}
-
-.monitor:has(> .franja-pausa):has(> .monitor-etiquetando) {
-  grid-template-rows: auto auto auto minmax(0, 1fr);
-}
-
+/* «Etiquetando», al pie de Fraccionado: violeta, como el botón Etiquetado del Flujo */
 .monitor-etiquetando {
+  --etapa-tinta: color-mix(in srgb, var(--espectro-violeta) 75%, var(--tinta));
   display: flex;
-  align-items: center;
-  gap: 2vw;
-  padding: 0.8vh 1vw;
-  border: 2px solid var(--tinta);
-  border-radius: var(--radio-chico);
-}
-
-.monitor-etiquetando ul {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  gap: 0.8vh 2.4vw;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.me-titulo {
-  margin: 0;
-  font-size: 1.5em;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 0.4vh;
+  min-height: 0;
+  max-height: 45%;
+  padding: 0.9vh 0.6vw;
+  border: 1px solid color-mix(in srgb, var(--espectro-violeta) 35%, var(--linea-2));
+  border-radius: var(--radio);
+  background: color-mix(in srgb, var(--espectro-violeta) 7%, var(--tarjeta));
 }
 
 .me-item {
   display: flex;
-  align-items: center;
-  gap: 1vw;
-  font-size: 1.3em;
+  flex-direction: column;
+  gap: 0.3vh;
+  padding: 0.7vh 0.3vw;
+}
+
+.rot-item + .rot-item > .me-item {
+  border-top: 1px solid color-mix(in srgb, var(--espectro-violeta) 20%, var(--linea));
 }
 
 .me-producto {
-  font-weight: 700;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.me-operarias {
+  color: var(--tinta-2);
+}
+
+.me-avance {
+  display: flex;
+  align-items: center;
+  gap: 0.7vw;
 }
 
 .me-barra {
-  width: 12vw;
-  height: 1.2vh;
+  flex: 1;
+  height: 0.7vh;
   overflow: hidden;
   border-radius: 1vh;
-  background: var(--apagado);
+  background: color-mix(in srgb, var(--espectro-violeta) 18%, var(--tarjeta));
 }
 
 .me-barra i {
   display: block;
   height: 100%;
-  background: var(--espectro-verde);
+  border-radius: inherit;
+  background: var(--espectro-violeta);
+}
+
+.me-cuenta {
+  font-variant-numeric: tabular-nums;
 }

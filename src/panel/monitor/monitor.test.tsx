@@ -95,24 +95,15 @@ describe('Monitor (TV)', () => {
     expect(screen.queryByRole('button', { name: /Pausar|Iniciar|Finalizar|Cancelar/ })).not.toBeInTheDocument()
   })
 
-  it('los tanques listos van a Envasado, cada columna con su límite', () => {
+  it('los tanques listos van a Envasado y cada columna lleva todas sus tarjetas (las que no entran rotan)', () => {
     m.flujo = [
       ...Array.from({ length: 8 }, () => fila({})),
       ...Array.from({ length: 7 }, () => fila({ estado: 'para_envasar', corriendo: false })),
     ]
     montar()
-    expect(within(screen.getByRole('region', { name: 'Tanques' })).getAllByRole('article')).toHaveLength(6)
-    expect(within(screen.getByRole('region', { name: 'Envasado' })).getAllByRole('article')).toHaveLength(6)
-    expect(screen.getByText('+2 más')).toBeInTheDocument()
-    expect(screen.getByText('+1 más')).toBeInTheDocument()
-  })
-
-  it('con muchas tarjetas en una columna muestra las primeras y cuántas más hay', () => {
-    m.flujo = Array.from({ length: 11 }, () => fila({ estado: 'cola', corriendo: false, inicio: null, min_efectivos: null }))
-    montar()
-    const cola = screen.getByRole('region', { name: 'Cola' })
-    expect(within(cola).getAllByRole('article')).toHaveLength(6)
-    expect(within(cola).getByText('+5 más')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Tanques' })).getAllByRole('article')).toHaveLength(8)
+    expect(within(screen.getByRole('region', { name: 'Envasado' })).getAllByRole('article')).toHaveLength(7)
+    expect(screen.queryByText(/^\+\d+ más$/)).toBeNull()
   })
 
   it('escucha los cambios de participaciones para ver el equipo al día', () => {
@@ -195,7 +186,7 @@ const etq = (over: Record<string, unknown> = {}) => ({
   operarias: [{ empleado_id: 'E1', nombre: 'Laura Paz', desde: '2026-12-18T10:00:00Z' }], asignadas: [], participaciones: [], ...over,
 })
 
-describe('Monitor: franja Etiquetando', () => {
+describe('Monitor: bloque Etiquetando', () => {
   afterEach(() => {
     m.etiquetados = []
   })
@@ -205,15 +196,17 @@ describe('Monitor: franja Etiquetando', () => {
     m.etiquetados = [etq(), etq({ id: 'q2', estado: 'cola', producto: 'Cloro' }), etq({ id: 'q3', estado: 'pausado', corriendo: false, producto: 'Soda' })]
     montar()
     const f = screen.getByRole('region', { name: 'Etiquetando' })
+    // al pie de Fraccionado, no en una franja arriba
+    expect(f.parentElement).toBe(screen.getByRole('region', { name: 'Fraccionado' }).parentElement)
     expect(within(f).getByText('Limpiador Pino · 5 L')).toBeInTheDocument()
     expect(within(f).getByText('Laura Paz')).toBeInTheDocument()
     expect(within(f).getByText('40 / 100')).toBeInTheDocument()
     expect(within(f).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40')
     expect(within(f).queryByText(/Cloro/)).toBeNull()
-    // pausado no se está etiquetando: la TV no lo muestra en la franja
+    // pausado no se está etiquetando: la TV no lo muestra
     expect(within(f).queryByText(/Soda/)).toBeNull()
   })
-  it('sin etiquetados en curso no hay franja', () => {
+  it('sin etiquetados en curso no hay bloque', () => {
     m.tanques = []
     m.flujo = []
     m.etiquetados = [etq({ estado: 'cola' }), etq({ id: 'q3', estado: 'pausado', corriendo: false })]

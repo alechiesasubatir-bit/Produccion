@@ -57,10 +57,20 @@ test('la fabricación lista va a Envasado; en Tanques queda lo que se fabrica', 
   expect(within(screen.getByRole('region', { name: 'Envasado' })).getAllByRole('article')).toHaveLength(1)
 })
 
-test('con límite muestra las primeras y cuántas más', () => {
-  armar(Array.from({ length: 9 }, () => fila()), { limite: 6 })
-  expect(within(screen.getByRole('region', { name: 'Cola' })).getAllByRole('article')).toHaveLength(6)
-  expect(screen.getByText('+3 más')).toBeInTheDocument()
+test('rotando (Monitor) el título de cada columna está a la vista y las tarjetas van todas', () => {
+  armar(Array.from({ length: 9 }, () => fila()), { rotar: true, conEstaciones: false })
+  const cola = screen.getByRole('region', { name: 'Cola' })
+  expect(within(cola).getByRole('heading', { name: 'Cola' })).not.toHaveClass('sr-only')
+  expect(within(cola).getAllByRole('article')).toHaveLength(9)
+  expect(screen.queryByText(/más$/)).toBeNull()
+})
+
+test('el pie va debajo de su columna, fuera de ella', () => {
+  armar([], { rotar: true, pie: { fraccionado: <section aria-label="Pie" /> } })
+  const pie = screen.getByRole('region', { name: 'Pie' })
+  const fraccionado = screen.getByRole('region', { name: 'Fraccionado' })
+  expect(fraccionado).not.toContainElement(pie)
+  expect(fraccionado.parentElement).toBe(pie.parentElement)
 })
 
 test('estación en marcha lleva el anillo', () => {
@@ -81,19 +91,12 @@ test('el anillo respira y con movimiento reducido queda quieto', async () => {
   expect(reducido).toMatch(/\.estacion-n/)
 })
 
-test('el «+N más» queda fuera de la lista de tarjetas (en la TV la lista se recorta, el aviso no)', () => {
-  armar(Array.from({ length: 9 }, () => fila()), { limite: 6 })
-  const mas = screen.getByText('+3 más')
-  expect(mas.closest('.linea-tarjetas')).toBeNull()
-  expect(within(screen.getByRole('region', { name: 'Cola' })).getAllByRole('article')[0].closest('.linea-tarjetas')).not.toBeNull()
-})
-
-test('CSS: Monitor recorta solo la lista, la línea deja lugar a la lengüeta y la franja de pausa tiene su fila', async () => {
+test('CSS: Monitor recorta solo la ventana de tarjetas, la línea deja lugar a la lengüeta y la franja de pausa tiene su fila', async () => {
   const { readFileSync } = await import('node:fs')
   const { resolve } = await import('node:path')
   const monitor = readFileSync(resolve(__dirname, '../estilos/monitor.css'), 'utf8')
   const linea = readFileSync(resolve(__dirname, '../estilos/linea.css'), 'utf8')
-  expect(monitor).toMatch(/\.monitor \.linea-tarjetas \{[^}]*min-height: 0;[^}]*overflow: hidden/)
+  expect(monitor).toMatch(/\.rot-ventana \{[^}]*min-height: 0;[^}]*overflow: hidden/)
   expect(monitor).toMatch(/\.monitor:has\(> \.franja-pausa\) \{[^}]*grid-template-rows: auto auto minmax\(0, 1fr\)/)
   expect(linea).toMatch(/\.linea:has\(~ \.terminadas\) \{[^}]*margin-right: 30px/)
 })

@@ -96,17 +96,12 @@ test('equipo: sumarme a una fabricación en curso y salir de la orden', async ({
   await expect(tarjeta.getByText('Con: Rosa Díaz')).toBeVisible()
   expect(llamadas.at(-1)).toMatchObject({ p_id: 'F2', p_accion: 'sumarse', p_empleado_id: 'E1' })
 
-  // dejar una fabricación a medias pide los litros que fabricó (032)
+  // dejar una fabricación a medias no pide litros ni motivo, solo confirmar (064/077)
   await tarjeta.getByRole('button', { name: 'Salir de la orden' }).click()
-  const cuanto = page.getByRole('dialog', { name: '¿Cuántos litros fabricaste?' })
-  await cuanto.getByRole('textbox').fill('120')
-  await page.screenshot({ path: 'test-results/planta-salir-1180.png', fullPage: true })
-  await cuanto.getByRole('button', { name: 'Confirmar' }).click()
+  await page.getByRole('dialog', { name: 'Confirmar' }).getByRole('button', { name: 'Confirmar' }).click()
 
   await expect(mias.getByRole('article', { name: /Lavandina · 800 L/ })).toHaveCount(0)
-  expect(llamadas.at(-1)).toMatchObject({
-    p_id: 'F2', p_accion: 'salir', p_empleado_id: 'E1', p_cantidades: [{ empleado_id: 'E1', cantidad: 120, unidad: 'L' }],
-  })
+  expect(llamadas.at(-1)).toMatchObject({ p_id: 'F2', p_accion: 'salir', p_empleado_id: 'E1' })
   // sigue en curso para sumarse (Rosa continúa)
   await expect(enCurso.getByText('Con: Rosa Díaz')).toBeVisible()
 })

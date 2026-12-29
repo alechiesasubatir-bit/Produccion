@@ -89,6 +89,10 @@
   align-items: start;
 }
 
+.linea-celda {
+  min-width: 0;
+}
+
 .linea-col {
   display: flex;
   flex-direction: column;
@@ -118,14 +122,6 @@
 .linea-vacia {
   margin: 8px 0;
   text-align: center;
-  color: var(--apagado);
-}
-
-.linea-mas {
-  margin: 2px 0 0;
-  text-align: center;
-  font-family: var(--mono);
-  font-size: 12px;
   color: var(--apagado);
 }
 
