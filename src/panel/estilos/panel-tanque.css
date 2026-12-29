@@ -105,9 +105,34 @@
   }
 }
 
-@media screen and (max-height: 640px) {
+/* laptop baja: se ajustan los espacios, no el contenido, para que entre también fabricando (con MP) */
+@media screen and (max-height: 720px) {
+  .detalle-tanque {
+    row-gap: 6px;
+    padding: 10px 20px;
+  }
+
+  .detalle-cabecera {
+    padding-bottom: 4px;
+  }
+
+  .detalle-tanque .detalle-datos dt,
+  .detalle-tanque .detalle-datos dd {
+    padding: 2px 0;
+  }
+
+  .detalle-tanque .mp-pista {
+    margin-top: 4px;
+    padding: 4px 10px;
+  }
+
   .recorrido {
-    max-height: 72px;
+    max-height: 56px;
+  }
+
+  .qr-tanque {
+    gap: 3px;
+    padding: 4px;
   }
 
   .qr-tanque .qr {

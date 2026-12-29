@@ -19,17 +19,22 @@ for (const [ancho, alto] of [[1229, 600], [1366, 768]]) {
 }
 
 // Un tanque en uso suma acciones y recorrido: también tiene que entrar (datos de la demo).
-for (const [ancho, alto] of [[1229, 600], [1366, 768]]) {
-  test(`el panel de un tanque envasando entra entero en ${ancho}×${alto}`, async ({ page }) => {
+for (const [estado, ancho, alto] of [
+  ['fabricando', 1229, 600],
+  ['fabricando', 1229, 680],
+  ['envasando', 1229, 600],
+  ['envasando', 1366, 768],
+] as const) {
+  test(`el panel de un tanque ${estado} entra entero en ${ancho}×${alto}`, async ({ page }) => {
     await page.setViewportSize({ width: ancho, height: alto })
     await page.goto('demo/tanques')
-    // la demo arranca con semilla al azar: a veces todavía no hay ningún tanque envasando; se espera
+    // la demo arranca con semilla al azar: a veces todavía no hay ningún tanque en ese estado; se espera
     // a que la simulación (a 300×: a 60× no siempre alcanzaba) llegue a uno y recién ahí se pausa
     await page.getByRole('button', { name: '300×', exact: true }).click()
-    const envasando = page.locator('.col-tanque:has(.tanque[data-estado="envasando"]) .col-tanque-abrir')
-    await expect(envasando.first()).toBeVisible({ timeout: 20_000 })
+    const tanque = page.locator(`.col-tanque:has(.tanque[data-estado="${estado}"]) .col-tanque-abrir`)
+    await expect(tanque.first()).toBeVisible({ timeout: 20_000 })
     await page.getByRole('button', { name: 'Pausa', exact: true }).click()
-    await envasando.first().click()
+    await tanque.first().click()
     const panel = page.locator('.detalle-tanque')
     await expect(panel.getByText('Recorrido')).toBeVisible()
     await page.waitForTimeout(600)
