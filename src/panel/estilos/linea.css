@@ -125,6 +125,108 @@
   color: var(--apagado);
 }
 
+/* ---------- Tablero fijo del Flujo: ocupa la pantalla y cada columna se desplaza sola ----------
+   En el celular (640 px o menos) las columnas van apiladas y se desplaza la página, como siempre. */
+
+@media (min-width: 641px) {
+  .flujo-tablero {
+    display: flex;
+    flex-direction: column;
+    /* lo que queda debajo del encabezado y del margen de .contenido */
+    height: calc(100dvh - var(--alto-encabezado, 60px) - 48px - var(--avisos, 0px));
+    margin-bottom: 16px;
+  }
+
+  /* lo que lo corren las franjas fijas de arriba: pausa general, sin conexión, o las dos */
+  .contenido:has(> .avisos-fijos > .franja-pausa) {
+    --avisos: 36px;
+  }
+
+  .contenido:has(> .avisos-fijos > .banda-offline) {
+    --avisos: 32px;
+  }
+
+  .contenido:has(> .avisos-fijos > .franja-pausa):has(> .avisos-fijos > .banda-offline) {
+    --avisos: 76px;
+  }
+
+  .flujo-tablero > * {
+    flex: none;
+  }
+
+  .flujo-tablero > .linea {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    /* pantalla muy baja o varios avisos arriba: antes que aplastar las tarjetas, crece la página */
+    min-height: 420px;
+  }
+
+  .flujo-tablero .linea-columnas {
+    flex: 1 1 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    min-height: 0;
+  }
+
+  .flujo-tablero .linea-celda {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .flujo-tablero .linea-col {
+    flex: 1 1 0;
+    gap: 0;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .flujo-tablero .linea-scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: 10px 8px;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--linea-2) transparent;
+  }
+}
+
+.linea-abajo {
+  appearance: none;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-top: 1px solid var(--linea);
+  background: var(--tarjeta);
+  color: var(--etapa-tinta);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.linea-abajo:hover {
+  background: color-mix(in srgb, var(--etapa-tinta) 8%, var(--tarjeta));
+}
+
+.linea-abajo:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: -2px;
+}
+
+/* en el final guarda su lugar, para que la lista no salte */
+.linea-abajo.al-final {
+  visibility: hidden;
+}
+
 /* ---------- Terminadas hoy (Flujo): lengüeta en el borde derecho que despliega un cajón ---------- */
 
 .terminadas {

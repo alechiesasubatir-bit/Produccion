@@ -318,58 +318,61 @@ export function Flujo() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flujo-barra">
-        <h1 className="titulo-panel">Flujo</h1>
-        <KpisFlujo
-          kpis={kpis}
-          extras={[
-            [dia.unidades, 'unidades hoy'],
-            [dia.trabajando.length, 'operarias ahora'],
-            [tanquesEnUso, `tanques en uso de ${estadosTanque.length}`],
-          ]}
-        />
-        <BotonEtiquetas
-          pendientes={resumenEtq.pendientes.length}
-          enCurso={resumenEtq.enCurso.some((e) => e.corriendo)}
-          abierto={etqAbierto}
-          onAlternar={() => {
-            setTerminadasAbierta(false)
-            setEtqAbierto((v) => !v)
-          }}
-        />
-        {!esEncargada && (
-          <button type="button" className="boton" onClick={() => setNuevaAbierta(true)} disabled={!flujo.conectado}>
-            + Nueva orden
-          </button>
-        )}
-      </div>
-      {(aviso ?? flujo.error) && (
-        <p className="aviso-panel" role="alert">
-          {aviso ?? flujo.error}
-        </p>
-      )}
-      <EsperandoFabricacion filas={flujo.datos} habilitado={flujo.conectado} onCambio={flujo.recargar} />
-      <LayoutGroup>
-        <LineaProceso
-          key={`linea-${remonta}`}
-          estaciones={estaciones}
-          cargado={flujo.cargado}
-          tarjeta={tarjeta}
-          onOrdenarCola={esEncargada || !flujo.conectado ? undefined : (ids) => void ordenar(ids)}
-        />
-        {estacionTerminadas && (
-          <CajonTerminadas
-            key={`terminadas-${remonta}`}
-            estacion={estacionTerminadas}
-            tarjeta={tarjeta}
-            abierta={terminadasAbierta}
+      {/* el tablero ocupa la pantalla: cada columna se desplaza sola y la página no crece con las órdenes */}
+      <div className="flujo-tablero">
+        <div className="flujo-barra">
+          <h1 className="titulo-panel">Flujo</h1>
+          <KpisFlujo
+            kpis={kpis}
+            extras={[
+              [dia.unidades, 'unidades hoy'],
+              [dia.trabajando.length, 'operarias ahora'],
+              [tanquesEnUso, `tanques en uso de ${estadosTanque.length}`],
+            ]}
+          />
+          <BotonEtiquetas
+            pendientes={resumenEtq.pendientes.length}
+            enCurso={resumenEtq.enCurso.some((e) => e.corriendo)}
+            abierto={etqAbierto}
             onAlternar={() => {
-              setEtqAbierto(false)
-              setTerminadasAbierta((v) => !v)
+              setTerminadasAbierta(false)
+              setEtqAbierto((v) => !v)
             }}
           />
+          {!esEncargada && (
+            <button type="button" className="boton" onClick={() => setNuevaAbierta(true)} disabled={!flujo.conectado}>
+              + Nueva orden
+            </button>
+          )}
+        </div>
+        {(aviso ?? flujo.error) && (
+          <p className="aviso-panel" role="alert">
+            {aviso ?? flujo.error}
+          </p>
         )}
-      </LayoutGroup>
+        <EsperandoFabricacion filas={flujo.datos} habilitado={flujo.conectado} onCambio={flujo.recargar} />
+        <LayoutGroup>
+          <LineaProceso
+            key={`linea-${remonta}`}
+            estaciones={estaciones}
+            cargado={flujo.cargado}
+            tarjeta={tarjeta}
+            onOrdenarCola={esEncargada || !flujo.conectado ? undefined : (ids) => void ordenar(ids)}
+          />
+          {estacionTerminadas && (
+            <CajonTerminadas
+              key={`terminadas-${remonta}`}
+              estacion={estacionTerminadas}
+              tarjeta={tarjeta}
+              abierta={terminadasAbierta}
+              onAlternar={() => {
+                setEtqAbierto(false)
+                setTerminadasAbierta((v) => !v)
+              }}
+            />
+          )}
+        </LayoutGroup>
+      </div>
       <CajonEtiquetas
         resumen={resumenEtq}
         abierta={etqAbierto}

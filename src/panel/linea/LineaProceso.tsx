@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { FilaFlujo } from '../../domain/flujo'
 import type { Estacion, IdEstacion } from '../../domain/linea'
 import { ColaOrdenable } from './ColaOrdenable'
+import { ColumnaConScroll } from './ColumnaConScroll'
 import { EstacionLinea } from './EstacionLinea'
 import { ListaRotativa } from './ListaRotativa'
 
@@ -78,12 +79,15 @@ function Columna({
         <>
           {/* el título de la estación, como encabezado para el lector de pantalla (a la vista ya está en la línea) */}
           <h2 className="sr-only">{e.titulo}</h2>
-          {e.ordenes.length > 0 &&
-            (onOrdenar ? (
-              <ColaOrdenable ordenes={e.ordenes} tarjeta={tarjeta} onOrdenar={onOrdenar} />
-            ) : (
-              <div className="linea-tarjetas">{e.ordenes.map(tarjeta)}</div>
-            ))}
+          {e.ordenes.length > 0 && (
+            <ColumnaConScroll titulo={e.titulo}>
+              {onOrdenar ? (
+                <ColaOrdenable ordenes={e.ordenes} tarjeta={tarjeta} onOrdenar={onOrdenar} />
+              ) : (
+                <div className="linea-tarjetas">{e.ordenes.map(tarjeta)}</div>
+              )}
+            </ColumnaConScroll>
+          )}
         </>
       )}
       {vacia}
