@@ -6,6 +6,7 @@ import {
   armarArranque,
   erroresArranque,
   faltanCantidades,
+  llevaCantidad,
   ordenesEnMarcha,
   pideCantidad,
   unidadPorDefecto,
@@ -36,11 +37,12 @@ describe('ordenesEnMarcha', () => {
 })
 
 describe('pideCantidad / unidadPorDefecto', () => {
-  it('solo envasado y fraccionado piden cantidad', () => {
+  it('solo el etiquetado pide cantidad; envasado y fraccionado van por pallets (078)', () => {
     expect(pideCantidad(fila({ entidad: 'fabricacion', id: 'a', estado: 'fabricando' }))).toBe(false)
-    expect(pideCantidad(fila({ entidad: 'envasado', id: 'a', estado: 'activo' }))).toBe(true)
-    expect(pideCantidad(fila({ entidad: 'fraccionado', id: 'a', estado: 'activo' }))).toBe(true)
+    expect(pideCantidad(fila({ entidad: 'envasado', id: 'a', estado: 'activo' }))).toBe(false)
+    expect(pideCantidad(fila({ entidad: 'fraccionado', id: 'a', estado: 'activo' }))).toBe(false)
     expect(pideCantidad({ entidad: 'etiquetado' })).toBe(true)
+    expect((['fabricacion', 'envasado', 'fraccionado', 'etiquetado'] as const).filter((entidad) => llevaCantidad({ entidad }))).toEqual(['envasado', 'fraccionado', 'etiquetado'])
   })
 
   it('en unidades, sea polvo o líquido (032)', () => {

@@ -20,6 +20,7 @@ vi.mock('./datosTanque', () => ({
   cargarRecorrido: () => Promise.resolve([]),
   cargarFabricacion: () => Promise.resolve(null),
   cargarParticipaciones: () => Promise.resolve(m.participaciones),
+  cargarDeclarado: () => Promise.resolve({}),
   cargarOperariasLegacy: () => Promise.resolve([]),
   cargarMpPorOperaria: () => Promise.resolve(new Map()),
   cargarCantidadOrden: () => Promise.resolve(null),
@@ -56,10 +57,11 @@ const tanque = (estado: EstadoTanqueFila['estado']): EstadoTanqueFila => ({
 const part = (empleado_id: string, nombre: string, hasta: string | null = null) => ({ id: `p-${empleado_id}`, empleado_id, nombre, desde: '2026-10-21T10:00:00Z', hasta })
 const encargada: ModoPanel = { modo: 'encargada', encargada: { empleado_id: 'E1', nombre: 'Marta Sol' }, olvidar: vi.fn() }
 
+const abrirOrden = vi.fn()
 const montar = (estado: EstadoTanqueFila['estado'], modo: ModoPanel = encargada) =>
   render(
     <ModoPanelProvider valor={modo}>
-      <DetalleTanque tanque={tanque(estado)} onCerrar={() => {}} onCambio={() => {}} />
+      <DetalleTanque tanque={tanque(estado)} onCerrar={() => {}} onAbrirOrden={abrirOrden} onCambio={() => {}} />
     </ModoPanelProvider>,
   )
 const clic = async (nombre: string | RegExp) => act(async () => fireEvent.click(screen.getByRole('button', { name: nombre })))
@@ -72,14 +74,12 @@ describe('DetalleTanque: envasado de la encargada', () => {
     m.participaciones = [part('e1', 'Vieja Salida', '2026-10-21T09:00:00Z'), part('e2', 'Laura Paz'), part('e5', 'Inés Gil')]
   })
 
-  it('pausa declarando lo de cada una (072), por la primera operaria activa (no por accionPanel)', async () => {
+  it('pausa con el resumen, sin cantidades (078), por la primera operaria activa (no por accionPanel)', async () => {
     montar('envasando')
     await clic('Pausar')
-    const c = screen.getByRole('dialog', { name: 'Antes de pausar: ¿Cuántas unidades envasó cada una?' })
-    const campos = within(c).getAllByRole('textbox')
-    fireEvent.change(campos[0], { target: { value: '10' } })
-    fireEvent.change(campos[1], { target: { value: '7' } })
-    await act(async () => fireEvent.click(within(c).getByRole('button', { name: 'Confirmar' })))
+    const c = screen.getByRole('dialog', { name: '¿Pausar la orden?' })
+    expect(within(c).queryByRole('textbox')).toBeNull()
+    await act(async () => fireEvent.click(within(c).getByRole('button', { name: 'Pausar' })))
     expect(m.accionPorOperaria).toHaveBeenCalledWith({
       entidad: 'envasado',
       id: 'v1',
@@ -87,30 +87,26 @@ describe('DetalleTanque: envasado de la encargada', () => {
       empleadoId: 'e2',
       registra: 'E1',
       cantidades: [
-        { empleadoId: 'e2', cantidad: 10, unidad: 'u' },
-        { empleadoId: 'e5', cantidad: 7, unidad: 'u' },
+        { empleadoId: 'e2', cantidad: 0, unidad: 'u' },
+        { empleadoId: 'e5', cantidad: 0, unidad: 'u' },
       ],
     })
     expect(m.accionPanel).not.toHaveBeenCalled()
   })
 
-  it('finaliza declarando la cantidad de las que siguen', async () => {
+  it('finaliza con el resumen de las que siguen (078)', async () => {
     montar('envasando')
     await clic('Finalizar')
-    const c = screen.getByRole('dialog', { name: '¿Cuántas unidades envasó cada una?' })
-    const campos = within(c).getAllByRole('textbox')
-    expect(campos).toHaveLength(2)
-    fireEvent.change(campos[0], { target: { value: '30' } })
-    fireEvent.change(campos[1], { target: { value: '20' } })
-    await act(async () => fireEvent.click(within(c).getByRole('button', { name: 'Confirmar' })))
+    const c = screen.getByRole('dialog', { name: '¿Finalizar la orden?' })
+    await act(async () => fireEvent.click(within(c).getByRole('button', { name: 'Finalizar' })))
     expect(m.accionPorOperaria).toHaveBeenCalledWith({
       entidad: 'envasado',
       id: 'v1',
       accion: 'finalizar',
       empleadoId: 'e2',
       cantidades: [
-        { empleadoId: 'e2', cantidad: 30, unidad: 'u' },
-        { empleadoId: 'e5', cantidad: 20, unidad: 'u' },
+        { empleadoId: 'e2', cantidad: 0, unidad: 'u' },
+        { empleadoId: 'e5', cantidad: 0, unidad: 'u' },
       ],
       registra: 'E1',
     })
@@ -162,11 +158,19 @@ describe('DetalleTanque: envasado de la encargada', () => {
     expect(m.accionPanel).toHaveBeenCalledWith({ entidad: 'envasado', id: 'v1', accion: 'finalizar' })
   })
 
-  it('el administrador también declara al pausar (072)', async () => {
+  it('«Falta cargar algo» abre la orden, donde están los pallets (078)', async () => {
+    montar('envasando')
+    await clic('Pausar')
+    await clic('Falta cargar algo')
+    expect(abrirOrden).toHaveBeenCalledWith('v1')
+    expect(m.accionPorOperaria).not.toHaveBeenCalled()
+  })
+
+  it('el administrador también ve el resumen al pausar (078)', async () => {
     m.accionPanel.mockResolvedValue(OK)
     montar('envasando', { modo: 'admin' })
     await clic('Pausar')
-    expect(screen.getByRole('dialog', { name: 'Antes de pausar: ¿Cuántas unidades envasó cada una?' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: '¿Pausar la orden?' })).toBeInTheDocument()
     expect(m.accionPanel).not.toHaveBeenCalled()
   })
 

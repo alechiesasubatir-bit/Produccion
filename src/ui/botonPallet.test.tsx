@@ -6,7 +6,7 @@ describe('BotonPallet (039)', () => {
   it('bidones o cajas según el producto, con su texto', () => {
     const { container, rerender } = render(<BotonPallet tipo="bidones" titulo="Lavandina 5 L" onClick={() => {}} />)
     expect(container.querySelector('[data-carga="bidones"]')).not.toBeNull()
-    expect(screen.getByRole('button', { name: /Pallet disponible/ })).toHaveTextContent('Lavandina 5 L')
+    expect(screen.getByRole('button', { name: /Pallet cerrado/ })).toHaveTextContent('Lavandina 5 L')
     rerender(<BotonPallet tipo="cajas" titulo="Soda 900 g" onClick={() => {}} />)
     expect(container.querySelector('[data-carga="cajas"]')).not.toBeNull()
   })
@@ -15,10 +15,15 @@ describe('BotonPallet (039)', () => {
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.getByText('240 u')).toBeInTheDocument()
   })
+  it('la variante abierta tiene su nombre y no parece un aviso (078)', () => {
+    const { container } = render(<BotonPallet tipo="cajas" variante="abierto" onClick={() => {}} />)
+    expect(screen.getByRole('button', { name: /Pallet abierto/ })).toBeInTheDocument()
+    expect(container.querySelector('.bp-globo')).toBeNull()
+  })
   it('toca y avisa', () => {
     const onClick = vi.fn()
     render(<BotonPallet tipo="bidones" onClick={onClick} />)
-    fireEvent.click(screen.getByRole('button', { name: /Pallet disponible/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Pallet cerrado/ }))
     expect(onClick).toHaveBeenCalled()
   })
 })

@@ -40,6 +40,14 @@ describe('SobranteAlFinalizar: diferencia sin declarar (045)', () => {
     expect(onFin).toHaveBeenCalledWith(true)
   })
 
+  it('ofrece «Falta cargar algo» y dice cuánto hay (078)', async () => {
+    const falta = vi.fn()
+    render(<SobranteAlFinalizar entidad="envasado" id="V1" titulo="Pino" diferencia={dif} carga="Hay 360 de 400: faltan 40." onFaltaCargar={falta} onFin={vi.fn()} />)
+    expect(screen.getByText('Hay 360 de 400: faltan 40.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Falta cargar algo' }))
+    expect(falta).toHaveBeenCalled()
+  })
+
   it('Cancelar (antes o dentro de la carga) cierra sin guardar', async () => {
     const onFin = await montar({ diferencia: dif })
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))

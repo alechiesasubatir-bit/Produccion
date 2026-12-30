@@ -9,10 +9,16 @@ const unicas = (ts: TramoNombre[]): Candidata[] => {
   return [...m].map(([empleado_id, nombre]) => ({ empleado_id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 }
 
-/** Entre quiénes se elige la dueña de un pallet nuevo: las que trabajan ahora o, si no hay, las que pasaron. */
-export function candidatasPallet(tramos: TramoNombre[]): Candidata[] {
-  const abiertas = tramos.filter((t) => t.hasta === null)
-  return unicas(abiertas.length ? abiertas : tramos)
+/**
+ * De quién puede ser lo que se carga en un pallet (078): las que trabajan ahora y, aparte, las que ya salieron
+ * (se puede cargar después). `porDefecto`: la única que trabaja o, sin nadie trabajando, la única que pasó.
+ */
+export function opcionesDuena(tramos: TramoNombre[]): { trabajando: Candidata[]; otras: Candidata[]; porDefecto: string | null } {
+  const trabajando = unicas(tramos.filter((t) => t.hasta === null))
+  const ids = new Set(trabajando.map((c) => c.empleado_id))
+  const otras = unicas(tramos).filter((c) => !ids.has(c.empleado_id))
+  const candidatas = trabajando.length ? trabajando : otras
+  return { trabajando, otras, porDefecto: candidatas.length === 1 ? candidatas[0].empleado_id : null }
 }
 
 /** Las que pasaron por la orden (para adjudicar un pallet anterior a la 075). */

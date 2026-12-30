@@ -34,19 +34,23 @@ function AccionPrincipal({
   habilitado,
   onAccion,
   onCambio,
+  onFaltaCargar,
 }: {
   fila: FilaFlujo
   habilitado: boolean
   onAccion: (a: Accion) => void
+  /** Abre el detalle de la orden, donde están los cuadros de Pallets. */
+  onFaltaCargar: () => void
   onCambio: () => void
 }) {
   const modo = useModoPanel()
   const esEncargada = modo.modo === 'encargada'
   const activas = fila.operarias ?? []
   const gestion = useGestionOperarias({
-    orden: { entidad: fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado', id: fila.id, estado: fila.estado, producto_tipo: fila.producto_tipo, titulo: tituloOrden(fila) },
+    orden: { entidad: fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado', id: fila.id, estado: fila.estado, producto_tipo: fila.producto_tipo, titulo: tituloOrden(fila), cantidad: fila.cantidad },
     activas,
     onCambio,
+    onFaltaCargar,
     asignadas: modoDemo ? [] : (fila.asignadas ?? []),
   })
   const a = accionPrincipal(fila)
@@ -238,7 +242,7 @@ export function TarjetaLote({
                       />
                     )}
                     <span className="tl-accion">
-                      <AccionPrincipal fila={m} habilitado={habilitado} onAccion={(a) => onAccion(m, a)} onCambio={onCambio} />
+                      <AccionPrincipal fila={m} habilitado={habilitado} onAccion={(a) => onAccion(m, a)} onCambio={onCambio} onFaltaCargar={() => setMiembro(m)} />
                     </span>
                   </li>
                 )

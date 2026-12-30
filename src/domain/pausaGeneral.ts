@@ -34,8 +34,14 @@ export function ordenesEnMarcha(flujo: FilaFlujo[]): FilaFlujo[] {
     )
 }
 
+/** La base espera una cantidad por operaria. En envasado y fraccionado va 0: lo hecho está en los pallets (078). */
+export function llevaCantidad(o: { entidad: EntidadAccion }): boolean {
+  return o.entidad !== 'fabricacion'
+}
+
+/** Hay que escribirla: solo en el etiquetado, que no usa pallets (078). */
 export function pideCantidad(o: { entidad: EntidadAccion }): boolean {
-  return o.entidad === 'envasado' || o.entidad === 'fraccionado' || o.entidad === 'etiquetado'
+  return o.entidad === 'etiquetado'
 }
 
 // Lo que se declara en la Pausa General es de envasado/fraccionado/etiquetado: en unidades (032).
@@ -51,10 +57,10 @@ export function yaDeclaro(desde: string, ultimaPausa: string | null | undefined)
   return ultimaPausa != null && Date.parse(desde) >= Date.parse(ultimaPausa)
 }
 
-// Órdenes que piden cantidad y donde alguna operaria todavía no la declaró.
+// Órdenes que llevan cantidad y donde alguna operaria todavía no la declaró.
 export function faltanCantidades(ordenes: OrdenAPausar[], cantidades: CantidadOrden[]): RefOrden[] {
   return ordenes
-    .filter(pideCantidad)
+    .filter(llevaCantidad)
     .filter((o) =>
       o.operarias.some(
         (op) => !cantidades.some((c) => c.entidad === o.entidad && c.id === o.id && c.empleadoId === op.empleado_id),

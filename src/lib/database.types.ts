@@ -392,6 +392,25 @@ export type Database = {
         },
         'id' | 'declarado_at' | 'empleado_id' | 'participacion_id'
       >
+      // Pallet abierto (078): junta aportes hasta que se cierra (pallet_id).
+      pallets_abiertos: Tabla<
+        { id: Uuid; entidad: 'envasado' | 'fraccionado'; entidad_id: Uuid; abierto_at: Ts; pallet_id: Uuid | null },
+        'abierto_at' | 'pallet_id'
+      >
+      // Lo que agregó cada operaria a un pallet abierto (078); participacion_id: su tramo.
+      pallet_aportes: Tabla<
+        {
+          id: Uuid
+          pallet_abierto_id: Uuid
+          empleado_id: Uuid
+          participacion_id: Uuid | null
+          unidades: number
+          creado_at: Ts
+          creado_por: Uuid | null
+          creado_empleado: Uuid | null
+        },
+        'creado_at' | 'participacion_id' | 'creado_por' | 'creado_empleado'
+      >
       // Artículos del sistema de stock (042): presentación, contenido y producto base deducidos de la descripción.
       articulos: Tabla<
         {
@@ -851,11 +870,27 @@ export type Database = {
         Returns: Json
       }
       declarar_pallet: {
-        Args: { p_entidad: string; p_id: Uuid; p_unidades: number; p_registra?: Uuid; p_empleado?: Uuid }
+        Args: { p_entidad: string; p_id: Uuid; p_unidades: number; p_registra?: Uuid; p_empleado?: Uuid; p_pallet?: Uuid }
         Returns: Json
       }
       adjudicar_pallet: {
         Args: { p_id: Uuid; p_empleado: Uuid; p_registra?: Uuid }
+        Returns: Json
+      }
+      cargar_aporte: {
+        Args: { p_id: Uuid; p_abierto: Uuid; p_entidad: string; p_entidad_id: Uuid; p_unidades: number; p_empleado?: Uuid; p_registra?: Uuid }
+        Returns: Json
+      }
+      cerrar_pallet_abierto: {
+        Args: { p_id: Uuid; p_registra?: Uuid }
+        Returns: Json
+      }
+      editar_aporte: {
+        Args: { p_id: Uuid; p_unidades: number; p_registra?: Uuid }
+        Returns: Json
+      }
+      borrar_aporte: {
+        Args: { p_id: Uuid; p_registra?: Uuid }
         Returns: Json
       }
       retirar_pallet: {

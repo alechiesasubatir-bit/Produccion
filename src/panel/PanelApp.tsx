@@ -162,7 +162,7 @@ export function PanelApp({
           )}
           <Routes>
             <Route index element={<Flujo />} />
-            <Route path="tanques" element={<Tanques />} />
+            <Route path="tanques" element={<Tanques base={base} />} />
             {!esEncargada && (
               <>
                 <Route path="monitor" element={<Monitor salir={base} />} />

@@ -9,7 +9,8 @@ const m = vi.hoisted(() => ({
   ordenesPausa: [] as unknown[],
   etiquetados: [] as unknown[],
   ultimasPausas: new Map<string, string>(),
-  yaDeclarado: new Map<string, { previo: Record<string, number>; enPallets: Record<string, number> }>(),
+  resumen: vi.fn(),
+  demo: false,
   pausaGeneral: vi.fn(),
   arranqueGeneral: vi.fn(),
 }))
@@ -22,10 +23,21 @@ vi.mock('./datosFlujo', () => ({
 vi.mock('./datosPausaGeneral', () => ({
   cargarOrdenesPausa: () => Promise.resolve(m.ordenesPausa),
   cargarUltimasPausas: () => Promise.resolve(m.ultimasPausas),
-  cargarYaDeclarado: () => Promise.resolve(m.yaDeclarado),
+  cargarResumenPausa: m.resumen,
+}))
+// la DEMO no tiene pallets: ahí se siguen escribiendo las cantidades (078)
+vi.mock('../lib/modoDemo', () => ({
+  get modoDemo() {
+    return m.demo
+  },
 }))
 vi.mock('./datosEtiquetados', () => ({ cargarEtiquetados: () => Promise.resolve(m.etiquetados) }))
 vi.mock('../lib/acciones', () => ({ pausaGeneral: m.pausaGeneral, arranqueGeneral: m.arranqueGeneral }))
+
+beforeEach(() => {
+  m.demo = false
+  m.resumen.mockReset().mockResolvedValue(new Map())
+})
 
 const fila = (over: Partial<FilaFlujo>): FilaFlujo => ({
   entidad: 'fabricacion',
@@ -174,7 +186,8 @@ describe('BotonPausaGeneral', () => {
       expect(m.pausaGeneral).toHaveBeenCalledWith([{ entidad: 'etiquetado', id: 'q1', empleadoId: 'e2', cantidad: 40, unidad: 'u' }])
     })
 
-    it('lista las órdenes agrupadas, exige las cantidades y llama pausaGeneral con lo tipeado', async () => {
+    it('DEMO: lista las órdenes agrupadas, exige las cantidades y llama pausaGeneral con lo tipeado', async () => {
+      m.demo = true
       m.flujo = [
         fila({ entidad: 'fabricacion', id: 'f1', producto: 'Shampoo', operarias: [op('e1', 'Ana')] }),
         fila({
@@ -221,7 +234,8 @@ describe('BotonPausaGeneral', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
-    it('con cantidades cargadas, Escape, click afuera, × o Cancelar preguntan antes de descartar', async () => {
+    it('DEMO: con cantidades cargadas, Escape, click afuera, × o Cancelar preguntan antes de descartar', async () => {
+      m.demo = true
       m.flujo = [fila({ entidad: 'envasado', id: 'v1', estado: 'activo', operarias: [op('e2', 'Bea')] })]
       await montar(null)
       await abrir('Pausa General')
@@ -246,7 +260,8 @@ describe('BotonPausaGeneral', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
-    it('envasado y fraccionado se declaran en unidades, aunque el producto sea polvo (032)', async () => {
+    it('DEMO: envasado y fraccionado se declaran en unidades, aunque el producto sea polvo (032)', async () => {
+      m.demo = true
       m.flujo = [
         fila({ entidad: 'fraccionado', id: 'r1', estado: 'activo', producto: 'Detergente polvo', producto_tipo: 'polvo', operarias: [op('e1', 'Ana')] }),
       ]
@@ -264,7 +279,8 @@ describe('BotonPausaGeneral', () => {
       ])
     })
 
-    it('cantidad 0: deja confirmar sin pedir motivo (077)', async () => {
+    it('DEMO: cantidad 0: deja confirmar sin pedir motivo (077)', async () => {
+      m.demo = true
       m.flujo = [fila({ entidad: 'envasado', id: 'v1', estado: 'activo', producto: 'Acondicionador', operarias: [op('e2', 'Bea')] })]
       await montar(null)
       await abrir('Pausa General')
@@ -283,30 +299,42 @@ describe('BotonPausaGeneral', () => {
       ])
     })
 
-    it('un fraccionado tildado «Pausar sin declarar cantidad» no pide cantidades (069)', async () => {
+    it('envasado y fraccionado: muestra lo cargado sin pedir nada y manda 0 por cada una (078)', async () => {
       m.flujo = [
         fila({ entidad: 'fraccionado', id: 'r1', estado: 'activo', producto: 'Soda', operarias: [op('e1', 'Ana'), op('e2', 'Bea')] }),
         fila({ entidad: 'envasado', id: 'v1', estado: 'activo', producto: 'Lavandina', operarias: [op('e3', 'Caro')] }),
       ]
+      const base = { cerradas: 0, abiertas: 0, sinPallet: 0, sinCargarDesde: null }
+      m.resumen.mockResolvedValue(
+        new Map([
+          ['fraccionado:r1', [{ ...base, empleado_id: 'e1', nombre: 'Ana', cerradas: 103 }, { ...base, empleado_id: 'e2', nombre: 'Bea', sinCargarDesde: '2026-11-16T12:00:00Z' }]],
+          ['envasado:v1', [{ ...base, empleado_id: 'e3', nombre: 'Caro', abiertas: 40 }]],
+        ]),
+      )
       await montar(null)
       await abrir('Pausa General')
       const dialogo = screen.getByRole('dialog', { name: 'Pausa General' })
-      // el envasado no tiene la opción: solo los fraccionados
-      expect(within(dialogo).getAllByRole('checkbox', { name: 'Pausar sin declarar cantidad' })).toHaveLength(1)
-      const confirmar = within(dialogo).getByRole('button', { name: 'Confirmar pausa' })
-      fireEvent.change(within(dialogo).getByLabelText('Cantidad de Caro'), { target: { value: '30' } })
-      expect(confirmar).toBeDisabled()
-      fireEvent.click(within(dialogo).getByRole('checkbox', { name: 'Pausar sin declarar cantidad' }))
-      expect(within(dialogo).queryByLabelText('Cantidad de Ana')).not.toBeInTheDocument()
-      expect(within(dialogo).getByText('Ana, Bea')).toBeInTheDocument()
-      expect(confirmar).toBeEnabled()
-      await act(async () => {
-        fireEvent.click(confirmar)
-      })
-      expect(m.pausaGeneral).toHaveBeenCalledWith([{ entidad: 'envasado', id: 'v1', empleadoId: 'e3', cantidad: 30, unidad: 'u' }], ['r1'])
+      expect(within(dialogo).queryByRole('textbox')).toBeNull()
+      expect(within(dialogo).queryByRole('checkbox')).toBeNull()
+      expect(within(dialogo).getByText('103 u cerradas')).toBeInTheDocument()
+      expect(within(dialogo).getByText('sin cargar nada desde las 09:00')).toBeInTheDocument()
+      expect(within(dialogo).getByText('40 u en pallet abierto')).toBeInTheDocument()
+      await act(async () => void fireEvent.click(within(dialogo).getByRole('button', { name: 'Confirmar pausa' })))
+      const cero = (entidad: string, id: string, empleadoId: string) => ({ entidad, id, empleadoId, cantidad: 0, unidad: 'u' })
+      expect(m.pausaGeneral.mock.calls).toEqual([[[cero('envasado', 'v1', 'e3'), cero('fraccionado', 'r1', 'e1'), cero('fraccionado', 'r1', 'e2')]]])
     })
 
-    it('en una orden ya pausada no pide cantidad a quien ya declaró al pausar (073)', async () => {
+    it('si no se puede leer lo cargado, lo dice, nombra a las operarias y se puede pausar igual (078)', async () => {
+      m.flujo = [fila({ entidad: 'envasado', id: 'v1', estado: 'activo', operarias: [op('e3', 'Caro')] })]
+      m.resumen.mockRejectedValue(new Error('sin red'))
+      await montar(null)
+      await abrir('Pausa General')
+      expect(screen.getByText('No se pudo leer lo cargado.')).toBeInTheDocument()
+      expect(screen.getByText('Caro')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Confirmar pausa' })).toBeEnabled()
+    })
+
+    it('en una orden ya pausada no manda cantidad de quien ya declaró al pausar (073)', async () => {
       m.flujo = [
         fila({
           entidad: 'envasado',
@@ -328,30 +356,16 @@ describe('BotonPausaGeneral', () => {
       await montar(null)
       await abrir('Pausa General')
       const dialogo = screen.getByRole('dialog', { name: 'Pausa General' })
-      expect(within(dialogo).queryByLabelText('Cantidad de Bea')).not.toBeInTheDocument()
-      expect(within(dialogo).queryByLabelText('Cantidad de Dora')).not.toBeInTheDocument()
-      expect(within(dialogo).getByText('Bea: ya declaró al pausar')).toBeInTheDocument()
-      expect(within(dialogo).getByText('Dora: ya declaró al pausar')).toBeInTheDocument()
-      const confirmar = within(dialogo).getByRole('button', { name: 'Confirmar pausa' })
-      expect(confirmar).toBeDisabled()
-      fireEvent.change(within(dialogo).getByLabelText('Cantidad de Caro'), { target: { value: '12' } })
-      expect(confirmar).toBeEnabled()
+      // todas aparecen en el resumen, también las que ya declararon
+      expect(m.resumen).toHaveBeenCalledWith([
+        expect.objectContaining({ id: 'v1', enCurso: false, operarias: [expect.objectContaining({ nombre: 'Bea' }), expect.objectContaining({ nombre: 'Caro' })] }),
+        expect.objectContaining({ id: 'v2', operarias: [expect.objectContaining({ nombre: 'Dora' })] }),
+      ])
+      expect(within(dialogo).getByText('Dora')).toBeInTheDocument()
       await act(async () => {
-        fireEvent.click(confirmar)
+        fireEvent.click(within(dialogo).getByRole('button', { name: 'Confirmar pausa' }))
       })
-      expect(m.pausaGeneral).toHaveBeenCalledWith([{ entidad: 'envasado', id: 'v1', empleadoId: 'e3', cantidad: 12, unidad: 'u' }])
-    })
-
-    it('destildar vuelve a pedir las cantidades del fraccionado (069)', async () => {
-      m.flujo = [fila({ entidad: 'fraccionado', id: 'r1', estado: 'activo', producto: 'Soda', operarias: [op('e1', 'Ana')] })]
-      await montar(null)
-      await abrir('Pausa General')
-      const dialogo = screen.getByRole('dialog', { name: 'Pausa General' })
-      const tilde = within(dialogo).getByRole('checkbox', { name: 'Pausar sin declarar cantidad' })
-      fireEvent.click(tilde)
-      fireEvent.click(tilde)
-      expect(within(dialogo).getByLabelText('Cantidad de Ana')).toBeInTheDocument()
-      expect(within(dialogo).getByRole('button', { name: 'Confirmar pausa' })).toBeDisabled()
+      expect(m.pausaGeneral).toHaveBeenCalledWith([{ entidad: 'envasado', id: 'v1', empleadoId: 'e3', cantidad: 0, unidad: 'u' }])
     })
 
     it('un fraccionado sin producto se nombra por su descripción', async () => {
@@ -362,7 +376,7 @@ describe('BotonPausaGeneral', () => {
       await abrir('Pausa General')
       expect(screen.getByText('Pulidor pote')).toBeInTheDocument()
       expect(screen.queryByText('Sin producto')).not.toBeInTheDocument()
-      expect(screen.getByLabelText('Cantidad de Ana')).toBeInTheDocument()
+      expect(screen.getByText('Ana')).toBeInTheDocument()
     })
 
     it('muestra el error del servidor', async () => {
@@ -553,7 +567,8 @@ describe('BotonPausaGeneral · tarjetas que llevan a la orden', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('con cantidades cargadas pregunta antes de irse', async () => {
+  it('DEMO: con cantidades cargadas pregunta antes de irse', async () => {
+    m.demo = true
     m.flujo = [fila({ entidad: 'envasado', id: 'v1', estado: 'activo', producto: 'Jabón', operarias: [op('e1', 'Ana')] })]
     const onIr = vi.fn()
     await act(async () => {
@@ -576,29 +591,28 @@ describe('BotonPausaGeneral · tarjetas que llevan a la orden', () => {
   })
 })
 
-describe('BotonPausaGeneral · ayudas para cargar solo lo suelto (075)', () => {
+describe('BotonPausaGeneral · ayuda para no repetir el total (075)', () => {
   beforeEach(() => {
     m.flujo = []
     m.etiquetados = []
     m.ultimasPausas = new Map()
-    m.yaDeclarado = new Map()
     m.pausaGeneral.mockReset().mockResolvedValue({ ok: true, pausaId: 'p1' })
   })
 
-  it('cada operaria muestra desde qué hora cuenta, lo ya declarado y lo que fue a pallets; avisa si se repite', async () => {
-    m.flujo = [fila({ entidad: 'envasado', id: 'v1', estado: 'activo', producto: 'Jabón', operarias: [{ empleado_id: 'e1', nombre: 'Ana', desde: '2026-11-16T14:40:00Z' }] })]
-    m.yaDeclarado = new Map([['envasado:v1', { previo: { e1: 206 }, enPallets: { e1: 206 } }]])
+  it('etiquetado: muestra desde qué hora cuenta y lo ya declarado; avisa si se repite', async () => {
+    m.etiquetados = [{ id: 'q1', estado: 'activo', producto: 'Jabón', etiqueta: 'Frente', color: null, operarias: [{ empleado_id: 'e1', nombre: 'Ana', desde: '2026-11-16T14:40:00Z' }] }]
+    m.resumen.mockResolvedValue(new Map([['etiquetado:q1', [{ empleado_id: 'e1', nombre: 'Ana', cerradas: 0, abiertas: 0, sinPallet: 206, sinCargarDesde: null }]]]))
     await montar(null)
     await abrir('Pausa General')
-    expect(screen.getByText('desde las 11:40 · ya declaró 206 u · 206 u en pallets')).toBeInTheDocument()
-    expect(screen.getByText(/cargá\s+solo lo suelto/)).toBeInTheDocument()
+    expect(screen.getByText('desde las 11:40 · ya declaró 206 u')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Cantidad de Ana'), { target: { value: '206' } })
-    expect(screen.getByRole('status')).toHaveTextContent('Es lo mismo que ya declaró Ana. Poné solo lo suelto desde las 11:40.')
+    expect(screen.getByRole('status')).toHaveTextContent('Es lo mismo que ya declaró Ana. Poné solo lo hecho desde las 11:40.')
     fireEvent.change(screen.getByLabelText('Cantidad de Ana'), { target: { value: '14' } })
     expect(screen.queryByText(/Es lo mismo que ya declaró/)).not.toBeInTheDocument()
   })
 
-  it('sin pallets ni declarado previo muestra solo la hora', async () => {
+  it('DEMO: sin pallets ni declarado previo muestra solo la hora', async () => {
+    m.demo = true
     m.flujo = [fila({ entidad: 'envasado', id: 'v1', estado: 'activo', producto: 'Jabón', operarias: [{ empleado_id: 'e1', nombre: 'Ana', desde: '2026-11-16T14:40:00Z' }] })]
     await montar(null)
     await abrir('Pausa General')

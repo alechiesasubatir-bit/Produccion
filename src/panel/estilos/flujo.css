@@ -958,7 +958,86 @@
   font-size: 13px;
 }
 
-/* ---------- pallets disponibles (039) ---------- */
+/* ---------- pallets cerrados y abiertos (039, 078) ---------- */
+
+.pallets-total {
+  margin-left: 10px;
+  color: var(--tinta-2);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pallets-cuadros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.pallets-botones {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* se tocan con el dedo en la tablet */
+.pallets-botones .boton-mini,
+.resumen-botones .boton {
+  min-height: 44px;
+  padding-inline: 16px;
+}
+
+.resumen-carga {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.resumen-carga li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--linea);
+}
+
+.resumen-carga .sin-cargar span {
+  color: var(--senal);
+  font-weight: 600;
+}
+
+.pallets-queda {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.pallets-y-ahora {
+  padding: 12px;
+  border: 2px solid var(--tinta);
+  border-radius: var(--radio);
+}
+
+.pallets-y-ahora p {
+  margin: 0 0 10px;
+}
+
+.pallets-lista .es-abierto .pallets-dato {
+  color: var(--senal);
+}
+
+.pallets-aportes {
+  flex-basis: 100%;
+  order: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pallets-aporte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9em;
+}
 
 .pallets-declarar {
   display: flex;

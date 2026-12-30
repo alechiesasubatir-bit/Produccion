@@ -41,6 +41,7 @@ vi.mock('./TablaMp', () => ({ TablaMp: () => <p>tabla mp</p> }))
 vi.mock('./ControlesOrden', () => ({ ControlesOrden: () => <p>controles</p> }))
 vi.mock('./datosTanque', () => ({
   cargarParticipaciones: () => Promise.resolve([]),
+  cargarDeclarado: () => Promise.resolve({}),
   cargarOperariasLegacy: () => Promise.resolve([]),
   cargarMpPorOperaria: () => Promise.resolve(new Map()),
   cargarCantidadOrden: () => Promise.resolve(null),
@@ -227,9 +228,8 @@ describe('PanelApp en modo encargada', () => {
     await elegirMarta()
     const detalle = await abrir(/^Detalle de /)
     await act(async () => fireEvent.click(within(detalle).getByRole('button', { name: /Pausar/ })))
-    const c = screen.getByRole('dialog', { name: /Antes de pausar/ })
-    fireEvent.change(within(c).getByRole('textbox'), { target: { value: '9' } })
-    await act(async () => fireEvent.click(within(c).getByRole('button', { name: 'Confirmar' })))
+    const c = screen.getByRole('dialog', { name: '¿Pausar la orden?' })
+    await act(async () => fireEvent.click(within(c).getByRole('button', { name: 'Pausar' })))
     expect(m.accionPorOperaria).toHaveBeenCalledWith(expect.objectContaining({ accion: 'pausar', empleadoId: 'E2', registra: 'E1' }))
     expect(screen.getByRole('heading', { name: '¿Quién sos?' })).toBeInTheDocument()
   })

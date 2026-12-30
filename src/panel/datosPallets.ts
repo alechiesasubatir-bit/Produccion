@@ -1,4 +1,5 @@
 import type { Database } from '../lib/database.types'
+import type { PalletAbierto } from '../domain/palletAbierto'
 import type { TramoNombre } from '../domain/quienesPallet'
 import { db, fetchAll } from '../lib/supabase'
 
@@ -9,6 +10,25 @@ export async function palletsDe(entidad: 'envasado' | 'fraccionado', id: string)
   const { data, error } = await db.from('pallets').select('*').eq('entidad', entidad).eq('entidad_id', id).order('numero')
   if (error) throw error
   return (data ?? []) as Pallet[]
+}
+
+/** Pallets abiertos de esas órdenes con lo que agregó cada una (078). Trae también los ya cerrados: `pallet_id`. */
+export async function abiertosDe(entidad: 'envasado' | 'fraccionado', ids: string[]): Promise<PalletAbierto[]> {
+  if (ids.length === 0) return []
+  const abiertos = await db.from('pallets_abiertos').select('id, entidad_id, abierto_at, pallet_id').eq('entidad', entidad).in('entidad_id', ids).order('abierto_at')
+  if (abiertos.error) throw abiertos.error
+  const filas = abiertos.data ?? []
+  if (filas.length === 0) return []
+  const aportes = await db
+    .from('pallet_aportes')
+    .select('id, pallet_abierto_id, empleado_id, unidades, creado_at')
+    .in('pallet_abierto_id', filas.map((f) => f.id))
+    .order('creado_at')
+  if (aportes.error) throw aportes.error
+  return filas.map((f) => ({
+    ...f,
+    aportes: (aportes.data ?? []).filter((a) => a.pallet_abierto_id === f.id).map(({ pallet_abierto_id: _, ...a }) => a),
+  }))
 }
 
 export const palletsPendientes = (): Promise<Pallet[]> =>

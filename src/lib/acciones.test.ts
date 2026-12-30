@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { accionPanel, borrarSobranteMerma, declararMacrosoft, editarSobranteMerma, guardarArticulo, guardarConsumibles, registrarSobranteMerma, agregarMp, declararPallet, editarPallet, borrarPallet, retirarPallet, borrarEnvasadosExcedidos, enviarParametros, quitarMp, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden, asignarEnEspera, quitarAsignacion } from './acciones'
+import { borrarAporte, cargarAporte, cerrarPalletAbierto, editarAporte, accionPanel, borrarSobranteMerma, declararMacrosoft, editarSobranteMerma, guardarArticulo, guardarConsumibles, registrarSobranteMerma, agregarMp, declararPallet, editarPallet, borrarPallet, retirarPallet, borrarEnvasadosExcedidos, enviarParametros, quitarMp, accionPorOperaria, arranqueGeneral, corregirCantidad, ejecutarAccion, guardarMp, pausaGeneral, registrarControl, setVencimientoOrden, asignarEnEspera, quitarAsignacion } from './acciones'
 
 const rpc = vi.fn()
 vi.mock('./supabase', () => ({ db: { rpc: (...args: unknown[]) => rpc(...args) } }))
@@ -349,23 +349,13 @@ describe('materias primas a mano (038)', () => {
   })
 })
 
-describe('pausa general: fraccionados sin cantidad (069)', () => {
-  it('manda p_sin_cantidad solo si hay alguno', async () => {
-    rpc.mockResolvedValue({ data: { ok: true, pausa_id: 'P1' }, error: null })
-    await pausaGeneral([])
-    expect(rpc).toHaveBeenLastCalledWith('pausa_general', { p_cantidades: [] })
-    await pausaGeneral([], ['R1'])
-    expect(rpc).toHaveBeenLastCalledWith('pausa_general', { p_cantidades: [], p_sin_cantidad: ['R1'] })
-  })
-})
-
 describe('pallets (039)', () => {
   it('declarar, retirar y editar llaman a sus RPC (registra solo si hay)', async () => {
-    rpc.mockResolvedValue({ data: { ok: true, id: 'P1', numero: 2, suma: 240, cantidad_orden: 200, declarado_at: '2026-12-09T13:05:00Z' }, error: null })
-    expect(await declararPallet({ entidad: 'envasado', id: 'V1', unidades: 120, registra: 'E4' })).toEqual({
-      ok: true, id: 'P1', numero: 2, suma: 240, cantidadOrden: 200, declaradoAt: '2026-12-09T13:05:00Z',
+    rpc.mockResolvedValue({ data: { ok: true, id: 'P1', numero: 2, unidades: 120, empleado_id: 'E2', suma: 240, cantidad_orden: 200, declarado_at: '2026-12-09T13:05:00Z' }, error: null })
+    expect(await declararPallet({ pallet: 'P1', entidad: 'envasado', id: 'V1', unidades: 120, registra: 'E4' })).toEqual({
+      ok: true, id: 'P1', numero: 2, unidades: 120, empleado: 'E2', suma: 240, cantidadOrden: 200, declaradoAt: '2026-12-09T13:05:00Z',
     })
-    expect(rpc).toHaveBeenLastCalledWith('declarar_pallet', { p_entidad: 'envasado', p_id: 'V1', p_unidades: 120, p_registra: 'E4' })
+    expect(rpc).toHaveBeenLastCalledWith('declarar_pallet', { p_pallet: 'P1', p_entidad: 'envasado', p_id: 'V1', p_unidades: 120, p_registra: 'E4' })
     rpc.mockResolvedValue({ data: { ok: true }, error: null })
     await retirarPallet({ id: 'P1' })
     expect(rpc).toHaveBeenLastCalledWith('retirar_pallet', { p_id: 'P1' })
@@ -380,6 +370,25 @@ describe('pallets (039)', () => {
   })
 })
 
+
+describe('pallet abierto (078)', () => {
+  it('cargar, cerrar, editar y borrar con los p_* exactos', async () => {
+    rpc.mockResolvedValue({ data: { ok: true, id: 'a1', abierto: 'AB1', empleado_id: 'E2', unidades: 28, total: 103 }, error: null })
+    const p = { id: 'a1', abierto: 'AB1', entidad: 'envasado' as const, ordenId: 'V1', unidades: 28 }
+    expect(await cargarAporte(p)).toEqual({ ok: true, total: 103, unidades: 28, empleado: 'E2' })
+    const args = { p_id: 'a1', p_abierto: 'AB1', p_entidad: 'envasado', p_entidad_id: 'V1', p_unidades: 28 }
+    expect(rpc).toHaveBeenLastCalledWith('cargar_aporte', args)
+    await cargarAporte({ ...p, empleado: 'E2', registra: 'E4' })
+    expect(rpc).toHaveBeenLastCalledWith('cargar_aporte', { ...args, p_empleado: 'E2', p_registra: 'E4' })
+    rpc.mockResolvedValue({ data: { ok: true, id: 'P1', numero: 2, unidades: 103 }, error: null })
+    expect(await cerrarPalletAbierto({ id: 'AB1', registra: 'E4' })).toEqual({ ok: true, id: 'P1', numero: 2, unidades: 103 })
+    expect(rpc).toHaveBeenLastCalledWith('cerrar_pallet_abierto', { p_id: 'AB1', p_registra: 'E4' })
+    await editarAporte({ id: 'a1', unidades: 30 })
+    expect(rpc).toHaveBeenLastCalledWith('editar_aporte', { p_id: 'a1', p_unidades: 30 })
+    await borrarAporte({ id: 'a1' })
+    expect(rpc).toHaveBeenLastCalledWith('borrar_aporte', { p_id: 'a1' })
+  })
+})
 
 describe('sobrante y merma (042)', () => {
   it('registrar, editar y borrar con los p_* exactos', async () => {

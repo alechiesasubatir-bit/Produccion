@@ -6,9 +6,12 @@ import { tituloTarea } from '../domain/tareas'
 import { ModoPanelProvider } from './modo'
 import { TarjetaLote } from './TarjetaLote'
 
-const m = vi.hoisted(() => ({ ejecutar: vi.fn() }))
+const m = vi.hoisted(() => ({ ejecutar: vi.fn(), falta: [] as (() => void)[] }))
 vi.mock('./GestionOperarias', () => ({
-  useGestionOperarias: () => ({ ejecutar: m.ejecutar, aviso: null, abierto: false, dialogos: null }),
+  useGestionOperarias: (p: { onFaltaCargar: () => void }) => {
+    m.falta.push(p.onFaltaCargar)
+    return { ejecutar: m.ejecutar, aviso: null, abierto: false, dialogos: null }
+  },
 }))
 vi.mock('./DetalleFlujo', () => ({
   DetalleFlujo: (p: { fila: FilaFlujo; onCerrar: () => void }) => (
@@ -71,6 +74,14 @@ describe('TarjetaLote', () => {
     const e = (id: string, hecho: number, cantidad: number, estado = 'activo') => ({ id, estado, hecho, cantidad }) as never
     armar([env({}), env({})], { etiquetados: [e('a', 10, 50), e('b', 5, 20), e('c', 99, 99, 'cancelado')] })
     expect(screen.getByText('Etiquetado 15 / 70')).toBeInTheDocument()
+  })
+
+  it('«Falta cargar algo» desde el lote abre la orden, donde están los pallets (078)', async () => {
+    m.falta = []
+    armar([env({ estado: 'activo' }), env({})])
+    await abrir()
+    act(() => m.falta.at(-1)!())
+    expect(screen.getByRole('dialog', { name: /^Detalle de Limpiador Pino/ })).toBeInTheDocument()
   })
 
   it('sin etiquetados no muestra la línea', () => {

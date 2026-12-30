@@ -18,6 +18,8 @@ export function SobranteAlFinalizar({
   registra,
   onNoAutorizado,
   diferencia,
+  carga = null,
+  onFaltaCargar,
   onFin,
 }: {
   entidad: 'envasado' | 'fraccionado'
@@ -26,6 +28,10 @@ export function SobranteAlFinalizar({
   registra?: string
   onNoAutorizado?: () => void
   diferencia: Diferencia
+  /** «Hay 360 de 400: faltan 40.», si se sabe. */
+  carga?: string | null
+  /** Lleva a los cuadros de Pallets: la diferencia puede ser algo sin cargar (078). */
+  onFaltaCargar?: () => void
   onFin: (guardado: boolean) => void
 }) {
   const [tipo, setTipo] = useState<TipoSM | null>(null)
@@ -72,6 +78,7 @@ export function SobranteAlFinalizar({
     <div className="sobrante-pregunta" role="dialog" aria-label="Falta declarar la diferencia">
       <h2 className="declarar-titulo">Falta declarar la diferencia</h2>
       {titulo && <p className="apagado">{titulo}</p>}
+      {carga && <p>{carga}</p>}
       <p className="aviso-panel" role="alert">
         {error ?? textoDiferencia(diferencia)}
       </p>
@@ -79,6 +86,11 @@ export function SobranteAlFinalizar({
         <button type="button" className="boton-mini" onClick={() => onFin(false)}>
           Cancelar
         </button>
+        {onFaltaCargar && (
+          <button type="button" className="boton-mini" onClick={onFaltaCargar}>
+            Falta cargar algo
+          </button>
+        )}
         <button type="button" className="boton-mini principal" disabled={cargando} onClick={() => void abrir(diferencia.tipo)}>
           {diferencia.tipo === 'sobrante' ? 'Cargar sobrante' : 'Cargar merma'}
         </button>

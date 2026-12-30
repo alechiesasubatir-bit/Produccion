@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { datosEtiqueta } from '../../domain/etiquetaPallet'
+import type { PalletAbierto } from '../../domain/palletAbierto'
 import type { TramoNombre } from '../../domain/quienesPallet'
-import { palletsDe, tramosDe, type Pallet } from '../datosPallets'
+import { abiertosDe, palletsDe, tramosDe, type Pallet } from '../datosPallets'
 import { mensajeError } from '../../lib/errores'
 import { AccionesPallet } from '../AccionesPallet'
+import { AportesPallet } from '../AportesPallet'
 import { DuenaPallet } from '../DuenaPallet'
 import { guardarEtiquetaPallet } from '../etiquetaPallet'
 
@@ -26,6 +28,8 @@ export function PalletsFicha({
   }
 }) {
   const [pallets, setPallets] = useState<Pallet[]>([])
+  // los que se armaron de a poco: de quién es cada parte (078)
+  const [abiertos, setAbiertos] = useState<PalletAbierto[]>([])
   const [tramos, setTramos] = useState<TramoNombre[]>([])
   const [error, setError] = useState<string | null>(null)
   const [vuelta, setVuelta] = useState(0)
@@ -36,6 +40,10 @@ export function PalletsFicha({
       (p) => vivo && setPallets(p),
       () => vivo && setPallets([]),
     )
+    abiertosDe(orden.entidad, [orden.id]).then(
+      (a) => vivo && setAbiertos(a),
+      (e: unknown) => vivo && setError(mensajeError(e).texto),
+    )
     tramosDe(orden.entidad, orden.id).then(
       (t) => vivo && setTramos(t),
       () => vivo && setTramos([]),
@@ -44,6 +52,7 @@ export function PalletsFicha({
       vivo = false
     }
   }, [orden.entidad, orden.id, vuelta])
+  const nombres = new Map(tramos.map((t) => [t.empleado_id, t.nombre]))
   if (pallets.length === 0)
     return error ? (
       <p className="aviso-panel" role="alert">
@@ -59,7 +68,7 @@ export function PalletsFicha({
         </p>
       )}
       <p className="apagado pallets-nota">
-        Cada pallet suma a lo hecho por su operaria: al pausar o finalizar, ella declara solo lo suelto.
+        Cada pallet suma a lo hecho por su operaria. Si lo armaron entre varias, a cada una lo que agregó.
       </p>
       <table className="ficha-tabla">
         <thead>
@@ -74,17 +83,23 @@ export function PalletsFicha({
           </tr>
         </thead>
         <tbody>
-          {pallets.map((p) => (
+          {pallets.map((p) => {
+            const de = abiertos.find((a) => a.pallet_id === p.id)
+            return (
             <tr key={p.id}>
               <td className="ficha-num">{p.numero}</td>
               <td className="ficha-num">{p.unidades.toLocaleString('es-UY')}</td>
               <td>{fechaHora(p.declarado_at)}</td>
               <td>
-                <DuenaPallet pallet={p} tramos={tramos} habilitado onCambio={recargar} onError={setError} />
+                {de ? (
+                  <AportesPallet pallet={de} nombres={nombres} habilitado onCambio={recargar} onError={setError} />
+                ) : (
+                  <DuenaPallet pallet={p} tramos={tramos} habilitado onCambio={recargar} onError={setError} />
+                )}
               </td>
               <td>
                 <span className="pallets-acciones">
-                  <AccionesPallet pallet={p} habilitado onCambio={recargar} onError={setError} />
+                  <AccionesPallet pallet={p} deAportes={!!de} habilitado onCambio={recargar} onError={setError} />
                   <button
                     type="button"
                     className="boton-mini"
@@ -100,7 +115,8 @@ export function PalletsFicha({
                 </span>
               </td>
             </tr>
-          ))}
+            )
+          })}
         </tbody>
       </table>
     </section>

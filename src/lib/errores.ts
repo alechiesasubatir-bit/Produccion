@@ -39,6 +39,7 @@ export type CodigoError =
   | 'SIN_CAMBIOS'
   | 'GRANEL_DISTINTO'
   | 'PALLET_SIN_OPERARIA'
+  | 'PALLET_CERRADO'
   | 'NO_EDITABLE'
   | 'TANQUE_EN_USO'
   | 'DIFERENCIA_SIN_DECLARAR'
@@ -100,6 +101,7 @@ const TEXTOS: Record<CodigoError, (detalle: string | null) => string> = {
   COLA_CAMBIO: () => 'La cola cambió mientras la ordenabas: ya está actualizada, probá de nuevo.',
   GRANEL_DISTINTO: () => 'Ese tanque tiene otro granel.',
   PALLET_SIN_OPERARIA: () => 'Elegí de qué operaria es el pallet (tiene que haber pasado por la orden).',
+  PALLET_CERRADO: () => 'Ese pallet ya se cerró.',
   NO_EDITABLE: () => 'Este envasado ya terminó: no se puede modificar.',
   // detalle de accion() (045): {"tipo": "sobrante", "litros": 330, "unidad": "L"}
   DIFERENCIA_SIN_DECLARAR: (d) => {

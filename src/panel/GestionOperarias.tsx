@@ -11,9 +11,11 @@ import { AsignarOperarias } from './AsignarOperarias'
 import { asignar, unirNombres, type Candidata } from './asignar'
 import { cargarCandidatas } from './datosFlujo'
 import { cargarDeclarado } from './datosTanque'
-import { palletsDe } from './datosPallets'
+import { abiertosDe, palletsDe, tramosDe } from './datosPallets'
+import { resumenOperarias, type ResumenOperaria } from '../domain/palletAbierto'
 import { enPalletsPorOperaria } from '../domain/quienesPallet'
 import { Modal } from './Modal'
+import { ResumenCarga } from './ResumenCarga'
 import { SobranteAlFinalizar } from './SobranteAlFinalizar'
 import { useModoPanel } from './modo'
 import '../planta/planta.css'
@@ -25,6 +27,8 @@ export type OrdenEnvasable = {
   producto_tipo: FilaFlujo['producto_tipo']
   /** Producto y lote, para la pregunta de sobrante o merma al finalizar (042). */
   titulo?: string
+  /** Envasado y fraccionado: unidades pedidas, para decir cuántas faltan al finalizar. */
+  cantidad?: number | null
   /** Etiquetado: lo pedido y lo ya declarado, para avisar (sin bloquear) si al terminar no coincide. */
   esperado?: { cantidad: number; hecho: number }
 }
@@ -38,6 +42,8 @@ const avisoEsperado = (e: { cantidad: number; hecho: number }) => (declarado: nu
 
 export type AccionOperarias = 'asignar' | 'sumar' | 'sacar' | 'pausar' | 'reanudar' | 'finalizar' | 'cambiarEspera' | 'quitarEspera'
 
+type Que = 'sacar' | 'finalizar' | 'pausar'
+
 type Paso =
   | {
       tipo: 'elegir'
@@ -48,11 +54,24 @@ type Paso =
       /** Las ocupadas se pueden elegir y la orden queda en espera de ellas. */
       ocupadas?: boolean
     }
-  | { tipo: 'cantidad'; que: 'sacar' | 'finalizar' | 'pausar'; personas: OperariaEnOrden[] }
+  // etiquetado (y la DEMO, que no tiene pallets): cuánto hizo cada una
+  | { tipo: 'cantidad'; que: Que; personas: OperariaEnOrden[] }
+  // envasado y fraccionado (078): lo ya cargado en los pallets, solo para mirar
+  | { tipo: 'resumen'; que: Que; personas: OperariaEnOrden[]; desdePallet: boolean; filas: ResumenOperaria[] | null; hayAbiertos?: boolean; error: string | null }
+  // el pallet se guardó pero la acción no salió: se reintenta solo la acción
+  | { tipo: 'fallo'; que: 'pausar' | 'finalizar'; texto: string }
   // (045) lo declarado no coincide con el PDF: falta cargar la diferencia antes de finalizar
-  | { tipo: 'diferencia'; dif: Diferencia; empleadoId: string; cantidades: Cantidad[] }
+  | { tipo: 'diferencia'; dif: Diferencia; empleadoId: string; cantidades: Cantidad[]; carga: string | null }
   // etiquetado: al finalizar no llega a la cantidad: ¿sacar solo a las operarias (queda en pausa) o cerrarlo?
   | { tipo: 'faltan'; personas: OperariaEnOrden[]; cantidades: Cantidad[]; total: number; cantidad: number }
+
+const PREGUNTA = {
+  pausar: () => ({ titulo: '¿Pausar la orden?', boton: 'Pausar' }),
+  finalizar: () => ({ titulo: '¿Finalizar la orden?', boton: 'Finalizar' }),
+  sacar: (p: OperariaEnOrden[]) => ({ titulo: `¿Sacar a ${p[0]?.nombre ?? 'la operaria'}?`, boton: 'Sacar' }),
+}
+// Las unidades están en los pallets: al cerrar el tramo cada una declara 0 (sin motivo, 077).
+const sinUnidades = (personas: OperariaEnOrden[]): Cantidad[] => personas.map((o) => ({ empleadoId: o.empleado_id, cantidad: 0, unidad: 'u' }))
 
 const TITULO = { asignar: 'Asignar operarias', sumar: 'Sumar operaria', sacar: 'Sacar operaria', reanudar: '¿Quién reanuda?', iniciar: 'Iniciar con las asignadas', cambiar: 'Cambiar asignación' }
 
@@ -68,6 +87,7 @@ export function useGestionOperarias({
   asignadas = [],
   permitirEspera = true,
   pausarSinNadie,
+  onFaltaCargar,
 }: {
   orden: OrdenEnvasable
   activas: OperariaEnOrden[] | (() => Promise<OperariaEnOrden[]>)
@@ -80,7 +100,9 @@ export function useGestionOperarias({
   permitirEspera?: boolean
   /** Pausar un envasado/fraccionado sin nadie trabajando: no hay qué declarar, el administrador lo pausa por el panel. */
   pausarSinNadie?: () => void
-}): { ejecutar: (a: AccionOperarias) => Promise<void>; sumarA: (empleadoId: string) => Promise<void>; aviso: string | null; abierto: boolean; dialogos: ReactNode } {
+  /** «Falta cargar algo»: lleva a los cuadros de Pallets de la orden. */
+  onFaltaCargar?: () => void
+}): { ejecutar: (a: AccionOperarias, op?: { desdePallet?: boolean }) => Promise<void>; sumarA: (empleadoId: string) => Promise<void>; aviso: string | null; abierto: boolean; dialogos: ReactNode } {
   const modo = useModoPanel()
   const registra = modo.modo === 'encargada' ? modo.encargada.empleado_id : undefined
   const [paso, setPaso] = useState<Paso | null>(null)
@@ -99,6 +121,42 @@ export function useGestionOperarias({
     if (orden.entidad === 'envasado' || orden.entidad === 'fraccionado')
       palletsDe(orden.entidad, orden.id).then((ps) => setEnPallets(enPalletsPorOperaria(ps)), () => {})
   }
+
+  const conPallets = orden.entidad !== 'etiquetado' && !modoDemo
+
+  // Pausar, finalizar o sacar. Con pallets no se piden cantidades (078): se muestra lo cargado y se confirma;
+  // viniendo de cargar un pallet y con una sola trabajando, va directo.
+  const pedir = async (que: Que, personas: OperariaEnOrden[], desdePallet = false) => {
+    if (!conPallets || orden.entidad === 'etiquetado') return pedirCantidad(que, personas)
+    if (desdePallet && personas.length === 1) return hacer(que, personas, true)
+    const inicial: Paso = { tipo: 'resumen', que, personas, desdePallet, filas: null, error: null }
+    setPaso(inicial)
+    const mostrar = (x: { filas: ResumenOperaria[]; hayAbiertos: boolean } | { error: string }) => setPaso((p) => (p === inicial ? { ...inicial, ...x } : p))
+    try {
+      const [pallets, abiertos, declarado, tramos] = await Promise.all([
+        palletsDe(orden.entidad, orden.id),
+        abiertosDe(orden.entidad, [orden.id]),
+        cargarDeclarado(orden.entidad, orden.id),
+        tramosDe(orden.entidad, orden.id),
+      ])
+      // el tramo abierto de la base: el de la lista puede ser de antes del último pallet
+      const operarias = personas.map((o) => ({ ...o, desde: tramos.find((t) => t.empleado_id === o.empleado_id && t.hasta === null)?.desde ?? o.desde }))
+      mostrar({ filas: resumenOperarias({ operarias, pallets, abiertos, declarado, ahora: Date.now(), enCurso: orden.estado === 'activo' }), hayAbiertos: abiertos.some((a) => a.pallet_id === null) })
+    } catch {
+      mostrar({ error: 'No se pudo leer lo cargado.' })
+    }
+  }
+
+  const hacer = async (que: Que, personas: OperariaEnOrden[], desdePallet: boolean) => {
+    setPaso(null)
+    const cantidades = sinUnidades(personas)
+    if (que === 'finalizar') return finalizarCon(personas[0].empleado_id, cantidades, desdePallet)
+    const r = await llamar(que === 'pausar' ? 'pausar' : 'salir', personas[0].empleado_id, cantidades)
+    if (!r.ok && desdePallet && que === 'pausar' && r.codigo !== 'NO_AUTORIZADO') return setPaso({ tipo: 'fallo', que, texto: r.texto })
+    terminar(r)
+  }
+
+  const faltaCargar = onFaltaCargar && (() => (setPaso(null), onFaltaCargar()))
 
   const leerActivas = async () => (typeof activas === 'function' ? activas() : activas)
 
@@ -119,15 +177,15 @@ export function useGestionOperarias({
       ...(cantidades && { cantidades }),
     })
 
-  const ejecutar = async (a: AccionOperarias) => {
+  const ejecutar = async (a: AccionOperarias, { desdePallet = false }: { desdePallet?: boolean } = {}) => {
     setAviso(null)
     try {
       const quienes = await leerActivas()
       if (a === 'pausar') {
         if (quienes.length === 0 && orden.entidad !== 'etiquetado' && pausarSinNadie) return pausarSinNadie()
         if (quienes.length === 0) return setAviso('No hay operarias trabajando en esta orden.')
-        // envasado/fraccionado: cada una declara lo hecho antes de pausar (072); el etiquetado no
-        if (orden.entidad !== 'etiquetado') return pedirCantidad('pausar', quienes)
+        // el etiquetado pausa sin declarar
+        if (orden.entidad !== 'etiquetado') return void pedir('pausar', quienes, desdePallet)
         return terminar(await llamar('pausar', quienes[0].empleado_id))
       }
       if (a === 'finalizar') {
@@ -135,7 +193,7 @@ export function useGestionOperarias({
         if (quienes.length === 0 && modo.modo === 'encargada') return setAviso('Asigná operarias primero.')
         if (quienes.length === 0 && sinOperarias) return sinOperarias()
         if (quienes.length === 0) return setAviso('No hay operarias trabajando en esta orden.')
-        return pedirCantidad('finalizar', quienes)
+        return void pedir('finalizar', quienes, desdePallet)
       }
       if (a === 'sacar') {
         const candidatas = quienes.map((o) => ({ empleado_id: o.empleado_id, nombre: o.nombre, ocupadaEn: null, asignadaEn: null }))
@@ -176,7 +234,10 @@ export function useGestionOperarias({
     if (p.que === 'sacar') {
       try {
         const quienes = await leerActivas()
-        return pedirCantidad('sacar', quienes.filter((o) => o.empleado_id === ids[0]))
+        const sale = quienes.filter((o) => o.empleado_id === ids[0])
+        // salió o la sacaron desde otra tablet mientras se elegía
+        if (sale.length === 0) return terminar({ ok: false, texto: 'Esa operaria ya no está trabajando en la orden.' })
+        return void pedir('sacar', sale)
       } catch (e) {
         return setAviso(mensajeError(e).texto)
       }
@@ -205,11 +266,26 @@ export function useGestionOperarias({
     terminar(await asignar(orden, [empleadoId], nombres, registra))
   }
 
+  // «Hay 360 de 400: faltan 40»
+  const cuantoHay = async (): Promise<string | null> => {
+    if (!conPallets || orden.entidad === 'etiquetado' || !orden.cantidad) return null
+    try {
+      const hay = Object.values(await cargarDeclarado(orden.entidad, orden.id)).reduce((a, n) => a + n, 0)
+      if (hay === orden.cantidad) return null
+      const n = (x: number) => x.toLocaleString('es-UY')
+      return `Hay ${n(hay)} de ${n(orden.cantidad)}: ${hay < orden.cantidad ? `faltan ${n(orden.cantidad - hay)}` : `sobran ${n(hay - orden.cantidad)}`}.`
+    } catch {
+      return null
+    }
+  }
+
   // finalizar: si la base pide la diferencia (045), se carga y se vuelve a finalizar con las mismas cantidades
-  const finalizarCon = async (empleadoId: string, cantidades: Cantidad[]) => {
+  // `trasPallet`: se viene de guardar un pallet (si falla, se reintenta solo el cierre)
+  const finalizarCon = async (empleadoId: string, cantidades: Cantidad[], trasPallet = false) => {
     const r = await llamar('finalizar', empleadoId, cantidades)
     const dif = !r.ok && r.codigo === 'DIFERENCIA_SIN_DECLARAR' && orden.entidad !== 'etiquetado' ? leerDiferencia(r.detalle) : null
-    if (dif) return setPaso({ tipo: 'diferencia', dif, empleadoId, cantidades })
+    if (dif) return setPaso({ tipo: 'diferencia', dif, empleadoId, cantidades, carga: await cuantoHay() })
+    if (!r.ok && trasPallet && r.codigo !== 'NO_AUTORIZADO') return setPaso({ tipo: 'fallo', que: 'finalizar', texto: r.texto })
     terminar(r)
     // ya no se pregunta «¿Sobró o faltó?»: si lo declarado no coincide con el PDF, la base pide la diferencia
   }
@@ -280,6 +356,29 @@ export function useGestionOperarias({
           />
         </Modal>
       )}
+      {paso.tipo === 'resumen' && (
+        <ResumenCarga
+          {...PREGUNTA[paso.que](paso.personas)}
+          filas={paso.filas}
+          error={paso.error}
+          nota={paso.que === 'finalizar' && paso.hayAbiertos ? 'El pallet abierto se cierra con su etiqueta.' : undefined}
+          onConfirmar={() => void hacer(paso.que, paso.personas, paso.desdePallet)}
+          onFalta={faltaCargar}
+          onCancelar={() => setPaso(null)}
+        />
+      )}
+      {paso.tipo === 'fallo' && (
+        <Modal titulo="El pallet quedó guardado" clase="modal-declarar" onCerrar={() => (setPaso(null), onCambio())}>
+          <p className="aviso-panel" role="alert">
+            {`El pallet quedó guardado. No se pudo ${paso.que}: ${paso.texto}`}
+          </p>
+          <div className="declarar-acciones resumen-botones">
+            <button type="button" className="boton" onClick={() => (setPaso(null), void ejecutar(paso.que, { desdePallet: true }))}>
+              Reintentar
+            </button>
+          </div>
+        </Modal>
+      )}
       {paso.tipo === 'faltan' && (
         <Modal clase="modal-declarar" onCerrar={() => setPaso(null)}>
           <div className="declarar" role="dialog" aria-label="Faltan unidades">
@@ -311,6 +410,8 @@ export function useGestionOperarias({
             titulo={orden.titulo ?? ''}
             registra={registra}
             diferencia={paso.dif}
+            carga={paso.carga}
+            onFaltaCargar={faltaCargar}
             onNoAutorizado={() => modo.modo === 'encargada' && modo.olvidar()}
             onFin={(guardado) => cerrarDiferencia(paso, guardado)}
           />

@@ -4,8 +4,16 @@ import type { OperariaEnOrden } from '../domain/participaciones'
 import { useState } from 'react'
 import { useGestionOperarias } from './GestionOperarias'
 
-const m = vi.hoisted(() => ({ accionPorOperaria: vi.fn(), cargarCandidatas: vi.fn() }))
+const m = vi.hoisted(() => ({ accionPorOperaria: vi.fn(), cargarCandidatas: vi.fn(), pallets: vi.fn(), abiertos: vi.fn(), tramos: vi.fn(), declarado: vi.fn() }))
+beforeEach(() => {
+  m.pallets.mockReset().mockResolvedValue([])
+  m.abiertos.mockReset().mockResolvedValue([])
+  m.tramos.mockReset().mockResolvedValue([])
+  m.declarado.mockReset().mockResolvedValue({})
+})
 
+vi.mock('./datosPallets', () => ({ palletsDe: m.pallets, abiertosDe: m.abiertos, tramosDe: m.tramos }))
+vi.mock('./datosTanque', () => ({ cargarDeclarado: m.declarado }))
 vi.mock('../lib/supabase', () => ({ db: {}, supabase: {}, fetchAll: vi.fn() }))
 vi.mock('../lib/acciones', () => ({ accionPorOperaria: m.accionPorOperaria }))
 vi.mock('./datosFlujo', () => ({ cargarCandidatas: m.cargarCandidatas }))
@@ -16,11 +24,17 @@ vi.mock('./SobranteAlFinalizar', () => ({
     titulo: string
     registra?: string
     diferencia?: { tipo: string; litros: number }
+    carga?: string | null
+    onFaltaCargar?: () => void
     onFin: (guardado: boolean) => void
   }) => (
     <>
       <button type="button" onClick={() => p.onFin(true)}>
         {`Pregunta ${p.entidad} ${p.id} ${p.titulo} ${p.registra ?? '-'}${p.diferencia ? ` falta ${p.diferencia.litros} ${p.diferencia.tipo}` : ''}`}
+      </button>
+      {p.carga && <p>{p.carga}</p>}
+      <button type="button" onClick={p.onFaltaCargar}>
+        Falta de la diferencia
       </button>
       <button type="button" onClick={() => p.onFin(false)}>
         Cerrar pregunta
@@ -32,11 +46,12 @@ vi.mock('./SobranteAlFinalizar', () => ({
 const ana: OperariaEnOrden = { empleado_id: 'e1', nombre: 'Ana Rey', desde: '2026-10-21T10:00:00Z' }
 const rosa: OperariaEnOrden = { empleado_id: 'e2', nombre: 'Rosa Díaz', desde: '2026-10-21T10:00:00Z' }
 
-function Prueba({ activas, entidad = 'envasado', onCambio = () => {} }: { activas: () => Promise<OperariaEnOrden[]>; entidad?: 'envasado' | 'fraccionado'; onCambio?: () => void }) {
+function Prueba({ activas, entidad = 'envasado', onCambio = () => {}, onFalta }: { activas: () => Promise<OperariaEnOrden[]>; entidad?: 'envasado' | 'fraccionado'; onCambio?: () => void; onFalta?: () => void }) {
   const g = useGestionOperarias({
-    orden: { entidad, id: 'v1', estado: 'activo', producto_tipo: null, titulo: 'Pino · lote 18015' },
+    orden: { entidad, id: 'v1', estado: 'activo', producto_tipo: null, titulo: 'Pino · lote 18015', cantidad: 400 },
     activas,
     onCambio,
+    onFaltaCargar: onFalta,
   })
   return (
     <>
@@ -46,11 +61,115 @@ function Prueba({ activas, entidad = 'envasado', onCambio = () => {} }: { activa
       <button type="button" onClick={() => void g.ejecutar('finalizar')}>
         Finalizar
       </button>
+      <button type="button" onClick={() => void g.ejecutar('pausar')}>
+        Pausar orden
+      </button>
+      <button type="button" onClick={() => void g.ejecutar('pausar', { desdePallet: true })}>
+        Pausar tras pallet
+      </button>
+      <button type="button" onClick={() => void g.ejecutar('finalizar', { desdePallet: true })}>
+        Finalizar tras pallet
+      </button>
       {g.aviso && <p role="alert">{g.aviso}</p>}
       {g.dialogos}
     </>
   )
 }
+const tocar = async (nombre: string, en?: HTMLElement) =>
+  act(async () => void fireEvent.click((en ? within(en) : screen).getByRole('button', { name: nombre })))
+
+describe('useGestionOperarias: resumen sin cantidades (078)', () => {
+  const cero = (id: string) => ({ empleadoId: id, cantidad: 0, unidad: 'u' })
+  beforeEach(() => void m.accionPorOperaria.mockReset().mockResolvedValue({ ok: true }))
+
+  it.each(['envasado', 'fraccionado'] as const)('pausar un %s muestra lo cargado, sin campos, y manda 0 por cada una', async (entidad) => {
+    m.pallets.mockResolvedValue([{ id: 'P1', empleado_id: 'e1', participacion_id: 'x', unidades: 103 }])
+    m.abiertos.mockResolvedValue([{ id: 'AB1', entidad_id: 'v1', abierto_at: '', pallet_id: null, aportes: [{ id: 'a', empleado_id: 'e1', unidades: 40, creado_at: '' }] }])
+    m.declarado.mockResolvedValue({ e1: 143 })
+    m.tramos.mockResolvedValue([{ empleado_id: 'e1', nombre: 'Ana Rey', desde: new Date().toISOString(), hasta: null }])
+    render(<Prueba entidad={entidad} activas={async () => [ana, rosa]} />)
+    await tocar('Pausar orden')
+    const d = screen.getByRole('dialog', { name: '¿Pausar la orden?' })
+    expect(within(d).queryByRole('textbox')).toBeNull()
+    const [a, b] = within(d).getAllByRole('listitem')
+    // el tramo de Ana empezó recién (su último pallet), aunque la lista traiga una hora vieja
+    expect(a.textContent).toBe('Ana Rey 103 u cerradas · 40 u en pallet abierto')
+    expect(b).toHaveTextContent('Rosa Díaz sin cargar nada desde las 07:00')
+    expect(m.accionPorOperaria).not.toHaveBeenCalled()
+    await tocar('Pausar', d)
+    expect(m.accionPorOperaria).toHaveBeenCalledWith({ entidad, id: 'v1', accion: 'pausar', empleadoId: 'e1', cantidades: [cero('e1'), cero('e2')] })
+  })
+
+  it('finalizar avisa que el pallet abierto se cierra con su etiqueta', async () => {
+    m.abiertos.mockResolvedValue([{ id: 'AB1', entidad_id: 'v1', abierto_at: '', pallet_id: null, aportes: [{ id: 'a', empleado_id: 'e1', unidades: 40, creado_at: '' }] }])
+    render(<Prueba activas={async () => [ana]} />)
+    await tocar('Finalizar')
+    const d = screen.getByRole('dialog', { name: '¿Finalizar la orden?' })
+    expect(within(d).getByText('El pallet abierto se cierra con su etiqueta.')).toBeInTheDocument()
+    await tocar('Finalizar', d)
+    expect(m.accionPorOperaria).toHaveBeenCalledWith(expect.objectContaining({ accion: 'finalizar', cantidades: [cero('e1')] }))
+  })
+
+  it('«Falta cargar algo» no llama a la base y avisa', async () => {
+    const onFalta = vi.fn()
+    render(<Prueba activas={async () => [ana]} onFalta={onFalta} />)
+    await tocar('Pausar orden')
+    await tocar('Falta cargar algo')
+    expect(onFalta).toHaveBeenCalledTimes(1)
+    expect(m.accionPorOperaria).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('después de un pallet: con una sola va directo; con dos muestra el resumen', async () => {
+    const { unmount } = render(<Prueba activas={async () => [ana]} />)
+    await tocar('Pausar tras pallet')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(m.accionPorOperaria).toHaveBeenCalledTimes(1)
+    unmount()
+    render(<Prueba activas={async () => [ana, rosa]} />)
+    await tocar('Pausar tras pallet')
+    expect(screen.getByRole('dialog', { name: '¿Pausar la orden?' })).toBeInTheDocument()
+    expect(m.accionPorOperaria).toHaveBeenCalledTimes(1)
+  })
+
+  it('si no se puede leer lo cargado, lo dice y se puede pausar igual', async () => {
+    m.pallets.mockRejectedValue(new Error('sin red'))
+    render(<Prueba activas={async () => [ana]} />)
+    await tocar('Pausar orden')
+    const d = screen.getByRole('dialog', { name: '¿Pausar la orden?' })
+    expect(within(d).getByRole('alert')).toHaveTextContent('No se pudo leer lo cargado')
+    await tocar('Pausar', d)
+    expect(m.accionPorOperaria).toHaveBeenCalledTimes(1)
+  })
+
+  it('avisa del pallet abierto aunque sea de una que ya salió (revisión)', async () => {
+    m.abiertos.mockResolvedValue([{ id: 'AB1', entidad_id: 'v1', abierto_at: '', pallet_id: null, aportes: [{ id: 'a', empleado_id: 'otra', unidades: 40, creado_at: '' }] }])
+    render(<Prueba activas={async () => [ana]} />)
+    await tocar('Finalizar')
+    expect(screen.getByText('El pallet abierto se cierra con su etiqueta.')).toBeInTheDocument()
+  })
+
+  it('al reintentar vuelve a mirar quiénes trabajan (revisión)', async () => {
+    m.accionPorOperaria.mockResolvedValueOnce({ ok: false, codigo: 'CANTIDAD_REQUERIDA', texto: 'Falta una.' })
+    const activas = vi.fn().mockResolvedValueOnce([ana]).mockResolvedValue([ana, rosa])
+    render(<Prueba activas={activas} />)
+    await tocar('Pausar tras pallet')
+    await tocar('Reintentar')
+    await tocar('Pausar', screen.getByRole('dialog', { name: '¿Pausar la orden?' }))
+    expect(m.accionPorOperaria).toHaveBeenLastCalledWith(expect.objectContaining({ cantidades: [cero('e1'), cero('e2')] }))
+  })
+
+  it.each(['pausar', 'finalizar'] as const)('si falla %s con el pallet ya guardado, lo dice y reintenta solo la acción', async (accion) => {
+    m.accionPorOperaria.mockResolvedValueOnce({ ok: false, codigo: 'RED', texto: 'Sin conexión.' })
+    render(<Prueba activas={async () => [ana]} />)
+    await tocar(accion === 'pausar' ? 'Pausar tras pallet' : 'Finalizar tras pallet')
+    expect(screen.getByRole('alert')).toHaveTextContent(`El pallet quedó guardado. No se pudo ${accion}: Sin conexión.`)
+    await tocar('Reintentar')
+    expect(m.accionPorOperaria).toHaveBeenCalledTimes(2)
+    expect(m.accionPorOperaria.mock.calls[1]).toEqual(m.accionPorOperaria.mock.calls[0])
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+})
 
 describe('useGestionOperarias: sacar con la lectura de las activas caída', () => {
   beforeEach(() => {
@@ -78,17 +197,15 @@ describe('useGestionOperarias: sacar a quien no llegó a hacer nada (070)', () =
     m.cargarCandidatas.mockReset().mockResolvedValue([])
   })
 
-  it('acepta 0 sin motivo y lo manda al salir (077)', async () => {
+  it('muestra solo lo de ella y manda 0 al salir (077, 078)', async () => {
     render(<Prueba activas={async () => [ana, rosa]} />)
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sacar' })))
     const d = screen.getByRole('dialog', { name: 'Sacar operaria' })
     fireEvent.click(within(d).getByRole('radio', { name: /Rosa Díaz/ }))
     await act(async () => fireEvent.click(within(d).getByRole('button', { name: 'Confirmar' })))
-    const cant = screen.getByRole('dialog', { name: /Rosa Díaz/ })
-    fireEvent.change(within(cant).getByLabelText('Rosa Díaz'), { target: { value: '0' } })
-    const confirmar = within(cant).getByRole('button', { name: 'Confirmar' })
-    expect(within(cant).queryByLabelText('Por qué 0')).toBeNull()
-    await act(async () => fireEvent.click(confirmar))
+    const res = screen.getByRole('dialog', { name: '¿Sacar a Rosa Díaz?' })
+    expect(within(res).getAllByRole('listitem')).toHaveLength(1)
+    await tocar('Sacar', res)
     expect(m.accionPorOperaria).toHaveBeenCalledWith(
       expect.objectContaining({ accion: 'salir', empleadoId: rosa.empleado_id, cantidades: [expect.objectContaining({ cantidad: 0 })] }),
     )
@@ -104,11 +221,7 @@ describe('useGestionOperarias: finalizar con 0 (074, 077)', () => {
   it('la última que entró y no hizo nada cierra la orden ya completa con 0', async () => {
     render(<Prueba activas={async () => [rosa]} />)
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalizar' })))
-    const cant = screen.getByRole('dialog', { name: /envasó cada una/ })
-    fireEvent.change(within(cant).getByLabelText('Rosa Díaz'), { target: { value: '0' } })
-    const confirmar = within(cant).getByRole('button', { name: 'Confirmar' })
-    expect(within(cant).queryByLabelText('Por qué 0')).toBeNull()
-    await act(async () => fireEvent.click(confirmar))
+    await tocar('Finalizar', screen.getByRole('dialog', { name: '¿Finalizar la orden?' }))
     expect(m.accionPorOperaria).toHaveBeenCalledWith(
       expect.objectContaining({ accion: 'finalizar', empleadoId: rosa.empleado_id, cantidades: [expect.objectContaining({ cantidad: 0 })] }),
     )
@@ -133,8 +246,7 @@ describe('useGestionOperarias: al finalizar ya no pregunta «¿Sobró o faltó?�
     m.accionPorOperaria.mockResolvedValue(ok ? { ok: true } : { ok: false, codigo: 'TRANSICION_INVALIDA', texto: 'No se puede.' })
     render(<Panel />)
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalizar' })))
-    fireEvent.change(screen.getByLabelText('Ana Rey'), { target: { value: '200' } })
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar' })))
+    await tocar('Finalizar', screen.getByRole('dialog', { name: '¿Finalizar la orden?' }))
   }
 
   it('finalizar ok cierra sin preguntar: la diferencia ya la pide la base (045)', async () => {
@@ -171,8 +283,7 @@ describe('useGestionOperarias: lo declarado no coincide con el PDF (045)', () =>
   async function finalizar() {
     render(<Panel />)
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Finalizar' })))
-    fireEvent.change(screen.getByLabelText('Ana Rey'), { target: { value: '6100' } })
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Confirmar' })))
+    await tocar('Finalizar', screen.getByRole('dialog', { name: '¿Finalizar la orden?' }))
   }
 
   it('pide la diferencia; al guardarla vuelve a finalizar con las mismas cantidades, sin otra pregunta', async () => {
@@ -184,6 +295,18 @@ describe('useGestionOperarias: lo declarado no coincide con el PDF (045)', () =>
     expect(m.accionPorOperaria.mock.calls[1][0]).toEqual(m.accionPorOperaria.mock.calls[0][0])
     expect(screen.queryByRole('button', { name: 'Finalizar' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Pregunta/ })).toBeNull()
+  })
+
+  it('dice cuántas hay de cuántas y ofrece «Falta cargar algo» (078)', async () => {
+    m.declarado.mockResolvedValue({ e1: 360 })
+    m.accionPorOperaria.mockResolvedValueOnce(diferencia)
+    const onFalta = vi.fn()
+    render(<Prueba activas={async () => [ana]} onFalta={onFalta} />)
+    await tocar('Finalizar tras pallet')
+    expect(screen.getByText('Hay 360 de 400: faltan 40.')).toBeInTheDocument()
+    await tocar('Falta de la diferencia')
+    expect(onFalta).toHaveBeenCalled()
+    expect(m.accionPorOperaria).toHaveBeenCalledTimes(1)
   })
 
   it('si todavía falta, la vuelve a pedir con lo nuevo', async () => {

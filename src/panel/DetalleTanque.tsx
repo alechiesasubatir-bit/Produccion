@@ -57,6 +57,7 @@ function Acciones({
   onHecho,
   onCargarEnvasado,
   onEditar,
+  onFaltaCargar,
   tanqueCodigo = null,
   asignada = null,
 }: {
@@ -72,6 +73,8 @@ function Acciones({
   onHecho: (error: string | null) => void
   onCargarEnvasado?: () => void
   onEditar?: () => void
+  /** Abre la orden en el Flujo, donde están los cuadros de Pallets. */
+  onFaltaCargar?: () => void
 }) {
   const [confirmando, setConfirmando] = useState<Accion | null>(null)
   const modo = useModoPanel()
@@ -88,6 +91,7 @@ function Acciones({
         .filter((p) => p.hasta === null)
         .map((p) => ({ empleado_id: p.empleado_id, nombre: p.nombre, desde: p.desde })),
     onCambio: () => onHecho(null),
+    onFaltaCargar,
     permitirEspera: false,
     // Sin operarias, solo el administrador cierra por el panel: la encargada sin empleado recibiría
     // NO_AUTORIZADO y volvería a «¿Quién sos?».
@@ -184,6 +188,7 @@ export function DetalleTanque({
   tanque,
   onNuevaOrden,
   onCargarEnvasado,
+  onAbrirOrden,
   onCerrar,
   onCambio,
 }: {
@@ -191,6 +196,8 @@ export function DetalleTanque({
   /** Sin esto no hay «Nueva orden» ni «Cargar envasado» (la encargada no crea órdenes). */
   onNuevaOrden?: (tanqueId: string) => void
   onCargarEnvasado?: (fabricacionId: string) => void
+  /** Abre el detalle de ese envasado en el Flujo. */
+  onAbrirOrden?: (envasadoId: string) => void
   onCerrar: () => void
   onCambio: () => void
 }) {
@@ -362,7 +369,7 @@ export function DetalleTanque({
             />
           )}
           {estados.envasado && tanque.envasado_id && (
-            <Acciones entidad="envasado" id={tanque.envasado_id} estado={estados.envasado} titulo="Envasado" productoTipo={tanque.producto_tipo} onHecho={hecho} onEditar={() => setEditandoEnv(true)} />
+            <Acciones entidad="envasado" id={tanque.envasado_id} estado={estados.envasado} titulo="Envasado" productoTipo={tanque.producto_tipo} onHecho={hecho} onEditar={() => setEditandoEnv(true)} onFaltaCargar={onAbrirOrden && (() => onAbrirOrden(tanque.envasado_id!))} />
           )}
         </section>
       )}

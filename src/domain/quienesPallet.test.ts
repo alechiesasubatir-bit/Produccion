@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { candidatasPallet, enPalletsPorOperaria, listaNombres, pasaronPorLaOrden, quienesAl } from './quienesPallet'
+import { enPalletsPorOperaria, listaNombres, opcionesDuena, pasaronPorLaOrden, quienesAl } from './quienesPallet'
 
 const tramos = [
   { empleado_id: 'L', nombre: 'Laura', desde: '2026-12-09T11:00:00Z', hasta: '2026-12-09T13:00:00Z' },
@@ -8,17 +8,26 @@ const tramos = [
   { empleado_id: 'M', nombre: 'Marta', desde: '2026-12-09T14:30:00Z', hasta: null },
 ]
 
-describe('candidatasPallet (075)', () => {
-  it('las que trabajan ahora', () => {
-    expect(candidatasPallet(tramos).map((c) => c.nombre)).toEqual(['Ana', 'Marta'])
+describe('pasaronPorLaOrden', () => {
+  it('todas, sin repetir', () => expect(pasaronPorLaOrden(tramos)).toHaveLength(3))
+  it('sin tramos no hay a quién elegir', () => {
+    expect(opcionesDuena([])).toEqual({ trabajando: [], otras: [], porDefecto: null })
   })
-  it('sin nadie trabajando, las que pasaron, sin repetir', () => {
-    const cerrados = tramos.map((t) => ({ ...t, hasta: t.hasta ?? '2026-12-09T18:00:00Z' }))
-    expect(candidatasPallet(cerrados).map((c) => c.nombre)).toEqual(['Ana', 'Laura', 'Marta'])
-    expect(pasaronPorLaOrden(tramos)).toHaveLength(3)
+})
+
+describe('opcionesDuena (078)', () => {
+  const t = (empleado_id: string, nombre: string, hasta: string | null) => ({ empleado_id, nombre, desde: '2026-12-30T11:00:00Z', hasta })
+  const FIN = '2026-12-30T12:00:00Z'
+  it('con una sola trabajando es de ella; la que salió queda como otra opción', () => {
+    const o = opcionesDuena([t('A', 'Ana', null), t('B', 'Bea', FIN), t('A', 'Ana', FIN)])
+    expect(o).toEqual({ trabajando: [{ empleado_id: 'A', nombre: 'Ana' }], otras: [{ empleado_id: 'B', nombre: 'Bea' }], porDefecto: 'A' })
   })
-  it('sin tramos, nadie', () => {
-    expect(candidatasPallet([])).toEqual([])
+  it('con dos trabajando hay que elegir', () => {
+    expect(opcionesDuena([t('A', 'Ana', null), t('B', 'Bea', null)]).porDefecto).toBeNull()
+  })
+  it('sin nadie trabajando: la única que pasó, o elegir', () => {
+    expect(opcionesDuena([t('A', 'Ana', FIN)]).porDefecto).toBe('A')
+    expect(opcionesDuena([t('A', 'Ana', FIN), t('B', 'Bea', FIN)]).porDefecto).toBeNull()
   })
 })
 

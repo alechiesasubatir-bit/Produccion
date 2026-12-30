@@ -175,7 +175,7 @@ describe('Monitor: pallets pendientes (039)', () => {
     m.pallets = [{ id: 'p1', entidad: 'envasado', entidad_id: 'VM', numero: 1, unidades: 60, retirado_at: null }]
     montar()
     expect(screen.getByText('60 u')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Pallet disponible' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Pallet/ })).toBeNull()
   })
 })
 

@@ -1,4 +1,4 @@
-import { useState, type RefObject } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 import { tituloOrden } from '../domain/sobranteMerma'
 import { accionesPosibles, type Accion } from '../domain/acciones'
 import type { ExcesoGranel } from '../domain/alertas'
@@ -96,10 +96,18 @@ export function DetalleFlujo({
   // y cada acción va por una operaria concreta.
   const esOperaria = fila.entidad !== 'fabricacion'
   const activas = fila.operarias ?? []
+  const refPallets = useRef<HTMLDivElement>(null)
   const gestion = useGestionOperarias({
-    orden: { entidad: fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado', id: fila.id, estado: fila.estado, producto_tipo: fila.producto_tipo, titulo: tituloOrden(fila) },
+    orden: { entidad: fila.entidad === 'fraccionado' ? 'fraccionado' : 'envasado', id: fila.id, estado: fila.estado, producto_tipo: fila.producto_tipo, titulo: tituloOrden(fila), cantidad: fila.cantidad },
     activas,
     onCambio,
+    // después de que el diálogo devuelva el foco al botón que lo abrió
+    onFaltaCargar: () =>
+      void setTimeout(() => {
+        const pallets = refPallets.current?.querySelector<HTMLElement>('section')
+        pallets?.scrollIntoView?.({ block: 'center' })
+        pallets?.focus({ preventScroll: true })
+      }),
     asignadas: esOperaria && !modoDemo ? (fila.asignadas ?? []) : [],
   })
   const enEspera = esOperaria && !modoDemo ? (fila.asignadas ?? []) : []
@@ -384,7 +392,11 @@ export function DetalleFlujo({
         </section>
       )}
 
-      {esOperaria && !modoDemo && <PalletsOrden fila={fila} habilitado={habilitado} />}
+      {esOperaria && !modoDemo && (
+        <div ref={refPallets}>
+          <PalletsOrden fila={fila} habilitado={habilitado} onAccion={(a) => (porOperaria(a) ? void gestion.ejecutar(a, { desdePallet: true }) : tocar(a))} />
+        </div>
+      )}
       {esOperaria && !modoDemo && <SobranteMermaOrden fila={fila} habilitado={habilitado} />}
 
       <section className="detalle-seccion" aria-label="Operarias">

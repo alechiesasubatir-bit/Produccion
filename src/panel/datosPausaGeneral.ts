@@ -1,9 +1,10 @@
-import { declaradoPorOperaria } from '../domain/participaciones'
+import { resumenOperarias, type ResumenOperaria } from '../domain/palletAbierto'
+import { declaradoPorOperaria, type OperariaEnOrden } from '../domain/participaciones'
 import type { PausaAbierta } from '../domain/pausaGeneral'
-import { enPalletsPorOperaria } from '../domain/quienesPallet'
 import type { Database } from '../lib/database.types'
 import { db } from '../lib/supabase'
 import { useRealtime } from '../lib/useRealtime'
+import { abiertosDe } from './datosPallets'
 
 export type FilaPausaOrden = Database['produccion']['Tables']['pausa_general_ordenes']['Row']
 
@@ -44,27 +45,35 @@ export async function cargarUltimasPausas(ordenes: { entidad: string; id: string
   return ultimas
 }
 
-/** Por orden (clave `entidad:id`): lo ya declarado por cada operaria en tramos cerrados (pallets incluidos)
- * y lo que fue a pallets a su nombre (075), para ayudar a cargar solo lo suelto en la Pausa General. */
-export type YaDeclarado = { previo: Record<string, number>; enPallets: Record<string, number> }
-
-export async function cargarYaDeclarado(ordenes: { entidad: string; id: string }[]): Promise<Map<string, YaDeclarado>> {
-  const res = new Map<string, YaDeclarado>()
-  if (ordenes.length === 0) return res
+/** Lo cargado por cada operaria en cada orden (clave `entidad:id`), para mirar antes de la Pausa General (078). */
+export async function cargarResumenPausa(ordenes: { entidad: string; id: string; enCurso: boolean; operarias: OperariaEnOrden[] }[]): Promise<Map<string, ResumenOperaria[]>> {
+  if (ordenes.length === 0) return new Map()
   const ids = ordenes.map((o) => o.id)
-  const [tramos, pallets] = await Promise.all([
+  const deEntidad = (e: string) => ordenes.filter((o) => o.entidad === e).map((o) => o.id)
+  const [tramos, pallets, envasados, fraccionados] = await Promise.all([
     db.from('participaciones').select('entidad, entidad_id, empleado_id, hasta, cantidad, cantidad_corregida').in('entidad_id', ids),
-    db.from('pallets').select('entidad, entidad_id, empleado_id, participacion_id, unidades').in('entidad_id', ids),
+    db.from('pallets').select('id, entidad, entidad_id, empleado_id, participacion_id, unidades').in('entidad_id', ids),
+    abiertosDe('envasado', deEntidad('envasado')),
+    abiertosDe('fraccionado', deEntidad('fraccionado')),
   ])
   if (tramos.error) throw tramos.error
   if (pallets.error) throw pallets.error
-  for (const o of ordenes) {
-    const k = `${o.entidad}:${o.id}`
-    const suyos = (tramos.data ?? []).filter((t) => t.entidad === o.entidad && t.entidad_id === o.id)
-    const suyosPallets = (pallets.data ?? []).filter((p) => p.entidad === o.entidad && p.entidad_id === o.id)
-    res.set(k, { previo: declaradoPorOperaria(suyos), enPallets: enPalletsPorOperaria(suyosPallets) })
-  }
-  return res
+  const suyos = <T extends { entidad: string; entidad_id: string }>(filas: T[] | null, o: { entidad: string; id: string }) =>
+    (filas ?? []).filter((f) => f.entidad === o.entidad && f.entidad_id === o.id)
+  const ahora = Date.now()
+  return new Map(
+    ordenes.map((o) => [
+      `${o.entidad}:${o.id}`,
+      resumenOperarias({
+        operarias: o.operarias,
+        pallets: suyos(pallets.data, o),
+        abiertos: [...envasados, ...fraccionados].filter((a) => a.entidad_id === o.id),
+        declarado: declaradoPorOperaria(suyos(tramos.data, o)),
+        ahora,
+        enCurso: o.enCurso,
+      }),
+    ]),
+  )
 }
 
 const cargarComoLista = async () => {

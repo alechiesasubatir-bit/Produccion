@@ -38,6 +38,10 @@ async function llamar(
     | 'editar_pallet'
     | 'borrar_pallet'
     | 'adjudicar_pallet'
+    | 'cargar_aporte'
+    | 'cerrar_pallet_abierto'
+    | 'editar_aporte'
+    | 'borrar_aporte'
     | 'registrar_sobrante_merma'
     | 'editar_sobrante_merma'
     | 'borrar_sobrante_merma'
@@ -222,8 +226,7 @@ export async function ordenarCola(ids: string[]): Promise<Resultado> {
 }
 
 // Pausa General: pausa todas las órdenes en marcha; las cantidades son las de las operarias que salen.
-// `sinCantidad`: fraccionados que se pausan sin declarar cantidad (069): sus operarias salen sin cantidad.
-export async function pausaGeneral(cantidades: CantidadOrden[], sinCantidad: string[] = []): Promise<Resultado<{ pausaId: string }>> {
+export async function pausaGeneral(cantidades: CantidadOrden[]): Promise<Resultado<{ pausaId: string }>> {
   const r = await llamar('pausa_general', {
     p_cantidades: cantidades.map((c) => ({
       entidad: c.entidad,
@@ -232,7 +235,6 @@ export async function pausaGeneral(cantidades: CantidadOrden[], sinCantidad: str
       cantidad: c.cantidad,
       unidad: c.unidad,
     })),
-    ...(sinCantidad.length > 0 && { p_sin_cantidad: sinCantidad }),
   })
   if (r && 'codigo' in r) return r
   return { ok: true, pausaId: String((r as { pausa_id?: string } | null)?.pausa_id ?? '') }
@@ -332,15 +334,18 @@ export async function quitarMp(id: string): Promise<Resultado> {
 }
 
 // Pallets disponibles (039): admin o encargada (con `registra`) declaran y retiran, editan y borran (066, 067).
+// `pallet`: id que genera quien llama; repetirlo no duplica (078): vuelve el que ya estaba guardado.
 export async function declararPallet(p: {
+  pallet: string
   entidad: 'envasado' | 'fraccionado'
   id: string
   unidades: number
   registra?: string
   /** 075: de qué operaria es; sin ella la base la elige si hay una sola (si no, PALLET_SIN_OPERARIA). */
   empleado?: string
-}): Promise<Resultado<{ id: string; numero: number; suma: number; cantidadOrden: number; declaradoAt: string }>> {
+}): Promise<Resultado<{ id: string; numero: number; unidades: number; empleado: string; suma: number; cantidadOrden: number; declaradoAt: string }>> {
   const r = await llamar('declarar_pallet', {
+    p_pallet: p.pallet,
     p_entidad: p.entidad,
     p_id: p.id,
     p_unidades: p.unidades,
@@ -348,11 +353,13 @@ export async function declararPallet(p: {
     ...(p.empleado && { p_empleado: p.empleado }),
   })
   if (r && 'codigo' in r) return r
-  const d = r as unknown as { id: string; numero: number; suma: number; cantidad_orden: number; declarado_at: string }
+  const d = r as unknown as { id: string; numero: number; unidades: number; empleado_id: string; suma: number; cantidad_orden: number; declarado_at: string }
   return {
     ok: true,
     id: d.id,
     numero: Number(d.numero),
+    unidades: Number(d.unidades),
+    empleado: d.empleado_id,
     suma: Number(d.suma),
     cantidadOrden: Number(d.cantidad_orden),
     declaradoAt: d.declarado_at,
@@ -380,6 +387,48 @@ export async function borrarPallet(p: { id: string; registra?: string }): Promis
   return r && 'codigo' in r ? r : { ok: true }
 }
 
+
+// Pallet abierto (078): lo que agrega cada operaria. `id` y `abierto` los genera quien llama: repetir el mismo
+// envío (doble toque, corte de red) no duplica (devuelve en `unidades` lo que ya estaba guardado), y un `abierto` nuevo empieza un pallet.
+export async function cargarAporte(p: {
+  id: string
+  abierto: string
+  entidad: 'envasado' | 'fraccionado'
+  ordenId: string
+  unidades: number
+  empleado?: string
+  registra?: string
+}): Promise<Resultado<{ total: number; unidades: number; empleado: string }>> {
+  const r = await llamar('cargar_aporte', {
+    p_id: p.id,
+    p_abierto: p.abierto,
+    p_entidad: p.entidad,
+    p_entidad_id: p.ordenId,
+    p_unidades: p.unidades,
+    ...(p.empleado && { p_empleado: p.empleado }),
+    ...(p.registra && { p_registra: p.registra }),
+  })
+  if (r && 'codigo' in r) return r
+  const d = r as unknown as { total: number; unidades: number; empleado_id: string }
+  return { ok: true, total: Number(d.total), unidades: Number(d.unidades), empleado: d.empleado_id }
+}
+
+export async function cerrarPalletAbierto(p: { id: string; registra?: string }): Promise<Resultado<{ id: string; numero: number; unidades: number }>> {
+  const r = await llamar('cerrar_pallet_abierto', { p_id: p.id, ...(p.registra && { p_registra: p.registra }) })
+  if (r && 'codigo' in r) return r
+  const d = r as unknown as { id: string; numero: number; unidades: number }
+  return { ok: true, id: d.id, numero: Number(d.numero), unidades: Number(d.unidades) }
+}
+
+export async function editarAporte(p: { id: string; unidades: number; registra?: string }): Promise<Resultado> {
+  const r = await llamar('editar_aporte', { p_id: p.id, p_unidades: p.unidades, ...(p.registra && { p_registra: p.registra }) })
+  return r && 'codigo' in r ? r : { ok: true }
+}
+
+export async function borrarAporte(p: { id: string; registra?: string }): Promise<Resultado> {
+  const r = await llamar('borrar_aporte', { p_id: p.id, ...(p.registra && { p_registra: p.registra }) })
+  return r && 'codigo' in r ? r : { ok: true }
+}
 
 // Sobrante y merma (042): planta (operaria que participó), admin o encargada (con `registra`) cargan;
 // solo el admin edita o borra. Artículos y consumibles: admin o encargada.

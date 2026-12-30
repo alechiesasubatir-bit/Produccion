@@ -79,6 +79,7 @@ vi.mock('./ControlesOrden', () => ({ ControlesOrden: () => null }))
 
 vi.mock('./datosTanque', () => ({
   cargarParticipaciones: () => Promise.resolve([]),
+  cargarDeclarado: () => Promise.resolve({}),
   cargarOperariasLegacy: () => Promise.resolve(['Laura Paz']),
   cargarMpPorOperaria: () => Promise.resolve(new Map()),
   cargarCantidadOrden: () => Promise.resolve(null),

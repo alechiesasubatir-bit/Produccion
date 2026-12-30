@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useRealtime } from '../lib/useRealtime'
 import { useTanques } from '../pages/ParedTanques'
 import { DetalleTanque } from './DetalleTanque'
@@ -9,7 +9,7 @@ import { cargarFlujo, cargarOperarias } from './datosFlujo'
 import { Sinoptico } from './planta/Sinoptico'
 
 // Pestaña «Planta»: el sinóptico de los tanques; al elegir uno se abre su panel encima, a la derecha.
-export function Tanques() {
+export function Tanques({ base = '/panel' }: { base?: string }) {
   const esEncargada = useModoPanel().modo === 'encargada'
   const tanques = useTanques()
   // la orden activa de cada tanque (operarias, cronómetro, etapas) sale del flujo en vivo
@@ -18,6 +18,7 @@ export function Tanques() {
   const nombres = useMemo(() => new Map(operarias.datos.map((o) => [o.empleado_id, o.nombre])), [operarias.datos])
   const cargadoEn = useMemo(() => Date.now(), [flujo.datos])
   const [params] = useSearchParams()
+  const navegar = useNavigate()
   const [elegido, setElegido] = useState<string | null>(null)
   // ?tanque=T-01 (desde el historial): elegirlo cuando lleguen los datos.
   // Se aplica una sola vez: después, cerrar el panel tiene que cerrarlo.
@@ -77,6 +78,7 @@ export function Tanques() {
           onCerrar={() => setElegido(null)}
           onNuevaOrden={esEncargada ? undefined : (id) => setNuevaEn(id)}
           onCargarEnvasado={esEncargada ? undefined : (fabId) => setEnvasarFab(fabId)}
+          onAbrirOrden={(id) => navegar(`${base}?orden=envasado:${encodeURIComponent(id)}`)}
           onCambio={() => tanques.recargar()}
         />
       )}

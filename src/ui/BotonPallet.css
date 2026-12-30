@@ -52,6 +52,7 @@ button.boton-pallet:disabled {
 .bp-bidon { fill: var(--espectro-celeste); }
 .bp-caja { fill: var(--carton); stroke: var(--carton-borde); }
 .bp-claro { opacity: 0.8; }
+.bp-hueco { fill: none; stroke: var(--tinta-2); stroke-dasharray: 2 2; }
 .bp-globo { fill: var(--senal); }
 .bp-globo-texto { fill: var(--boton-tinta); font-size: 8px; font-weight: 700; }
 .bp-brillo { fill: var(--tarjeta); opacity: 0; animation: bp-brillo 2.4s ease-in-out infinite; }

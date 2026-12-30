@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ModoPanelProvider } from '../modo'
 import { PalletsFicha } from './PalletsFicha'
 
-const m = vi.hoisted(() => ({ pallets: vi.fn(), tramos: vi.fn(), adjudicar: vi.fn(), guardar: vi.fn().mockResolvedValue(undefined), editar: vi.fn(), borrar: vi.fn() }))
-vi.mock('../datosPallets', () => ({ palletsDe: m.pallets, tramosDe: m.tramos }))
+const m = vi.hoisted(() => ({ pallets: vi.fn(), tramos: vi.fn(), adjudicar: vi.fn(), guardar: vi.fn().mockResolvedValue(undefined), editar: vi.fn(), borrar: vi.fn(), abiertos: vi.fn(), editarAporte: vi.fn() }))
+vi.mock('../datosPallets', () => ({ palletsDe: m.pallets, tramosDe: m.tramos, abiertosDe: m.abiertos }))
 vi.mock('../etiquetaPallet', () => ({ guardarEtiquetaPallet: m.guardar }))
-vi.mock('../../lib/acciones', () => ({ editarPallet: m.editar, borrarPallet: m.borrar, adjudicarPallet: m.adjudicar }))
+vi.mock('../../lib/acciones', () => ({ editarPallet: m.editar, borrarPallet: m.borrar, adjudicarPallet: m.adjudicar, editarAporte: m.editarAporte, borrarAporte: vi.fn() }))
 
 const orden = { entidad: 'envasado' as const, id: 'V1', producto: 'Lavandina', presentacion: '5 L', descripcion: null, lote: '18015', lote_doc: null }
 
@@ -14,6 +14,7 @@ describe('PalletsFicha (Historial, 039)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     m.tramos.mockResolvedValue([])
+    m.abiertos.mockResolvedValue([])
   })
 
   it('lista los pallets del lote y guarda la etiqueta', async () => {
@@ -70,6 +71,28 @@ describe('PalletsFicha (Historial, 039)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Borrar' }))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sí, borrar' })))
     expect(m.borrar).toHaveBeenCalledWith({ id: 'P1', registra: 'E4' })
+  })
+
+  it('un pallet armado entre dos muestra lo de cada una y se corrige por separado (078)', async () => {
+    m.pallets.mockResolvedValue([{ id: 'P1', numero: 1, unidades: 103, declarado_at: '2026-12-09T13:05:00Z', empleado_id: null, participacion_id: null }])
+    const aporte = (id: string, empleado_id: string, unidades: number) => ({ id, empleado_id, unidades, creado_at: '2026-12-09T12:30:00Z' })
+    m.abiertos.mockResolvedValue([{ id: 'AB1', entidad_id: 'V1', abierto_at: '2026-12-09T12:00:00Z', pallet_id: 'P1', aportes: [aporte('a1', 'A', 75), aporte('a2', 'L', 28)] }])
+    m.tramos.mockResolvedValue([
+      { empleado_id: 'A', nombre: 'Ana', desde: '2026-12-09T12:00:00Z', hasta: null },
+      { empleado_id: 'L', nombre: 'Laura', desde: '2026-12-09T12:00:00Z', hasta: null },
+    ])
+    m.editarAporte.mockResolvedValue({ ok: true })
+    render(<PalletsFicha orden={orden} />)
+    await act(async () => {})
+    expect(screen.getByText('Ana 75 u')).toBeInTheDocument()
+    expect(screen.getByText('Laura 28 u')).toBeInTheDocument()
+    expect(screen.queryByText(/Sin adjudicar/)).toBeNull()
+    expect(screen.queryByText(/suelto/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Editar unidades' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Editar unidades de Laura' }))
+    fireEvent.change(screen.getByLabelText('Unidades que agregó Laura'), { target: { value: '25' } })
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Guardar' })))
+    expect(m.editarAporte).toHaveBeenCalledWith({ id: 'a2', unidades: 25 })
   })
 
   it('sin pallets no ocupa lugar', async () => {

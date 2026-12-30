@@ -235,6 +235,7 @@ describe('materias primas a mano (038)', () => {
 describe('pallets (039)', () => {
   it('SIN_CAMBIOS', () => {
     expect(mensajeError({ ok: false, codigo: 'SIN_CAMBIOS', detalle: null }).texto).toBe('Ese pallet ya estaba retirado.')
+    expect(mensajeError({ ok: false, codigo: 'PALLET_CERRADO', detalle: null }).texto).toBe('Ese pallet ya se cerró.')
   })
 
   it('NO_ASIGNADA nombra a quienes espera la orden', () => {
